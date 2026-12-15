@@ -49,7 +49,7 @@ jobs:
               fi
               echo "---"
               echo "### Links"
-              echo "- **Package (v${VERSION}):** ${REPO_URL}/pkgs/maven/com.reveltechnologies.revel_lib.common-api"
+              echo "- **Package (v${VERSION}):** https://github.com/reveltechnologies/Revel-Lib/packages/3471382?version=${VERSION}"
               echo "- **Wiki (Docs):** https://github.com/reveltechnologies/Revel-Lib/wiki"
               echo "- **Source:** https://github.com/reveltechnologies/Revel-Lib"
               echo "- **Issues:** https://github.com/reveltechnologies/Revel-Lib/issues"

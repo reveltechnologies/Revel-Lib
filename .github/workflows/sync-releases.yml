@@ -1,0 +1,71 @@
+name: Sync Releases with CHANGELOG.md
+
+on:
+  push:
+    paths:
+      - 'CHANGELOG.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-releases:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync GitHub Releases from CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_URL: https://github.com/${{ github.repository }}
+        run: |
+          mapfile -t VERSIONS < <(grep -E '^## \[[^]]+\]' CHANGELOG.md | sed -E 's/^## \[([^]]+)\].*/\1/')
+
+          for i in "${!VERSIONS[@]}"; do
+            VERSION="${VERSIONS[$i]}"
+            NEXT_INDEX=$((i + 1))
+            PREV_VERSION=""
+            if [ "$NEXT_INDEX" -lt "${#VERSIONS[@]}" ]; then
+              PREV_VERSION="${VERSIONS[$NEXT_INDEX]}"
+            fi
+
+            NOTES=$(awk -v ver="$VERSION" '
+              $0 ~ "^## \\[" ver "\\]" { found=1; next }
+              found && /^## \[/ { exit }
+              found { print }
+            ' CHANGELOG.md)
+
+            {
+              echo "$NOTES"
+              echo ""
+              if [ -n "$PREV_VERSION" ]; then
+                echo "**Full Changelog**: ${REPO_URL}/compare/v${PREV_VERSION}...v${VERSION}"
+                echo ""
+              fi
+              echo "---"
+              echo "### Links"
+              echo "- **Wiki (Docs):** https://github.com/reveltechnologies/Revel-Lib/wiki"
+              echo "- **Source:** https://github.com/reveltechnologies/Revel-Lib"
+              echo "- **Issues:** https://github.com/reveltechnologies/Revel-Lib/issues"
+              echo "- **Modrinth:** https://modrinth.com/mod/revel-lib"
+              echo "- **CurseForge:** https://www.curseforge.com/minecraft/mc-mods/revel-lib"
+            } > release_notes.md
+
+            if gh release view "v${VERSION}" >/dev/null 2>&1; then
+              echo "Updating release v${VERSION}..."
+              gh release edit "v${VERSION}" \
+                --title "v${VERSION}" \
+                --notes-file release_notes.md
+            else
+              echo "Creating release v${VERSION}..."
+              gh release create "v${VERSION}" \
+                --title "v${VERSION}" \
+                --notes-file release_notes.md \
+                --target "${{ github.ref_name }}"
+            fi
+          done

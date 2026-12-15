@@ -1,0 +1,47 @@
+# Gradle
+.gradle/
+build/
+out/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Java
+*.class
+*.log
+*.ctxt
+hs_err_pid*.log
+replay_pid*.log
+*.hprof
+
+# Minecraft / Forge / NeoForge
+run/
+runs/
+logs/
+crash-reports/
+saves/
+mods/
+config/
+resourcepacks/
+shaderpacks/
+
+# IDEs
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+.settings/
+.classpath
+.project
+bin/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment / Local overrides
+.env
+.env.local

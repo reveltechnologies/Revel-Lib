@@ -21,7 +21,7 @@ publishing {
             from components.java
             pom {
                 name = 'Revel Lib Common API'
-                description = project.findProperty('packageDescription') ?: 'Common API for Revel Lib'
+                description = 'Common API for Revel Lib'
                 url = 'https://github.com/reveltechnologies/Revel-Lib'
                 licenses {
                     license {

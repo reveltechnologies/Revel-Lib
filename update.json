@@ -1,8 +1,8 @@
 {
   "homepage": "https://github.com/reveltechnologies/Revel-Lib",
-  "version": "1.0.0.1",
+  "version": "1.0.0.2",
   "promos": {
-    "common-api-latest": "1.0.0.1",
-    "common-api-recommended": "1.0.0.1"
+    "common-api-latest": "1.0.0.2",
+    "common-api-recommended": "1.0.0.2"
   }
 }

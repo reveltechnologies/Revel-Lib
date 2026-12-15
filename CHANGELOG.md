@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.0.2]
+
+### Changed
+- Sync GitHub Releases from `CHANGELOG.md` with Full Changelog compare links and package/project links.
+
 ## [1.0.0.1]
 
 ### Changed

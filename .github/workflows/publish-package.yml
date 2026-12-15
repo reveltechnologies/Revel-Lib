@@ -33,8 +33,34 @@ jobs:
         with:
           gradle-version: '8.10'
 
+      - name: Build package description from CHANGELOG.md
+        id: notes
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          NOTES=$(awk -v ver="$VERSION" '
+            $0 ~ "^## \\[" ver "\\]" { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md)
+
+          if [ -z "$NOTES" ]; then
+            NOTES="Release $VERSION"
+          fi
+
+          cat <<EOF > package_desc.md
+          $NOTES
+
+          ---
+          Links:
+          - Wiki (Docs): https://github.com/reveltechnologies/Revel-Lib/wiki
+          - Source: https://github.com/reveltechnologies/Revel-Lib
+          - Issues: https://github.com/reveltechnologies/Revel-Lib/issues
+          - Modrinth: https://modrinth.com/mod/revel-lib
+          - CurseForge: https://www.curseforge.com/minecraft/mc-mods/revel-lib
+          EOF
+
       - name: Publish to GitHub Packages
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gradle publish
+        run: gradle publish -PpackageDescription="$(cat package_desc.md)"

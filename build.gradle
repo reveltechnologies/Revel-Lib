@@ -19,6 +19,20 @@ publishing {
     publications {
         mavenJava(MavenPublication) {
             from components.java
+            pom {
+                name = 'Revel Lib Common API'
+                description = project.findProperty('packageDescription') ?: 'Common API for Revel Lib'
+                url = 'https://github.com/reveltechnologies/Revel-Lib'
+                licenses {
+                    license {
+                        name = 'GNU General Public License v3.0 or later'
+                        url = 'https://www.gnu.org/licenses/gpl-3.0.html'
+                    }
+                }
+                scm {
+                    url = 'https://github.com/reveltechnologies/Revel-Lib'
+                }
+            }
         }
     }
     repositories {

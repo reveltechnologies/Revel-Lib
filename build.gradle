@@ -1,10 +1,14 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id 'java-library'
     id 'maven-publish'
 }
 
+def updateJson = new JsonSlurper().parse(file('update.json'))
+
 group = 'com.reveltechnologies.revel_lib'
-version = '1.0.0'
+version = updateJson.version
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -15,6 +19,16 @@ publishing {
     publications {
         mavenJava(MavenPublication) {
             from components.java
+        }
+    }
+    repositories {
+        maven {
+            name = "GitHubPackages"
+            url = uri("https://maven.pkg.github.com/reveltechnologies/Revel-Lib")
+            credentials {
+                username = project.findProperty("gpr.user") ?: System.getenv("GITHUB_ACTOR")
+                password = project.findProperty("gpr.key") ?: System.getenv("GITHUB_TOKEN")
+            }
         }
     }
 }

@@ -1,47 +1,40 @@
-# Gradle
-.gradle/
+### Gradle ###
+.gradle
 build/
-out/
 !gradle/wrapper/gradle-wrapper.jar
+!**/src/**/build/
 
-# Java
-*.class
-*.log
-*.ctxt
-hs_err_pid*.log
-replay_pid*.log
-*.hprof
-
-# Minecraft / Forge / NeoForge
-run/
-runs/
-logs/
-crash-reports/
-saves/
-mods/
-config/
-resourcepacks/
-shaderpacks/
-
-# IDEs
+### IntelliJ IDEA ###
 .idea/
-*.iml
 *.iws
+*.iml
 *.ipr
-.vscode/
-.settings/
+out/
+!**/src/**/out/
+
+.run/
+
+### Eclipse ###
+.apt_generated
 .classpath
+.eclipse/
+.factorypath
 .project
+.settings
+.springBeans
+.sts4-cache
 bin/
-*.swp
-*.swo
-*~
+!**/src/**/bin/
 
-# OS
+### VS Code ###
+.vscode/
+
+### Mac OS ###
 .DS_Store
-Thumbs.db
-desktop.ini
 
-# Environment / Local overrides
-.env
-.env.local
+### Minecraft Modding ###
+run/
+!**/src/**/run/
+**/src/generated/**/.cache/
+repo/
+!**/src/**/repo/

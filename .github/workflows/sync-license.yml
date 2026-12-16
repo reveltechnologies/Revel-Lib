@@ -1,0 +1,30 @@
+name: Sync LICENSE from common-api
+
+on:
+  push:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-license:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pull LICENSE from common-api if missing
+        run: |
+          if [ ! -f "LICENSE" ]; then
+            git fetch origin common-api
+            git checkout origin/common-api -- LICENSE
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Add LICENSE from common-api"
+            git push
+          else
+            echo "LICENSE already exists."
+          fi

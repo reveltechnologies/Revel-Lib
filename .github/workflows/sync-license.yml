@@ -1,4 +1,4 @@
-name: Sync LICENSE from common-api
+name: Sync LICENSE and README from common-api
 
 on:
   push:
@@ -7,7 +7,7 @@ permissions:
   contents: write
 
 jobs:
-  sync-license:
+  sync-files:
     runs-on: ubuntu-latest
 
     steps:
@@ -16,15 +16,25 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Pull LICENSE from common-api if missing
+      - name: Pull LICENSE and README.md from common-api if missing
         run: |
+          MISSING_FILES=()
+
           if [ ! -f "LICENSE" ]; then
+            MISSING_FILES+=("LICENSE")
+          fi
+
+          if [ ! -f "README.md" ]; then
+            MISSING_FILES+=("README.md")
+          fi
+
+          if [ ${#MISSING_FILES[@]} -gt 0 ]; then
             git fetch origin common-api
-            git checkout origin/common-api -- LICENSE
+            git checkout origin/common-api -- "${MISSING_FILES[@]}"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Add LICENSE from common-api"
+            git commit -m "Add missing ${MISSING_FILES[*]} from common-api"
             git push
           else
-            echo "LICENSE already exists."
+            echo "LICENSE and README.md already exist."
           fi

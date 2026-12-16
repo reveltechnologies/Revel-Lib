@@ -1,0 +1,40 @@
+name: Sync LICENSE and README from common-api
+
+on:
+  push:
+
+permissions:
+  contents: write
+
+# Cancels older queued/running syncs on rapid push
+concurrency:
+  group: sync-license-readme-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sync-files:
+    # Safety guard against loops
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Sync LICENSE and README.md from common-api
+        run: |
+          git fetch --depth=1 origin common-api
+          git checkout FETCH_HEAD -- LICENSE README.md
+
+          if [ -n "$(git status --porcelain LICENSE README.md)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add LICENSE README.md
+            git commit -m "Sync LICENSE and README.md from common-api [skip ci]"
+            git push
+          else
+            echo "LICENSE and README.md already match common-api."
+          fi

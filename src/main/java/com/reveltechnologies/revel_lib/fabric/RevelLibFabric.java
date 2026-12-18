@@ -8,6 +8,8 @@ import java.util.ServiceLoader;
 public class RevelLibFabric implements ModInitializer {
     @Override
     public void onInitialize() {
+        FabricNetworkService.initServer();
+
         for (RevelLibMod mod : ServiceLoader.load(RevelLibMod.class)) {
             mod.onInitialize();
         }

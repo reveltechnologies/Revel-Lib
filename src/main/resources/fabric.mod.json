@@ -17,6 +17,9 @@
   "entrypoints": {
     "main": [
       "com.reveltechnologies.revel_lib.fabric.RevelLibFabric"
+    ],
+    "client": [
+      "com.reveltechnologies.revel_lib.fabric.RevelLibFabricClient"
     ]
   },
   "depends": {

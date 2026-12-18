@@ -9,8 +9,8 @@ import java.util.ServiceLoader;
 
 @Mod("revel_lib")
 public class RevelLibForge {
-    public RevelLibForge() {
-        IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
+    public RevelLibForge(FMLJavaModLoadingContext context) {
+        IEventBus modEventBus = context.getModEventBus();
 
         for (RevelLibMod mod : ServiceLoader.load(RevelLibMod.class)) {
             mod.onInitialize();

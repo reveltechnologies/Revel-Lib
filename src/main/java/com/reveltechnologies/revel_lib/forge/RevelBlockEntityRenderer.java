@@ -47,7 +47,7 @@ public class RevelBlockEntityRenderer implements net.minecraft.client.renderer.b
         Minecraft mc = Minecraft.getInstance();
         for (RenderCommand cmd : commands) {
             BakedModel model = mc.getModelManager().getModel(
-                    ModelResourceLocation.standalone(ForgeTypeConverters.toResourceLocation(cmd.modelId()))
+                    new ModelResourceLocation(ForgeTypeConverters.toResourceLocation(cmd.modelId()), "standalone")
             );
             if (model == null) {
                 continue;

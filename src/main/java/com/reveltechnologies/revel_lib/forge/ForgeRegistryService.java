@@ -131,7 +131,7 @@ public class ForgeRegistryService implements RegistryService {
                 builder.alignedRight();
             }
             if (settings.backgroundTexture() != null) {
-                builder.withBackgroundLocation(ForgeTypeConverters.toResourceLocation(settings.backgroundTexture()));
+                builder.backgroundTexture(ForgeTypeConverters.toResourceLocation(settings.backgroundTexture()));
             }
             if (settings.tabBefore() != null) {
                 builder.withTabsBefore(ForgeTypeConverters.toResourceLocation(settings.tabBefore()));

@@ -1,8 +1,20 @@
 {
   "homepage": "https://github.com/reveltechnologies/Revel-Lib",
-  "version": "1.0.0.2",
+  "version": "1.0.0.3",
   "promos": {
-    "common-api-latest": "1.0.0.2",
-    "common-api-recommended": "1.0.0.2"
+    "common-api-latest": "1.0.0.3",
+    "common-api-recommended": "1.0.0.3",
+    "1.20.1-latest": "1.0.0.3",
+    "1.20.1-recommended": "1.0.0.3",
+    "1.21.1-latest": "1.0.0.3",
+    "1.21.1-recommended": "1.0.0.3"
+  },
+  "1.20.1": {
+    "1.0.0.3": "Added full Blocks, Items, Creative Tabs, Sounds, and Particles APIs to common-api.",
+    "1.0.0.2": "Sync GitHub Releases from CHANGELOG.md."
+  },
+  "1.21.1": {
+    "1.0.0.3": "Added full Blocks, Items, Creative Tabs, Sounds, and Particles APIs to common-api.",
+    "1.0.0.2": "Sync GitHub Releases from CHANGELOG.md."
   }
 }

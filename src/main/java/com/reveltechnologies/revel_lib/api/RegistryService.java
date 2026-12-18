@@ -1,11 +1,64 @@
 package com.reveltechnologies.revel_lib.api;
 
+import com.reveltechnologies.revel_lib.api.block.BlockSettings;
+import com.reveltechnologies.revel_lib.api.item.CreativeTabSettings;
+import com.reveltechnologies.revel_lib.api.media.ParticleSettings;
+import com.reveltechnologies.revel_lib.api.media.SoundEventSettings;
+
 import java.util.ServiceLoader;
 
+/**
+ * Unified cross-loader registry service for registering items, blocks, sounds, particles, and creative tabs.
+ */
 public interface RegistryService {
     RegistryService INSTANCE = ServiceLoader.load(RegistryService.class)
             .findFirst()
             .orElseThrow(() -> new IllegalStateException("No platform RegistryService implementation found!"));
 
     void registerItem(String modId, String name, ItemSettings settings);
+
+    default ResourceId registerItem(ResourceId id, ItemSettings settings) {
+        registerItem(id.namespace(), id.path(), settings);
+        return id;
+    }
+
+    default void registerBlock(String modId, String name, BlockSettings settings) {
+        throw new UnsupportedOperationException("registerBlock is not implemented by this platform adapter yet.");
+    }
+
+    default ResourceId registerBlock(ResourceId id, BlockSettings settings) {
+        registerBlock(id.namespace(), id.path(), settings);
+        return id;
+    }
+
+    default void registerSound(String modId, String name, SoundEventSettings settings) {
+        throw new UnsupportedOperationException("registerSound is not implemented by this platform adapter yet.");
+    }
+
+    default ResourceId registerSound(ResourceId id, SoundEventSettings settings) {
+        registerSound(id.namespace(), id.path(), settings);
+        return id;
+    }
+
+    default ResourceId registerSound(String modId, String name) {
+        return registerSound(ResourceId.of(modId, name), SoundEventSettings.defaults());
+    }
+
+    default void registerParticle(String modId, String name, ParticleSettings settings) {
+        throw new UnsupportedOperationException("registerParticle is not implemented by this platform adapter yet.");
+    }
+
+    default ResourceId registerParticle(ResourceId id, ParticleSettings settings) {
+        registerParticle(id.namespace(), id.path(), settings);
+        return id;
+    }
+
+    default void registerCreativeTab(String modId, String name, CreativeTabSettings settings) {
+        throw new UnsupportedOperationException("registerCreativeTab is not implemented by this platform adapter yet.");
+    }
+
+    default ResourceId registerCreativeTab(ResourceId id, CreativeTabSettings settings) {
+        registerCreativeTab(id.namespace(), id.path(), settings);
+        return id;
+    }
 }

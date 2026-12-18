@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.0.3]
+
+### Added
+- **Core API types**: `ResourceId`, `BlockPos`, `Direction`, and `InteractionResult`.
+- **Blocks API** (`com.reveltechnologies.revel_lib.api.block`): `BlockSettings` builder, `VoxelBox`, `BlockShape`, `BlockModelSpec`, `BlockRenderLayer`, `BlockSoundGroup` (vanilla presets + custom sound groups), `MiningTool`, `MiningTier`, `PushReaction`, `BlockBehavior`, `BlockUseContext`, and `BlockEventContext`.
+- **Items & Creative Tabs API** (`com.reveltechnologies.revel_lib.api.item`): `ItemSettings` builder (durability, rarity, food, fuel, craft remainder, use animation/duration, glint, tooltips, models, sounds, particles, behavior), `FoodProperties`, `StatusEffectSpec`, `ItemModelSpec`, `ItemRarity`, `UseAnimation`, `ItemBehavior`, `ItemUseContext`, and `CreativeTabSettings`.
+- **Media API** (`com.reveltechnologies.revel_lib.api.media`): `SoundEventSettings`, `ParticleSettings`, and `ParticleSpawnSpec`.
+- **RegistryService**: Added `registerBlock`, `registerSound`, `registerParticle`, and `registerCreativeTab` methods (with `ResourceId` overloads).
+
 ## [1.0.0.2]
 
 ### Changed

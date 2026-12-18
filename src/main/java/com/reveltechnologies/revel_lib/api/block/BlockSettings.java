@@ -1,0 +1,425 @@
+package com.reveltechnologies.revel_lib.api.block;
+
+import com.reveltechnologies.revel_lib.api.ItemSettings;
+import com.reveltechnologies.revel_lib.api.ResourceId;
+import com.reveltechnologies.revel_lib.api.media.ParticleSpawnSpec;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Comprehensive loader-agnostic configuration for registering a custom block,
+ * including hitboxes, models/textures, render layer, sounds, particles, physics, mining, and behavior.
+ */
+public final class BlockSettings {
+    private final float destroyTime;
+    private final float explosionResistance;
+    private final boolean requiresCorrectToolForDrops;
+    private final MiningTool miningTool;
+    private final MiningTier miningTier;
+    private final int lightLevel;
+    private final float friction;
+    private final float speedFactor;
+    private final float jumpFactor;
+    private final boolean noOcclusion;
+    private final boolean noCollision;
+    private final boolean replaceable;
+    private final boolean ignitedByLava;
+    private final boolean randomTicks;
+    private final boolean dynamicShape;
+    private final Integer mapColorRgb;
+    private final PushReaction pushReaction;
+    private final BlockSoundGroup soundGroup;
+    private final BlockRenderLayer renderLayer;
+    private final BlockShape outlineShape;
+    private final BlockShape collisionShape;
+    private final BlockShape interactionShape;
+    private final BlockModelSpec model;
+    private final ResourceId breakParticleTexture;
+    private final List<ParticleSpawnSpec> ambientParticles;
+    private final boolean registerBlockItem;
+    private final ItemSettings blockItemSettings;
+    private final ResourceId creativeTab;
+    private final BlockBehavior behavior;
+
+    private BlockSettings(Builder builder) {
+        this.destroyTime = builder.destroyTime;
+        this.explosionResistance = builder.explosionResistance;
+        this.requiresCorrectToolForDrops = builder.requiresCorrectToolForDrops;
+        this.miningTool = builder.miningTool;
+        this.miningTier = builder.miningTier;
+        this.lightLevel = builder.lightLevel;
+        this.friction = builder.friction;
+        this.speedFactor = builder.speedFactor;
+        this.jumpFactor = builder.jumpFactor;
+        this.noOcclusion = builder.noOcclusion;
+        this.noCollision = builder.noCollision;
+        this.replaceable = builder.replaceable;
+        this.ignitedByLava = builder.ignitedByLava;
+        this.randomTicks = builder.randomTicks;
+        this.dynamicShape = builder.dynamicShape;
+        this.mapColorRgb = builder.mapColorRgb;
+        this.pushReaction = builder.pushReaction;
+        this.soundGroup = builder.soundGroup;
+        this.renderLayer = builder.renderLayer;
+        this.outlineShape = builder.outlineShape;
+        this.collisionShape = builder.collisionShape;
+        this.interactionShape = builder.interactionShape;
+        this.model = builder.model;
+        this.breakParticleTexture = builder.breakParticleTexture;
+        this.ambientParticles = List.copyOf(builder.ambientParticles);
+        this.registerBlockItem = builder.registerBlockItem;
+        this.blockItemSettings = builder.blockItemSettings;
+        this.creativeTab = builder.creativeTab;
+        this.behavior = builder.behavior;
+    }
+
+    public static BlockSettings defaults() {
+        return builder().build();
+    }
+
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    public float destroyTime() {
+        return destroyTime;
+    }
+
+    public float explosionResistance() {
+        return explosionResistance;
+    }
+
+    public boolean requiresCorrectToolForDrops() {
+        return requiresCorrectToolForDrops;
+    }
+
+    public MiningTool miningTool() {
+        return miningTool;
+    }
+
+    public MiningTier miningTier() {
+        return miningTier;
+    }
+
+    public int lightLevel() {
+        return lightLevel;
+    }
+
+    public float friction() {
+        return friction;
+    }
+
+    public float speedFactor() {
+        return speedFactor;
+    }
+
+    public float jumpFactor() {
+        return jumpFactor;
+    }
+
+    public boolean noOcclusion() {
+        return noOcclusion;
+    }
+
+    public boolean noCollision() {
+        return noCollision;
+    }
+
+    public boolean replaceable() {
+        return replaceable;
+    }
+
+    public boolean ignitedByLava() {
+        return ignitedByLava;
+    }
+
+    public boolean randomTicks() {
+        return randomTicks;
+    }
+
+    public boolean dynamicShape() {
+        return dynamicShape;
+    }
+
+    public Integer mapColorRgb() {
+        return mapColorRgb;
+    }
+
+    public PushReaction pushReaction() {
+        return pushReaction;
+    }
+
+    public BlockSoundGroup soundGroup() {
+        return soundGroup;
+    }
+
+    public BlockRenderLayer renderLayer() {
+        return renderLayer;
+    }
+
+    public BlockShape outlineShape() {
+        return outlineShape;
+    }
+
+    public BlockShape collisionShape() {
+        return collisionShape;
+    }
+
+    public BlockShape interactionShape() {
+        return interactionShape;
+    }
+
+    public BlockModelSpec model() {
+        return model;
+    }
+
+    public ResourceId breakParticleTexture() {
+        return breakParticleTexture;
+    }
+
+    public List<ParticleSpawnSpec> ambientParticles() {
+        return ambientParticles;
+    }
+
+    public boolean registerBlockItem() {
+        return registerBlockItem;
+    }
+
+    public ItemSettings blockItemSettings() {
+        return blockItemSettings;
+    }
+
+    public ResourceId creativeTab() {
+        return creativeTab;
+    }
+
+    public BlockBehavior behavior() {
+        return behavior;
+    }
+
+    public static final class Builder {
+        private float destroyTime = 1.5f;
+        private float explosionResistance = 6.0f;
+        private boolean requiresCorrectToolForDrops = false;
+        private MiningTool miningTool = MiningTool.NONE;
+        private MiningTier miningTier = MiningTier.NONE;
+        private int lightLevel = 0;
+        private float friction = 0.6f;
+        private float speedFactor = 1.0f;
+        private float jumpFactor = 1.0f;
+        private boolean noOcclusion = false;
+        private boolean noCollision = false;
+        private boolean replaceable = false;
+        private boolean ignitedByLava = false;
+        private boolean randomTicks = false;
+        private boolean dynamicShape = false;
+        private Integer mapColorRgb;
+        private PushReaction pushReaction = PushReaction.NORMAL;
+        private BlockSoundGroup soundGroup = BlockSoundGroup.STONE;
+        private BlockRenderLayer renderLayer = BlockRenderLayer.SOLID;
+        private BlockShape outlineShape = BlockShape.fullCube();
+        private BlockShape collisionShape;
+        private BlockShape interactionShape;
+        private BlockModelSpec model;
+        private ResourceId breakParticleTexture;
+        private final List<ParticleSpawnSpec> ambientParticles = new ArrayList<>();
+        private boolean registerBlockItem = true;
+        private ItemSettings blockItemSettings = ItemSettings.defaults();
+        private ResourceId creativeTab;
+        private BlockBehavior behavior = BlockBehavior.NONE;
+
+        public Builder strength(float destroyTime, float explosionResistance) {
+            this.destroyTime = destroyTime;
+            this.explosionResistance = explosionResistance;
+            return this;
+        }
+
+        public Builder strength(float strength) {
+            return strength(strength, strength);
+        }
+
+        public Builder instabreak() {
+            return strength(0.0f, 0.0f);
+        }
+
+        public Builder indestructible() {
+            return strength(-1.0f, 3600000.0f);
+        }
+
+        public Builder requiresCorrectToolForDrops(boolean required) {
+            this.requiresCorrectToolForDrops = required;
+            return this;
+        }
+
+        public Builder requiresCorrectToolForDrops() {
+            return requiresCorrectToolForDrops(true);
+        }
+
+        public Builder miningTool(MiningTool tool) {
+            this.miningTool = Objects.requireNonNull(tool, "tool");
+            return this;
+        }
+
+        public Builder miningTier(MiningTier tier) {
+            this.miningTier = Objects.requireNonNull(tier, "tier");
+            return this;
+        }
+
+        public Builder lightLevel(int lightLevel) {
+            if (lightLevel < 0 || lightLevel > 15) {
+                throw new IllegalArgumentException("lightLevel must be in [0, 15]");
+            }
+            this.lightLevel = lightLevel;
+            return this;
+        }
+
+        public Builder friction(float friction) {
+            this.friction = friction;
+            return this;
+        }
+
+        public Builder speedFactor(float speedFactor) {
+            this.speedFactor = speedFactor;
+            return this;
+        }
+
+        public Builder jumpFactor(float jumpFactor) {
+            this.jumpFactor = jumpFactor;
+            return this;
+        }
+
+        public Builder noOcclusion(boolean noOcclusion) {
+            this.noOcclusion = noOcclusion;
+            return this;
+        }
+
+        public Builder noOcclusion() {
+            return noOcclusion(true);
+        }
+
+        public Builder noCollision(boolean noCollision) {
+            this.noCollision = noCollision;
+            return this;
+        }
+
+        public Builder noCollision() {
+            return noCollision(true);
+        }
+
+        public Builder replaceable(boolean replaceable) {
+            this.replaceable = replaceable;
+            return this;
+        }
+
+        public Builder ignitedByLava(boolean ignitedByLava) {
+            this.ignitedByLava = ignitedByLava;
+            return this;
+        }
+
+        public Builder randomTicks(boolean randomTicks) {
+            this.randomTicks = randomTicks;
+            return this;
+        }
+
+        public Builder dynamicShape(boolean dynamicShape) {
+            this.dynamicShape = dynamicShape;
+            return this;
+        }
+
+        public Builder mapColorRgb(int rgb) {
+            this.mapColorRgb = rgb & 0xFFFFFF;
+            return this;
+        }
+
+        public Builder pushReaction(PushReaction pushReaction) {
+            this.pushReaction = Objects.requireNonNull(pushReaction, "pushReaction");
+            return this;
+        }
+
+        public Builder soundGroup(BlockSoundGroup soundGroup) {
+            this.soundGroup = Objects.requireNonNull(soundGroup, "soundGroup");
+            return this;
+        }
+
+        public Builder renderLayer(BlockRenderLayer renderLayer) {
+            this.renderLayer = Objects.requireNonNull(renderLayer, "renderLayer");
+            return this;
+        }
+
+        /**
+         * Sets the block's outline shape (and defaults collision/interaction shapes to it unless overridden).
+         */
+        public Builder shape(BlockShape shape) {
+            this.outlineShape = Objects.requireNonNull(shape, "shape");
+            if (!shape.isFullCube()) {
+                this.noOcclusion = true;
+            }
+            return this;
+        }
+
+        public Builder collisionShape(BlockShape collisionShape) {
+            this.collisionShape = Objects.requireNonNull(collisionShape, "collisionShape");
+            return this;
+        }
+
+        public Builder interactionShape(BlockShape interactionShape) {
+            this.interactionShape = Objects.requireNonNull(interactionShape, "interactionShape");
+            return this;
+        }
+
+        public Builder model(BlockModelSpec model) {
+            this.model = model;
+            return this;
+        }
+
+        public Builder breakParticleTexture(ResourceId texture) {
+            this.breakParticleTexture = texture;
+            return this;
+        }
+
+        public Builder addAmbientParticle(ParticleSpawnSpec particle) {
+            this.ambientParticles.add(Objects.requireNonNull(particle, "particle"));
+            return this;
+        }
+
+        public Builder ambientParticles(List<ParticleSpawnSpec> particles) {
+            this.ambientParticles.clear();
+            if (particles != null) {
+                particles.forEach(this::addAmbientParticle);
+            }
+            return this;
+        }
+
+        public Builder registerBlockItem(boolean registerBlockItem) {
+            this.registerBlockItem = registerBlockItem;
+            return this;
+        }
+
+        public Builder blockItemSettings(ItemSettings settings) {
+            this.blockItemSettings = Objects.requireNonNull(settings, "settings");
+            return this;
+        }
+
+        public Builder creativeTab(ResourceId creativeTab) {
+            this.creativeTab = creativeTab;
+            return this;
+        }
+
+        public Builder behavior(BlockBehavior behavior) {
+            this.behavior = Objects.requireNonNull(behavior, "behavior");
+            return this;
+        }
+
+        public BlockSettings build() {
+            if (this.collisionShape == null) {
+                this.collisionShape = this.noCollision ? BlockShape.empty() : this.outlineShape;
+            }
+            if (this.interactionShape == null) {
+                this.interactionShape = this.outlineShape;
+            }
+            return new BlockSettings(this);
+        }
+    }
+}

@@ -1,0 +1,15 @@
+package com.reveltechnologies.revel_lib.api.ui;
+
+import com.reveltechnologies.revel_lib.api.BlockPos;
+import com.reveltechnologies.revel_lib.api.data.DataTag;
+import com.reveltechnologies.revel_lib.api.world.WorldAccess;
+
+public interface ScreenHandler {
+    ScreenSettings buildScreen(WorldAccess world, BlockPos pos, DataTag syncData);
+
+    default void writeSyncData(WorldAccess world, BlockPos pos, DataTag out) {
+    }
+
+    default void onButtonClick(WorldAccess world, BlockPos pos, String actionId) {
+    }
+}

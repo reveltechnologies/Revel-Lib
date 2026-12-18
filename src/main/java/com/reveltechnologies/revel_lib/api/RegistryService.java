@@ -1,10 +1,12 @@
 package com.reveltechnologies.revel_lib.api;
 
 import com.reveltechnologies.revel_lib.api.block.BlockSettings;
+import com.reveltechnologies.revel_lib.api.blockentity.BlockEntityTypeSettings;
 import com.reveltechnologies.revel_lib.api.item.CreativeTabEntry;
 import com.reveltechnologies.revel_lib.api.item.CreativeTabSettings;
 import com.reveltechnologies.revel_lib.api.media.ParticleSettings;
 import com.reveltechnologies.revel_lib.api.media.SoundEventSettings;
+import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
 
 import java.util.List;
 import java.util.ServiceLoader;
@@ -67,5 +69,23 @@ public interface RegistryService {
 
     default void addToCreativeTab(ResourceId tabId, CreativeTabEntry... entries) {
         addToCreativeTab(tabId, List.of(entries));
+    }
+
+    default void registerBlockEntity(String modId, String name, BlockEntityTypeSettings settings) {
+        throw new UnsupportedOperationException("registerBlockEntity is not implemented by this platform adapter yet.");
+    }
+
+    default ResourceId registerBlockEntity(ResourceId id, BlockEntityTypeSettings settings) {
+        registerBlockEntity(id.namespace(), id.path(), settings);
+        return id;
+    }
+
+    default void registerScreen(String modId, String name, ScreenHandler handler) {
+        throw new UnsupportedOperationException("registerScreen is not implemented by this platform adapter yet.");
+    }
+
+    default ResourceId registerScreen(ResourceId id, ScreenHandler handler) {
+        registerScreen(id.namespace(), id.path(), handler);
+        return id;
     }
 }

@@ -38,6 +38,11 @@ public final class BlockSettings {
     private final ItemSettings blockItemSettings;
     private final ResourceId creativeTab;
     private final BlockBehavior behavior;
+    private final List<BlockStateProperty<?>> stateProperties;
+    private final BlockShapeProvider shapeProvider;
+    private final ResourceId blockEntityType;
+    private final ResourceId screenId;
+    private final BlockConnectionSpec connectionSpec;
 
     private BlockSettings(Builder builder) {
         this.destroyTime = builder.destroyTime;
@@ -69,6 +74,11 @@ public final class BlockSettings {
         this.blockItemSettings = builder.blockItemSettings;
         this.creativeTab = builder.creativeTab;
         this.behavior = builder.behavior;
+        this.stateProperties = List.copyOf(builder.stateProperties);
+        this.shapeProvider = builder.shapeProvider;
+        this.blockEntityType = builder.blockEntityType;
+        this.screenId = builder.screenId;
+        this.connectionSpec = builder.connectionSpec;
     }
 
     public static BlockSettings defaults() {
@@ -195,6 +205,26 @@ public final class BlockSettings {
         return behavior;
     }
 
+    public List<BlockStateProperty<?>> stateProperties() {
+        return stateProperties;
+    }
+
+    public BlockShapeProvider shapeProvider() {
+        return shapeProvider;
+    }
+
+    public ResourceId blockEntityType() {
+        return blockEntityType;
+    }
+
+    public ResourceId screenId() {
+        return screenId;
+    }
+
+    public BlockConnectionSpec connectionSpec() {
+        return connectionSpec;
+    }
+
     public static final class Builder {
         private float destroyTime = 1.5f;
         private float explosionResistance = 6.0f;
@@ -225,6 +255,11 @@ public final class BlockSettings {
         private ItemSettings blockItemSettings = ItemSettings.defaults();
         private ResourceId creativeTab;
         private BlockBehavior behavior = BlockBehavior.NONE;
+        private final List<BlockStateProperty<?>> stateProperties = new ArrayList<>();
+        private BlockShapeProvider shapeProvider;
+        private ResourceId blockEntityType;
+        private ResourceId screenId;
+        private BlockConnectionSpec connectionSpec;
 
         public Builder strength(float destroyTime, float explosionResistance) {
             this.destroyTime = destroyTime;
@@ -402,6 +437,39 @@ public final class BlockSettings {
 
         public Builder behavior(BlockBehavior behavior) {
             this.behavior = Objects.requireNonNull(behavior, "behavior");
+            return this;
+        }
+
+        public Builder addStateProperty(BlockStateProperty<?> property) {
+            this.stateProperties.add(Objects.requireNonNull(property, "property"));
+            return this;
+        }
+
+        public Builder shapeProvider(BlockShapeProvider shapeProvider) {
+            this.shapeProvider = shapeProvider;
+            if (shapeProvider != null) {
+                this.dynamicShape = true;
+                this.noOcclusion = true;
+            }
+            return this;
+        }
+
+        public Builder blockEntity(ResourceId blockEntityType) {
+            this.blockEntityType = blockEntityType;
+            return this;
+        }
+
+        public Builder screen(ResourceId screenId) {
+            this.screenId = screenId;
+            return this;
+        }
+
+        public Builder connection(BlockConnectionSpec connectionSpec) {
+            this.connectionSpec = connectionSpec;
+            if (connectionSpec != null) {
+                this.dynamicShape = true;
+                this.noOcclusion = true;
+            }
             return this;
         }
 

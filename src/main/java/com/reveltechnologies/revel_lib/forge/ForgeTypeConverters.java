@@ -1,0 +1,268 @@
+package com.reveltechnologies.revel_lib.forge;
+
+import com.reveltechnologies.revel_lib.api.BlockPos;
+import com.reveltechnologies.revel_lib.api.Direction;
+import com.reveltechnologies.revel_lib.api.InteractionResult;
+import com.reveltechnologies.revel_lib.api.ResourceId;
+import com.reveltechnologies.revel_lib.api.Vec3;
+import com.reveltechnologies.revel_lib.api.block.BlockShape;
+import com.reveltechnologies.revel_lib.api.block.BlockSoundGroup;
+import com.reveltechnologies.revel_lib.api.block.PushReaction;
+import com.reveltechnologies.revel_lib.api.block.VoxelBox;
+import com.reveltechnologies.revel_lib.api.data.DataTag;
+import com.reveltechnologies.revel_lib.api.item.FoodProperties;
+import com.reveltechnologies.revel_lib.api.item.ItemRarity;
+import com.reveltechnologies.revel_lib.api.item.StatusEffectSpec;
+import com.reveltechnologies.revel_lib.api.item.UseAnimation;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraftforge.common.util.ForgeSoundType;
+import net.minecraftforge.registries.ForgeRegistries;
+
+import java.util.Map;
+
+public final class ForgeTypeConverters {
+    private ForgeTypeConverters() {
+    }
+
+    public static ResourceLocation toResourceLocation(ResourceId id) {
+        return new ResourceLocation(id.namespace(), id.path());
+    }
+
+    public static ResourceId fromResourceLocation(ResourceLocation rl) {
+        if (rl == null) {
+            return ResourceId.minecraft("air");
+        }
+        return ResourceId.of(rl.getNamespace(), rl.getPath());
+    }
+
+    public static net.minecraft.core.BlockPos toBlockPos(BlockPos pos) {
+        return new net.minecraft.core.BlockPos(pos.x(), pos.y(), pos.z());
+    }
+
+    public static BlockPos fromBlockPos(net.minecraft.core.BlockPos pos) {
+        return new BlockPos(pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    public static net.minecraft.world.phys.Vec3 toVec3(Vec3 vec) {
+        return new net.minecraft.world.phys.Vec3(vec.x(), vec.y(), vec.z());
+    }
+
+    public static Vec3 fromVec3(net.minecraft.world.phys.Vec3 vec) {
+        return new Vec3(vec.x, vec.y, vec.z);
+    }
+
+    public static net.minecraft.core.Direction toDirection(Direction dir) {
+        return switch (dir) {
+            case DOWN -> net.minecraft.core.Direction.DOWN;
+            case UP -> net.minecraft.core.Direction.UP;
+            case NORTH -> net.minecraft.core.Direction.NORTH;
+            case SOUTH -> net.minecraft.core.Direction.SOUTH;
+            case WEST -> net.minecraft.core.Direction.WEST;
+            case EAST -> net.minecraft.core.Direction.EAST;
+        };
+    }
+
+    public static Direction fromDirection(net.minecraft.core.Direction dir) {
+        return switch (dir) {
+            case DOWN -> Direction.DOWN;
+            case UP -> Direction.UP;
+            case NORTH -> Direction.NORTH;
+            case SOUTH -> Direction.SOUTH;
+            case WEST -> Direction.WEST;
+            case EAST -> Direction.EAST;
+        };
+    }
+
+    public static net.minecraft.world.InteractionResult toInteractionResult(InteractionResult result) {
+        return switch (result) {
+            case SUCCESS -> net.minecraft.world.InteractionResult.SUCCESS;
+            case CONSUME -> net.minecraft.world.InteractionResult.CONSUME;
+            case PASS -> net.minecraft.world.InteractionResult.PASS;
+            case FAIL -> net.minecraft.world.InteractionResult.FAIL;
+        };
+    }
+
+    public static VoxelShape toVoxelShape(BlockShape shape) {
+        if (shape == null || shape.isEmpty()) {
+            return Shapes.empty();
+        }
+        if (shape.isFullCube()) {
+            return Shapes.block();
+        }
+        VoxelShape combined = Shapes.empty();
+        for (VoxelBox box : shape.boxes()) {
+            combined = Shapes.or(combined, Shapes.box(
+                    box.minX(), box.minY(), box.minZ(),
+                    box.maxX(), box.maxY(), box.maxZ()
+            ));
+        }
+        return combined;
+    }
+
+    public static SoundEvent lookupSound(ResourceId id) {
+        if (id == null) {
+            return SoundEvents.EMPTY;
+        }
+        SoundEvent event = ForgeRegistries.SOUND_EVENTS.getValue(toResourceLocation(id));
+        return event != null ? event : SoundEvents.EMPTY;
+    }
+
+    public static SoundType toSoundType(BlockSoundGroup group) {
+        if (group == null) {
+            return SoundType.STONE;
+        }
+        if (group.isCustom()) {
+            return new ForgeSoundType(
+                    group.volume(),
+                    group.pitch(),
+                    () -> lookupSound(group.breakSound()),
+                    () -> lookupSound(group.stepSound()),
+                    () -> lookupSound(group.placeSound()),
+                    () -> lookupSound(group.hitSound()),
+                    () -> lookupSound(group.fallSound())
+            );
+        }
+        return switch (group.preset()) {
+            case STONE -> SoundType.STONE;
+            case WOOD -> SoundType.WOOD;
+            case METAL -> SoundType.METAL;
+            case GLASS -> SoundType.GLASS;
+            case GRASS -> SoundType.GRASS;
+            case GRAVEL -> SoundType.GRAVEL;
+            case SAND -> SoundType.SAND;
+            case WOOL -> SoundType.WOOL;
+            case SNOW -> SoundType.SNOW;
+            case SLIME -> SoundType.SLIME_BLOCK;
+            case HONEY -> SoundType.HONEY_BLOCK;
+            case COPPER -> SoundType.COPPER;
+            case DEEPSLATE -> SoundType.DEEPSLATE;
+            case AMETHYST -> SoundType.AMETHYST;
+            case BAMBOO -> SoundType.BAMBOO;
+            case NETHERRACK -> SoundType.NETHERRACK;
+            case SOUL_SAND -> SoundType.SOUL_SAND;
+            case ANVIL -> SoundType.ANVIL;
+            case LADDER -> SoundType.LADDER;
+            case SCAFFOLDING -> SoundType.SCAFFOLDING;
+            case CUSTOM -> SoundType.STONE;
+        };
+    }
+
+    public static net.minecraft.world.level.material.PushReaction toPushReaction(PushReaction reaction) {
+        return switch (reaction) {
+            case NORMAL -> net.minecraft.world.level.material.PushReaction.NORMAL;
+            case DESTROY -> net.minecraft.world.level.material.PushReaction.DESTROY;
+            case BLOCK -> net.minecraft.world.level.material.PushReaction.BLOCK;
+            case IGNORE -> net.minecraft.world.level.material.PushReaction.IGNORE;
+            case PUSH_ONLY -> net.minecraft.world.level.material.PushReaction.PUSH_ONLY;
+        };
+    }
+
+    public static Rarity toRarity(ItemRarity rarity) {
+        return switch (rarity) {
+            case COMMON -> Rarity.COMMON;
+            case UNCOMMON -> Rarity.UNCOMMON;
+            case RARE -> Rarity.RARE;
+            case EPIC -> Rarity.EPIC;
+        };
+    }
+
+    public static UseAnim toUseAnim(UseAnimation anim) {
+        return switch (anim) {
+            case NONE -> UseAnim.NONE;
+            case EAT -> UseAnim.EAT;
+            case DRINK -> UseAnim.DRINK;
+            case BLOCK -> UseAnim.BLOCK;
+            case BOW -> UseAnim.BOW;
+            case SPEAR -> UseAnim.SPEAR;
+            case CROSSBOW -> UseAnim.CROSSBOW;
+            case SPYGLASS -> UseAnim.SPYGLASS;
+            case TOOT_HORN -> UseAnim.TOOT_HORN;
+            case BRUSH -> UseAnim.BRUSH;
+        };
+    }
+
+    public static net.minecraft.world.food.FoodProperties toFoodProperties(FoodProperties food) {
+        net.minecraft.world.food.FoodProperties.Builder builder = new net.minecraft.world.food.FoodProperties.Builder()
+                .nutrition(food.nutrition())
+                .saturationMod(food.saturationModifier());
+        if (food.alwaysEdible()) {
+            builder.alwaysEat();
+        }
+        if (food.fastFood()) {
+            builder.fast();
+        }
+        if (food.meat()) {
+            builder.meat();
+        }
+        for (StatusEffectSpec spec : food.effects()) {
+            builder.effect(() -> {
+                MobEffect effect = ForgeRegistries.MOB_EFFECTS.getValue(toResourceLocation(spec.effectId()));
+                if (effect == null) {
+                    return null;
+                }
+                return new MobEffectInstance(effect, spec.durationTicks(), spec.amplifier(), false, spec.showParticles(), spec.showIcon());
+            }, spec.probability());
+        }
+        return builder.build();
+    }
+
+    public static CompoundTag toCompoundTag(DataTag data) {
+        CompoundTag tag = new CompoundTag();
+        if (data == null) {
+            return tag;
+        }
+        for (Map.Entry<String, Object> entry : data.asMap().entrySet()) {
+            String key = entry.getKey();
+            Object val = entry.getValue();
+            if (val instanceof Integer i) {
+                tag.putInt(key, i);
+            } else if (val instanceof Long l) {
+                tag.putLong(key, l);
+            } else if (val instanceof Float f) {
+                tag.putFloat(key, f);
+            } else if (val instanceof Double d) {
+                tag.putDouble(key, d);
+            } else if (val instanceof Boolean b) {
+                tag.putBoolean(key, b);
+            } else if (val instanceof String s) {
+                tag.putString(key, s);
+            } else if (val instanceof DataTag nested) {
+                tag.put(key, toCompoundTag(nested));
+            }
+        }
+        return tag;
+    }
+
+    public static DataTag fromCompoundTag(CompoundTag tag) {
+        DataTag data = new DataTag();
+        if (tag == null) {
+            return data;
+        }
+        for (String key : tag.getAllKeys()) {
+            byte type = tag.getTagType(key);
+            switch (type) {
+                case Tag.TAG_BYTE -> data.putBoolean(key, tag.getBoolean(key));
+                case Tag.TAG_INT, Tag.TAG_SHORT -> data.putInt(key, tag.getInt(key));
+                case Tag.TAG_LONG -> data.putLong(key, tag.getLong(key));
+                case Tag.TAG_FLOAT -> data.putFloat(key, tag.getFloat(key));
+                case Tag.TAG_DOUBLE -> data.putDouble(key, tag.getDouble(key));
+                case Tag.TAG_STRING -> data.putString(key, tag.getString(key));
+                case Tag.TAG_COMPOUND -> data.putTag(key, fromCompoundTag(tag.getCompound(key)));
+                default -> {
+                }
+            }
+        }
+        return data;
+    }
+}

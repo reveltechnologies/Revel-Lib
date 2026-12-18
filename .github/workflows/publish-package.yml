@@ -4,12 +4,15 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      branches: ${{ steps.branches.outputs.branches }}
 
     steps:
       - name: Checkout repository
@@ -37,4 +40,92 @@ jobs:
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gradle publish
+        run: |
+          set +e
+          OUTPUT=$(gradle publish 2>&1)
+          STATUS=$?
+          echo "$OUTPUT"
+          if [ $STATUS -ne 0 ]; then
+            if echo "$OUTPUT" | grep -Eqi "409|Conflict|already exists"; then
+              echo "Package version ${{ steps.version.outputs.version }} already exists in GitHub Packages. Skipping publish and continuing..."
+              exit 0
+            fi
+            exit $STATUS
+          fi
+
+      - name: Discover loader branches
+        id: branches
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BRANCHES=$(gh api "repos/${{ github.repository }}/branches" --paginate --jq '[.[].name | select(. != "common-api" and . != "main" and . != "master" and . != "gh-pages")] | @json')
+          echo "Discovered branches: $BRANCHES"
+          echo "branches=$BRANCHES" >> "$GITHUB_OUTPUT"
+
+  build-and-attach:
+    needs: publish
+    if: ${{ needs.publish.outputs.branches != '[]' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: ${{ fromJson(needs.publish.outputs.branches) }}
+
+    steps:
+      - name: Checkout ${{ matrix.branch }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Detect JDK version
+        id: jdk
+        run: |
+          if grep -Eq 'JavaLanguageVersion\.of\(21\)|VERSION_21|release\s*=\s*21' build.gradle; then
+            echo "version=21" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=17" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up JDK ${{ steps.jdk.outputs.version }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ steps.jdk.outputs.version }}
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Build ${{ matrix.branch }}
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./gradlew build
+
+      - name: Prepare release assets
+        run: |
+          mkdir -p release-assets
+          SAFE_BRANCH=$(echo "${{ matrix.branch }}" | tr '/' '-')
+          shopt -s nullglob
+          for jar in build/libs/*.jar; do
+            base=$(basename "$jar" .jar)
+            cp "$jar" "release-assets/${base}-${SAFE_BRANCH}.jar"
+          done
+          ls -la release-assets/
+
+      - name: Attach jars to GitHub Release v${{ needs.publish.outputs.version }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: v${{ needs.publish.outputs.version }}
+        run: |
+          shopt -s nullglob
+          ASSETS=(release-assets/*.jar)
+          if [ ${#ASSETS[@]} -eq 0 ]; then
+            echo "No jar files found to upload for ${{ matrix.branch }}"
+            exit 1
+          fi
+          gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber

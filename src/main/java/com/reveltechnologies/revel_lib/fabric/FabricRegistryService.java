@@ -17,7 +17,7 @@ public class FabricRegistryService implements RegistryService {
 
         Registry.register(
                 BuiltInRegistries.ITEM,
-                new ResourceLocation(modId, name),
+                ResourceLocation.fromNamespaceAndPath(modId, name),
                 new Item(props)
         );
     }

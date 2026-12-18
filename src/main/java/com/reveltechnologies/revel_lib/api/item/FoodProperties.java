@@ -4,9 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Food properties for edible items.
- */
 public final class FoodProperties {
     private final int nutrition;
     private final float saturationModifier;

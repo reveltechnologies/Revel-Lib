@@ -8,10 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Comprehensive loader-agnostic configuration for registering a custom block,
- * including hitboxes, models/textures, render layer, sounds, particles, physics, mining, and behavior.
- */
 public final class BlockSettings {
     private final float destroyTime;
     private final float explosionResistance;
@@ -348,9 +344,6 @@ public final class BlockSettings {
             return this;
         }
 
-        /**
-         * Sets the block's outline shape (and defaults collision/interaction shapes to it unless overridden).
-         */
         public Builder shape(BlockShape shape) {
             this.outlineShape = Objects.requireNonNull(shape, "shape");
             if (!shape.isFullCube()) {

@@ -4,9 +4,6 @@ import com.reveltechnologies.revel_lib.api.ResourceId;
 
 import java.util.Objects;
 
-/**
- * Status effect applied by a consumable item (e.g. food).
- */
 public record StatusEffectSpec(
         ResourceId effectId,
         int durationTicks,

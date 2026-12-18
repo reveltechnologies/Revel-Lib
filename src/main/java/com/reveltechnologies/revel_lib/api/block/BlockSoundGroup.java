@@ -4,9 +4,6 @@ import com.reveltechnologies.revel_lib.api.ResourceId;
 
 import java.util.Objects;
 
-/**
- * Sound group for blocks: either a built-in vanilla preset or a fully custom set of sound events.
- */
 public final class BlockSoundGroup {
     public enum Preset {
         STONE,

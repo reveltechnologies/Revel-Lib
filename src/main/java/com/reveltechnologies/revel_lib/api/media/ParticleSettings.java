@@ -6,9 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Configuration for registering a custom particle type and its visual/physics behavior.
- */
 public final class ParticleSettings {
     private final boolean overrideLimiter;
     private final List<ResourceId> textures;
@@ -72,9 +69,6 @@ public final class ParticleSettings {
         return hasPhysics;
     }
 
-    /**
-     * RGB color multiplier (default {@code 0xFFFFFF} for no tint).
-     */
     public int tintRgb() {
         return tintRgb;
     }

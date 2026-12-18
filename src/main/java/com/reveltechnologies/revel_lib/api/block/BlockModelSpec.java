@@ -6,9 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Describes a block's model template, custom model resource, and texture slot mappings.
- */
 public final class BlockModelSpec {
     public enum Template {
         CUBE_ALL,

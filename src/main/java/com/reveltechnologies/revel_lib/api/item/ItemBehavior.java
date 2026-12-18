@@ -2,9 +2,6 @@ package com.reveltechnologies.revel_lib.api.item;
 
 import com.reveltechnologies.revel_lib.api.InteractionResult;
 
-/**
- * Optional interaction and usage hooks for custom items.
- */
 public interface ItemBehavior {
     ItemBehavior NONE = new ItemBehavior() {};
 

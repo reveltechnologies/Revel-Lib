@@ -1,8 +1,5 @@
 package com.reveltechnologies.revel_lib.api;
 
-/**
- * Cardinal 3D directions in the Minecraft world.
- */
 public enum Direction {
     DOWN(0, -1, 0),
     UP(0, 1, 0),

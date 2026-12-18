@@ -11,10 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Comprehensive loader-agnostic configuration for registering a custom item,
- * including stack size, durability, rarity, food, fuel, models/textures, sounds, particles, tooltips, and behavior.
- */
 public final class ItemSettings {
     private final int maxStackSize;
     private final int maxDamage;
@@ -38,9 +34,6 @@ public final class ItemSettings {
     private final List<ParticleSpawnSpec> swingParticles;
     private final ItemBehavior behavior;
 
-    /**
-     * Legacy constructor kept for backwards compatibility. Prefer {@link #builder()}.
-     */
     public ItemSettings(int maxStackSize, boolean fireResistant) {
         this(builder().maxStackSize(maxStackSize).fireResistant(fireResistant));
     }

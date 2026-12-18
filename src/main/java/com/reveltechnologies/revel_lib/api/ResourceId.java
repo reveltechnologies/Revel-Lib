@@ -2,9 +2,6 @@ package com.reveltechnologies.revel_lib.api;
 
 import java.util.Objects;
 
-/**
- * Loader-agnostic identifier in {@code namespace:path} format (equivalent to Minecraft's ResourceLocation / Identifier).
- */
 public record ResourceId(String namespace, String path) {
     public ResourceId {
         Objects.requireNonNull(namespace, "namespace");

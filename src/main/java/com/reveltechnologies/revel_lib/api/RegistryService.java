@@ -1,15 +1,14 @@
 package com.reveltechnologies.revel_lib.api;
 
 import com.reveltechnologies.revel_lib.api.block.BlockSettings;
+import com.reveltechnologies.revel_lib.api.item.CreativeTabEntry;
 import com.reveltechnologies.revel_lib.api.item.CreativeTabSettings;
 import com.reveltechnologies.revel_lib.api.media.ParticleSettings;
 import com.reveltechnologies.revel_lib.api.media.SoundEventSettings;
 
+import java.util.List;
 import java.util.ServiceLoader;
 
-/**
- * Unified cross-loader registry service for registering items, blocks, sounds, particles, and creative tabs.
- */
 public interface RegistryService {
     RegistryService INSTANCE = ServiceLoader.load(RegistryService.class)
             .findFirst()
@@ -60,5 +59,13 @@ public interface RegistryService {
     default ResourceId registerCreativeTab(ResourceId id, CreativeTabSettings settings) {
         registerCreativeTab(id.namespace(), id.path(), settings);
         return id;
+    }
+
+    default void addToCreativeTab(ResourceId tabId, List<CreativeTabEntry> entries) {
+        throw new UnsupportedOperationException("addToCreativeTab is not implemented by this platform adapter yet.");
+    }
+
+    default void addToCreativeTab(ResourceId tabId, CreativeTabEntry... entries) {
+        addToCreativeTab(tabId, List.of(entries));
     }
 }

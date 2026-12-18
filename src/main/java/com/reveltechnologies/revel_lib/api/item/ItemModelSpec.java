@@ -6,9 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Describes an item's model template, custom model resource, and texture layer mappings.
- */
 public final class ItemModelSpec {
     public enum Template {
         GENERATED,

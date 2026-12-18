@@ -6,9 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Configuration for registering a custom sound event.
- */
 public final class SoundEventSettings {
     private final String subtitleKey;
     private final Float fixedRange;
@@ -36,9 +33,6 @@ public final class SoundEventSettings {
         return subtitleKey;
     }
 
-    /**
-     * Optional fixed range in blocks. When {@code null}, variable range is used.
-     */
     public Float fixedRange() {
         return fixedRange;
     }
@@ -51,9 +45,6 @@ public final class SoundEventSettings {
         return attenuationDistance;
     }
 
-    /**
-     * Sound file identifiers (without {@code .ogg}) referenced in {@code sounds.json}.
-     */
     public List<ResourceId> soundFiles() {
         return soundFiles;
     }

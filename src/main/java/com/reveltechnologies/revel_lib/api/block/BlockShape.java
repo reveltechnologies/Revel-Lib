@@ -4,9 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Composite hitbox shape made of zero or more {@link VoxelBox} cuboids.
- */
 public final class BlockShape {
     private static final BlockShape EMPTY = new BlockShape(List.of());
     private static final BlockShape FULL_CUBE = new BlockShape(List.of(VoxelBox.fullCube()));
@@ -35,9 +32,6 @@ public final class BlockShape {
         return SLAB_TOP;
     }
 
-    /**
-     * Creates a single-box shape using Minecraft's 0..16 pixel coordinates.
-     */
     public static BlockShape box(
             double minX, double minY, double minZ,
             double maxX, double maxY, double maxZ
@@ -45,9 +39,6 @@ public final class BlockShape {
         return new BlockShape(List.of(VoxelBox.pixels(minX, minY, minZ, maxX, maxY, maxZ)));
     }
 
-    /**
-     * Creates a shape from one or more {@link VoxelBox} instances.
-     */
     public static BlockShape of(VoxelBox... boxes) {
         Objects.requireNonNull(boxes, "boxes");
         return new BlockShape(List.of(boxes));
@@ -58,9 +49,6 @@ public final class BlockShape {
         return new BlockShape(boxes);
     }
 
-    /**
-     * Combines multiple shapes into a single union shape.
-     */
     public static BlockShape union(BlockShape... shapes) {
         Objects.requireNonNull(shapes, "shapes");
         List<VoxelBox> combined = new ArrayList<>();

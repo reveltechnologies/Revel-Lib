@@ -1,9 +1,5 @@
 package com.reveltechnologies.revel_lib.api.block;
 
-/**
- * Axis-aligned bounding box in block-local normalized coordinates (typically 0.0 to 1.0,
- * though values outside [0, 1] are allowed for fences, walls, etc.).
- */
 public record VoxelBox(
         double minX, double minY, double minZ,
         double maxX, double maxY, double maxZ
@@ -18,9 +14,6 @@ public record VoxelBox(
         }
     }
 
-    /**
-     * Creates a box using Minecraft's 0..16 pixel coordinates (identical to {@code Block.box}).
-     */
     public static VoxelBox pixels(
             double minX, double minY, double minZ,
             double maxX, double maxY, double maxZ

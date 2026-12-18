@@ -4,9 +4,6 @@ import com.reveltechnologies.revel_lib.api.ResourceId;
 
 import java.util.Objects;
 
-/**
- * Describes a particle effect spawned by a block (e.g. ambient display ticks) or an item (e.g. on use/swing).
- */
 public record ParticleSpawnSpec(
         ResourceId particleId,
         float chance,

@@ -2,9 +2,6 @@ package com.reveltechnologies.revel_lib.api.block;
 
 import com.reveltechnologies.revel_lib.api.InteractionResult;
 
-/**
- * Optional lifecycle and interaction hooks for custom blocks.
- */
 public interface BlockBehavior {
     BlockBehavior NONE = new BlockBehavior() {};
 

@@ -3,6 +3,7 @@ package com.reveltechnologies.revel_lib.api.world;
 import com.reveltechnologies.revel_lib.api.BlockPos;
 import com.reveltechnologies.revel_lib.api.Direction;
 import com.reveltechnologies.revel_lib.api.ResourceId;
+import com.reveltechnologies.revel_lib.api.Vec3;
 import com.reveltechnologies.revel_lib.api.blockentity.BlockEntityInstance;
 
 import java.util.Optional;
@@ -35,6 +36,34 @@ public interface WorldAccess {
     int getRedstoneSignal(BlockPos pos);
 
     ResourceId getBlockId(BlockPos pos);
+
+    boolean isAir(BlockPos pos);
+
+    boolean isBlockSolid(BlockPos pos);
+
+    boolean isBlockOpaque(BlockPos pos);
+
+    RayHitResult raycast(Vec3 origin, Vec3 direction, double maxDistance, RayFilter filter);
+
+    default RayHitResult raycastFromBlock(BlockPos pos, float pitchDegrees, float yawDegrees, double maxDistance, RayFilter filter) {
+        Vec3 dir = Vec3.fromAngles(pitchDegrees, yawDegrees).normalize();
+        Vec3 origin = Vec3.blockCenter(pos).add(dir.scale(0.55));
+        return raycast(origin, dir, maxDistance, filter);
+    }
+
+    default boolean isRayClear(Vec3 origin, Vec3 direction, double maxDistance, RayFilter filter) {
+        return !raycast(origin, direction, maxDistance, filter).hit();
+    }
+
+    default boolean isAngleClear(BlockPos pos, float pitchDegrees, float yawDegrees, double maxDistance, RayFilter filter) {
+        return !raycastFromBlock(pos, pitchDegrees, yawDegrees, maxDistance, filter).hit();
+    }
+
+    default boolean isDirectionClear(BlockPos pos, Direction direction, int maxDistance, RayFilter filter) {
+        Vec3 dir = Vec3.fromDirection(direction);
+        Vec3 origin = Vec3.blockCenter(pos).add(dir.scale(0.55));
+        return !raycast(origin, dir, maxDistance, filter).hit();
+    }
 
     Optional<BlockEntityInstance> getBlockEntity(BlockPos pos);
 

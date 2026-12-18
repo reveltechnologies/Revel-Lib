@@ -5,11 +5,11 @@ All notable changes to this project will be documented in this file.
 ## [1.0.0.3]
 
 ### Added
-- **Core API types**: `ResourceId`, `BlockPos`, `Direction`, and `InteractionResult`.
+- **Core API types**: `ResourceId`, `BlockPos`, `Vec3`, `Direction`, and `InteractionResult`.
 - **Blocks API** (`com.reveltechnologies.revel_lib.api.block`): `BlockSettings` builder, `VoxelBox`, `BlockShape`, `BlockModelSpec`, `BlockRenderLayer`, `BlockSoundGroup` (vanilla presets + custom sound groups), `MiningTool`, `MiningTier`, `PushReaction`, `BlockBehavior`, `BlockUseContext`, and `BlockEventContext`.
 - **Items & Creative Tabs API** (`com.reveltechnologies.revel_lib.api.item`): `ItemSettings` builder (durability, rarity, food, fuel, craft remainder, use animation/duration, glint, tooltips, models, sounds, particles, behavior), `FoodProperties`, `StatusEffectSpec`, `ItemModelSpec`, `ItemRarity`, `UseAnimation`, `ItemBehavior`, `ItemUseContext`, `CreativeTabSettings` (explicit item ordering, `before`/`after` anchoring, search bar, custom background, tab placement), and `CreativeTabEntry`.
 - **Media API** (`com.reveltechnologies.revel_lib.api.media`): `SoundEventSettings`, `ParticleSettings`, and `ParticleSpawnSpec`.
-- **World, Persistence & Block Entities** (`...api.world`, `...api.data`, `...api.blockentity`): `WorldAccess` (time, weather, sky/sun angle, light, redstone, sided capabilities, connected block graph traversal), `DataTag`, `BlockEntityInstance`, and `BlockEntityTypeSettings`.
+- **World, Persistence & Block Entities** (`...api.world`, `...api.data`, `...api.blockentity`): `WorldAccess` (time, weather, sky/sun angle, light, redstone, block solidity/opacity, generic raycasting & line-of-sight checks via `RayFilter`/`RayHitResult`, sided capabilities, connected block graph traversal), `DataTag`, `BlockEntityInstance`, and `BlockEntityTypeSettings`.
 - **Dynamic Rendering, Block States & Connections** (`...api.render`, `...api.block`): `BlockEntityRenderer`, `RenderCommand`, `PartTransform`, `BlockStateProperty`, `BlockStateSnapshot`, `BlockShapeProvider`, and `BlockConnectionSpec` (`SURFACE_WIRE` / `PIPE_3D`).
 - **UI & Networking** (`...api.ui`, `...api.network`): `ScreenHandler`, `ScreenSettings`, `UiWidget` (`LabelWidget`, `ProgressBarWidget`, `ButtonWidget`, `PanelWidget`, `ItemIconWidget`), `NetworkService`, and `PacketHandler`.
 - **RegistryService**: Added `registerBlock`, `registerBlockEntity`, `registerScreen`, `registerSound`, `registerParticle`, `registerCreativeTab`, and `addToCreativeTab` methods (with `ResourceId` overloads).

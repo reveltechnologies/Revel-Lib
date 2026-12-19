@@ -3,7 +3,9 @@ package com.reveltechnologies.revel_lib.api.resource;
 import com.reveltechnologies.revel_lib.api.ResourceId;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -34,6 +36,8 @@ public final class BlockbenchModelSpec {
     private final ResourceId textureId;
     private final String baseGroup;
     private final List<PartGroup> partGroups;
+    private final String stateTextureProperty;
+    private final Map<String, ResourceId> stateTextures;
     private final boolean autoBlockState;
     private final boolean autoItemModel;
 
@@ -42,6 +46,8 @@ public final class BlockbenchModelSpec {
         this.textureId = builder.textureId != null ? builder.textureId : builder.assetId;
         this.baseGroup = builder.baseGroup;
         this.partGroups = List.copyOf(builder.partGroups);
+        this.stateTextureProperty = builder.stateTextureProperty;
+        this.stateTextures = Map.copyOf(builder.stateTextures);
         this.autoBlockState = builder.autoBlockState;
         this.autoItemModel = builder.autoItemModel;
     }
@@ -80,6 +86,17 @@ public final class BlockbenchModelSpec {
         return ResourceId.of(blockId.namespace(), "block/" + blockId.path() + "_" + partName);
     }
 
+    /**
+     * Returns the synthesized state-textured model ID for a named dynamic part of {@code blockId},
+     * suitable for passing to {@code RenderCommand.model(...)}.
+     */
+    public static ResourceId partModelId(ResourceId blockId, String partName, String stateValue) {
+        Objects.requireNonNull(blockId, "blockId");
+        Objects.requireNonNull(partName, "partName");
+        Objects.requireNonNull(stateValue, "stateValue");
+        return ResourceId.of(blockId.namespace(), "block/" + blockId.path() + "_" + partName + "_" + stateValue);
+    }
+
     public ResourceId assetId() {
         return assetId;
     }
@@ -110,6 +127,14 @@ public final class BlockbenchModelSpec {
         return partGroups;
     }
 
+    public String stateTextureProperty() {
+        return stateTextureProperty;
+    }
+
+    public Map<String, ResourceId> stateTextures() {
+        return stateTextures;
+    }
+
     public boolean autoBlockState() {
         return autoBlockState;
     }
@@ -123,6 +148,8 @@ public final class BlockbenchModelSpec {
         private ResourceId textureId;
         private String baseGroup;
         private final List<PartGroup> partGroups = new ArrayList<>();
+        private String stateTextureProperty;
+        private final Map<String, ResourceId> stateTextures = new LinkedHashMap<>();
         private boolean autoBlockState = true;
         private boolean autoItemModel = true;
 
@@ -146,6 +173,22 @@ public final class BlockbenchModelSpec {
 
         public Builder partGroup(String partName, String groupName, boolean stripRotations) {
             this.partGroups.add(new PartGroup(partName, groupName, stripRotations));
+            return this;
+        }
+
+        /**
+         * Maps a block state property value (e.g. {@code status="working"}) to a distinct texture
+         * while reusing the single unified Blockbench JSON model.
+         */
+        public Builder stateTexture(String propertyName, String propertyValue, ResourceId textureId) {
+            Objects.requireNonNull(propertyName, "propertyName");
+            Objects.requireNonNull(propertyValue, "propertyValue");
+            Objects.requireNonNull(textureId, "textureId");
+            if (this.stateTextureProperty != null && !this.stateTextureProperty.equals(propertyName)) {
+                throw new IllegalArgumentException("Only one stateTextureProperty is supported per BlockbenchModelSpec");
+            }
+            this.stateTextureProperty = propertyName;
+            this.stateTextures.put(propertyValue, textureId);
             return this;
         }
 

@@ -12,6 +12,7 @@ public final class ScreenSettings {
     private final int height;
     private final ResourceId backgroundTexture;
     private final int syncIntervalTicks;
+    private final boolean showPlayerInventory;
     private final List<UiWidget> widgets;
 
     private ScreenSettings(Builder builder) {
@@ -20,6 +21,7 @@ public final class ScreenSettings {
         this.height = builder.height;
         this.backgroundTexture = builder.backgroundTexture;
         this.syncIntervalTicks = builder.syncIntervalTicks;
+        this.showPlayerInventory = builder.showPlayerInventory;
         this.widgets = List.copyOf(builder.widgets);
     }
 
@@ -47,6 +49,10 @@ public final class ScreenSettings {
         return syncIntervalTicks;
     }
 
+    public boolean showPlayerInventory() {
+        return showPlayerInventory;
+    }
+
     public List<UiWidget> widgets() {
         return widgets;
     }
@@ -57,6 +63,7 @@ public final class ScreenSettings {
         private int height = 166;
         private ResourceId backgroundTexture;
         private int syncIntervalTicks = 5;
+        private boolean showPlayerInventory = false;
         private final List<UiWidget> widgets = new ArrayList<>();
 
         public Builder(String titleKey) {
@@ -83,6 +90,15 @@ public final class ScreenSettings {
             }
             this.syncIntervalTicks = ticks;
             return this;
+        }
+
+        public Builder showPlayerInventory(boolean showPlayerInventory) {
+            this.showPlayerInventory = showPlayerInventory;
+            return this;
+        }
+
+        public Builder showPlayerInventory() {
+            return showPlayerInventory(true);
         }
 
         public Builder addWidget(UiWidget widget) {

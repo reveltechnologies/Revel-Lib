@@ -38,6 +38,10 @@ public interface WorldAccess {
 
     int getRedstoneSignal(BlockPos pos);
 
+    default int getRedstoneSignal(BlockPos pos, Direction side) {
+        return getRedstoneSignal(pos.relative(side));
+    }
+
     ResourceId getBlockId(BlockPos pos);
 
     boolean isAir(BlockPos pos);
@@ -91,4 +95,8 @@ public interface WorldAccess {
     void playSound(BlockPos pos, ResourceId soundId, float volume, float pitch);
 
     void spawnParticle(ResourceId particleId, double x, double y, double z, double vx, double vy, double vz);
+
+    default Optional<SmeltingRecipeResult> findSmeltingRecipe(ResourceId inputItemId) {
+        return Optional.empty();
+    }
 }

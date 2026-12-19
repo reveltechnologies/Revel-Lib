@@ -1,6 +1,6 @@
 package com.reveltechnologies.revel_lib.api.ui;
 
-public sealed interface UiWidget permits LabelWidget, ProgressBarWidget, ButtonWidget, PanelWidget, ItemIconWidget {
+public sealed interface UiWidget permits LabelWidget, ProgressBarWidget, ButtonWidget, PanelWidget, ItemIconWidget, SlotWidget {
     String id();
 
     int x();

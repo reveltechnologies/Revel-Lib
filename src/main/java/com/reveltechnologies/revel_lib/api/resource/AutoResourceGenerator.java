@@ -77,8 +77,17 @@ public final class AutoResourceGenerator {
                 Set<Integer> baseIndices = bb.baseGroup() != null
                         ? resolveGroupElementIndices(raw, bb.baseGroup())
                         : null;
-                Map<String, Object> baseModel = buildModelSubset(raw, textureRef, baseIndices, false, false);
-                out.put("assets/" + ns + "/models/block/" + path + ".json", MiniJson.stringify(baseModel));
+                if (bb.stateTextureProperty() != null && !bb.stateTextures().isEmpty()) {
+                    for (Map.Entry<String, ResourceId> entry : bb.stateTextures().entrySet()) {
+                        Map<String, Object> variantModel = buildModelSubset(
+                                raw, entry.getValue().toString(), baseIndices, false, false);
+                        out.put("assets/" + ns + "/models/block/" + path + "_" + entry.getKey() + ".json",
+                                MiniJson.stringify(variantModel));
+                    }
+                } else {
+                    Map<String, Object> baseModel = buildModelSubset(raw, textureRef, baseIndices, false, false);
+                    out.put("assets/" + ns + "/models/block/" + path + ".json", MiniJson.stringify(baseModel));
+                }
 
                 // 2. Named dynamic part sub-models for BlockEntityRenderer
                 for (BlockbenchModelSpec.PartGroup part : bb.partGroups()) {
@@ -86,11 +95,26 @@ public final class AutoResourceGenerator {
                     Map<String, Object> partModel = buildModelSubset(raw, textureRef, partIndices, part.stripRotations(), false);
                     ResourceId partId = BlockbenchModelSpec.partModelId(blockId, part.partName());
                     out.put("assets/" + partId.namespace() + "/models/" + partId.path() + ".json", MiniJson.stringify(partModel));
+                    if (bb.stateTextureProperty() != null && !bb.stateTextures().isEmpty()) {
+                        for (Map.Entry<String, ResourceId> entry : bb.stateTextures().entrySet()) {
+                            Map<String, Object> statePartModel = buildModelSubset(
+                                    raw, entry.getValue().toString(), partIndices, part.stripRotations(), false);
+                            ResourceId statePartId = BlockbenchModelSpec.partModelId(blockId, part.partName(), entry.getKey());
+                            out.put("assets/" + statePartId.namespace() + "/models/" + statePartId.path() + ".json",
+                                    MiniJson.stringify(statePartModel));
+                        }
+                    }
                 }
 
                 // 3. Blockstate JSON
                 if (bb.autoBlockState()) {
-                    out.put("assets/" + ns + "/blockstates/" + path + ".json", generateStandardBlockState(settings, baseModelRef));
+                    if (bb.stateTextureProperty() != null && !bb.stateTextures().isEmpty()) {
+                        out.put("assets/" + ns + "/blockstates/" + path + ".json",
+                                generateStateTextureBlockState(settings, ns, path, bb.stateTextureProperty(), bb.stateTextures()));
+                    } else {
+                        out.put("assets/" + ns + "/blockstates/" + path + ".json",
+                                generateStandardBlockState(settings, baseModelRef));
+                    }
                 }
 
                 // 4. Item model JSON (all elements combined + Blockbench display transforms, 1.20.1-safe angles)
@@ -182,6 +206,7 @@ public final class AutoResourceGenerator {
         if (model.template() == BlockModelSpec.Template.BLOCKBENCH && model.blockbench() != null) {
             ResourceId tex = model.blockbench().textureId();
             addUnifiedTextureAlias(aliases, tex);
+            model.blockbench().stateTextures().values().forEach(st -> addUnifiedTextureAlias(aliases, st));
         }
         model.textures().values().forEach(tex -> addUnifiedTextureAlias(aliases, tex));
         return aliases;
@@ -228,6 +253,10 @@ public final class AutoResourceGenerator {
                     "assets/" + tex.namespace() + "/textures/" + p + ".png",
                     "assets/" + tex.namespace() + "/" + p + ".png"
             );
+            aliases.put(
+                    "assets/" + tex.namespace() + "/textures/" + p + ".png.mcmeta",
+                    "assets/" + tex.namespace() + "/" + p + ".png.mcmeta"
+            );
         }
     }
 
@@ -241,6 +270,29 @@ public final class AutoResourceGenerator {
             variants.put(facingProp + "=west", Map.of("model", modelRef, "y", 270));
         } else {
             variants.put("", Map.of("model", modelRef));
+        }
+        return MiniJson.stringify(Map.of("variants", variants));
+    }
+
+    private static String generateStateTextureBlockState(
+            BlockSettings settings,
+            String ns,
+            String path,
+            String stateProp,
+            Map<String, ResourceId> stateTextures
+    ) {
+        String facingProp = findHorizontalFacingProperty(settings);
+        Map<String, Object> variants = new LinkedHashMap<>();
+        for (String value : stateTextures.keySet()) {
+            String modelRef = ns + ":block/" + path + "_" + value;
+            if (facingProp != null) {
+                variants.put(facingProp + "=north," + stateProp + "=" + value, Map.of("model", modelRef));
+                variants.put(facingProp + "=east," + stateProp + "=" + value, Map.of("model", modelRef, "y", 90));
+                variants.put(facingProp + "=south," + stateProp + "=" + value, Map.of("model", modelRef, "y", 180));
+                variants.put(facingProp + "=west," + stateProp + "=" + value, Map.of("model", modelRef, "y", 270));
+            } else {
+                variants.put(stateProp + "=" + value, Map.of("model", modelRef));
+            }
         }
         return MiniJson.stringify(Map.of("variants", variants));
     }

@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.0.6]
+
+### Added
+- **Multi-index Block Tinting**: Added `BlockTintProvider` (`(BlockStateSnapshot, int tintIndex)`) overload on `BlockSettings.Builder.tintProvider(...)` for independently tinting multiple parts of a single block model.
+- **Sided Redstone & Wire Connections**: Added `BlockSettings.Builder.redstoneConnectSides(...)`, `BlockConnectionSpec.NeighborPredicate` (`connectsTo((neighborId, neighborState, side) -> ...)`), `WorldAccess.getRedstoneSignal(pos, side)`, and `Direction.clockWise()` / `Direction.counterClockWise()`.
+- **Machine Inventories, UI Slots & Smelting Recipes**: Added `ItemStackData`, `ItemInventory` capability (`revel_lib:item_inventory`), `SlotWidget` (`input(...)`, `output(...)`), `ScreenSettings.Builder.showPlayerInventory(...)`, `SmeltingRecipeResult`, and `WorldAccess.findSmeltingRecipe(itemId)`.
+- **State-Variant Textures**: Added `BlockbenchModelSpec.Builder.stateTexture(propertyName, propertyValue, textureId)` and `BlockbenchModelSpec.partModelId(blockId, partName, stateValue)` with full `AutoResourceGenerator` synthesis of facing × state blockstate variants, per-state block and dynamic part models, unified texture aliases, and `.png.mcmeta` animation metadata aliasing.
+
 ## [1.0.0.5]
 
 ### Added

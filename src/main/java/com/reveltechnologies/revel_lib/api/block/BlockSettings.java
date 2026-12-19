@@ -1,5 +1,6 @@
 package com.reveltechnologies.revel_lib.api.block;
 
+import com.reveltechnologies.revel_lib.api.Direction;
 import com.reveltechnologies.revel_lib.api.ItemSettings;
 import com.reveltechnologies.revel_lib.api.ResourceId;
 import com.reveltechnologies.revel_lib.api.media.ParticleSpawnSpec;
@@ -9,6 +10,7 @@ import com.reveltechnologies.revel_lib.api.resource.BlockbenchModelSpec;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiPredicate;
 import java.util.function.ToIntFunction;
 
 public final class BlockSettings {
@@ -20,6 +22,8 @@ public final class BlockSettings {
     private final int lightLevel;
     private final ToIntFunction<BlockStateSnapshot> lightLevelProvider;
     private final ToIntFunction<BlockStateSnapshot> tintProvider;
+    private final BlockTintProvider blockTintProvider;
+    private final BiPredicate<BlockStateSnapshot, Direction> redstoneConnectSides;
     private final float friction;
     private final float speedFactor;
     private final float jumpFactor;
@@ -60,6 +64,8 @@ public final class BlockSettings {
         this.lightLevel = builder.lightLevel;
         this.lightLevelProvider = builder.lightLevelProvider;
         this.tintProvider = builder.tintProvider;
+        this.blockTintProvider = builder.blockTintProvider;
+        this.redstoneConnectSides = builder.redstoneConnectSides;
         this.friction = builder.friction;
         this.speedFactor = builder.speedFactor;
         this.jumpFactor = builder.jumpFactor;
@@ -130,6 +136,14 @@ public final class BlockSettings {
 
     public ToIntFunction<BlockStateSnapshot> tintProvider() {
         return tintProvider;
+    }
+
+    public BlockTintProvider blockTintProvider() {
+        return blockTintProvider;
+    }
+
+    public BiPredicate<BlockStateSnapshot, Direction> redstoneConnectSides() {
+        return redstoneConnectSides;
     }
 
     public float friction() {
@@ -261,6 +275,8 @@ public final class BlockSettings {
         private int lightLevel = 0;
         private ToIntFunction<BlockStateSnapshot> lightLevelProvider;
         private ToIntFunction<BlockStateSnapshot> tintProvider;
+        private BlockTintProvider blockTintProvider;
+        private BiPredicate<BlockStateSnapshot, Direction> redstoneConnectSides;
         private float friction = 0.6f;
         private float speedFactor = 1.0f;
         private float jumpFactor = 1.0f;
@@ -344,6 +360,22 @@ public final class BlockSettings {
 
         public Builder tintProvider(ToIntFunction<BlockStateSnapshot> tintProvider) {
             this.tintProvider = tintProvider;
+            this.blockTintProvider = tintProvider != null
+                    ? (state, tintIndex) -> tintIndex == 0 ? tintProvider.applyAsInt(state) : 0xFFFFFF
+                    : null;
+            return this;
+        }
+
+        public Builder tintProvider(BlockTintProvider blockTintProvider) {
+            this.blockTintProvider = blockTintProvider;
+            this.tintProvider = blockTintProvider != null
+                    ? state -> blockTintProvider.getTintRgb(state, 0)
+                    : null;
+            return this;
+        }
+
+        public Builder redstoneConnectSides(BiPredicate<BlockStateSnapshot, Direction> redstoneConnectSides) {
+            this.redstoneConnectSides = redstoneConnectSides;
             return this;
         }
 

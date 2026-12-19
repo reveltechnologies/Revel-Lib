@@ -374,14 +374,15 @@ public final class AutoResourceGenerator {
 
     /**
      * Synthesizes dual-version Minecraft 1.20.1 ({@code tags/items/...}) and 1.21.1
-     * ({@code tags/item/...}) accessory/Curios item tags for a batch of items declaring
+     * ({@code tags/item/...}) Curios and Fabric Trinkets item tags for a batch of items declaring
      * {@link WearableSettings#accessorySlot()}, merging items sharing the same slot into a single
      * tag JSON per version path.
      *
-     * <p>An unqualified slot name such as {@code "head"} defaults to the {@code curios} namespace
-     * ({@code data/curios/tags/items/head.json} and {@code data/curios/tags/item/head.json});
-     * qualified names such as {@code "trinkets:head/hat"} preserve their explicit namespace and
-     * path.</p>
+     * <p>An unqualified slot name such as {@code "head"} emits both the {@code curios} tag
+     * ({@code data/curios/tags/items/head.json} and {@code data/curios/tags/item/head.json}) and
+     * standard Fabric {@code trinkets} slot tags (e.g. {@code trinkets:head/face} and
+     * {@code trinkets:head/hat}). Qualified names such as {@code "trinkets:head/hat"} emit only
+     * that explicit namespace and path.</p>
      */
     public static Map<String, String> generateItemData(Map<ResourceId, ItemSettings> items) {
         Objects.requireNonNull(items, "items");
@@ -399,8 +400,14 @@ public final class AutoResourceGenerator {
                 continue;
             }
             String normalized = rawSlot.trim().toLowerCase(Locale.ROOT);
-            String qualified = normalized.indexOf(':') >= 0 ? normalized : "curios:" + normalized;
-            grouped.computeIfAbsent(qualified, ignored -> new LinkedHashSet<>()).add(itemId.toString());
+            if (normalized.indexOf(':') >= 0) {
+                grouped.computeIfAbsent(normalized, ignored -> new LinkedHashSet<>()).add(itemId.toString());
+            } else {
+                grouped.computeIfAbsent("curios:" + normalized, ignored -> new LinkedHashSet<>()).add(itemId.toString());
+                for (String trinketTag : defaultTrinketsTagsForSlot(normalized)) {
+                    grouped.computeIfAbsent(trinketTag, ignored -> new LinkedHashSet<>()).add(itemId.toString());
+                }
+            }
         }
 
         Map<String, String> out = new LinkedHashMap<>();
@@ -419,6 +426,19 @@ public final class AutoResourceGenerator {
             out.put("data/" + tagNs + "/tags/item/" + tagPath + ".json", json);
         }
         return out;
+    }
+
+    private static List<String> defaultTrinketsTagsForSlot(String slot) {
+        return switch (slot) {
+            case "head" -> List.of("trinkets:head/face", "trinkets:head/hat");
+            case "necklace" -> List.of("trinkets:chest/necklace");
+            case "back" -> List.of("trinkets:chest/back");
+            case "belt" -> List.of("trinkets:legs/belt");
+            case "ring" -> List.of("trinkets:hand/ring");
+            case "hands", "gloves" -> List.of("trinkets:hand/glove");
+            case "feet", "shoes" -> List.of("trinkets:feet/shoes");
+            default -> List.of();
+        };
     }
 
     private static void addUnifiedTextureAlias(Map<String, String> aliases, ResourceId tex) {

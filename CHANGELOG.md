@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 - **Lightning, Explosions & Registry Checks**: Added `WorldAccess.isBlockRegistered(ResourceId)`, `WorldAccess.removeBlock(BlockPos)`, `WorldAccess.spawnLightning(BlockPos, boolean)`, `WorldAccess.explode(BlockPos, float, boolean, boolean)`, and `BlockBehavior.onLightningStrike(BlockEventContext)`.
 - **Hologram & Armor Rendering**: Added `RenderCommand.translucentGlowingModel(...)`, `RenderCommand.armorPiece(...)` (`Kind.ARMOR_PIECE`), and `WorldAccess.getArmorSlot(ResourceId)`.
 - **Comparator Output API**: Added `ComparatorOutputProvider`, `BlockSettings.Builder.comparatorOutput(...)`, and `WorldAccess.updateComparatorOutput(BlockPos)` for dynamic `0..15` analog redstone comparator outputs.
+- **Kinetic Output Compatibility**: Added `com.reveltechnologies.revel_lib.api.compat.KineticOutput` capability (`revel_lib:kinetic_output`) for optional Create SU/RPM and cogwheel integration.
 
 ### Changed
 - **Unified Asset Folder Naming**: Replaced the `assets/<modid>/revel/` folder convention with vanilla-like `assets/<modid>/blocks/` (for blocks) and `assets/<modid>/items/` (for items and wearables) across `BlockbenchModelSpec`, `ItemModelSpec`, and `AutoResourceGenerator`.

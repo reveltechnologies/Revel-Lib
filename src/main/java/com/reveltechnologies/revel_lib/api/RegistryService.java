@@ -2,6 +2,7 @@ package com.reveltechnologies.revel_lib.api;
 
 import com.reveltechnologies.revel_lib.api.block.BlockSettings;
 import com.reveltechnologies.revel_lib.api.blockentity.BlockEntityTypeSettings;
+import com.reveltechnologies.revel_lib.api.hud.HudOverlayProvider;
 import com.reveltechnologies.revel_lib.api.item.CreativeTabEntry;
 import com.reveltechnologies.revel_lib.api.item.CreativeTabSettings;
 import com.reveltechnologies.revel_lib.api.media.ParticleSettings;
@@ -86,6 +87,15 @@ public interface RegistryService {
 
     default ResourceId registerScreen(ResourceId id, ScreenHandler handler) {
         registerScreen(id.namespace(), id.path(), handler);
+        return id;
+    }
+
+    default void registerHudOverlay(String modId, String name, HudOverlayProvider provider) {
+        throw new UnsupportedOperationException("registerHudOverlay is not implemented by this platform adapter yet.");
+    }
+
+    default ResourceId registerHudOverlay(ResourceId id, HudOverlayProvider provider) {
+        registerHudOverlay(id.namespace(), id.path(), provider);
         return id;
     }
 }

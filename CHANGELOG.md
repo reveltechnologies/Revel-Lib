@@ -17,6 +17,9 @@ All notable changes to this project will be documented in this file.
 - **Hologram & Armor Rendering**: Added `RenderCommand.translucentGlowingModel(...)`, `RenderCommand.armorPiece(...)` (`Kind.ARMOR_PIECE`), and `WorldAccess.getArmorSlot(ResourceId)`.
 - **Comparator Output API**: Added `ComparatorOutputProvider`, `BlockSettings.Builder.comparatorOutput(...)`, and `WorldAccess.updateComparatorOutput(BlockPos)` for dynamic `0..15` analog redstone comparator outputs.
 
+### Changed
+- **Unified Asset Folder Naming**: Replaced the `assets/<modid>/revel/` folder convention with vanilla-like `assets/<modid>/blocks/` (for blocks) and `assets/<modid>/items/` (for items and wearables) across `BlockbenchModelSpec`, `ItemModelSpec`, and `AutoResourceGenerator`.
+
 ## [1.0.0.5]
 
 ### Added

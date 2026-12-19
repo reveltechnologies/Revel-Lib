@@ -9,8 +9,8 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Describes a single unified Blockbench model + texture pair (e.g. {@code assets/<ns>/revel/<name>.json}
- * and {@code assets/<ns>/revel/<name>.png}) from which Revel Lib automatically synthesizes:
+ * Describes a single unified Blockbench model + texture pair (e.g. {@code assets/<ns>/blocks/<name>.json}
+ * and {@code assets/<ns>/blocks/<name>.png}) from which Revel Lib automatically synthesizes:
  * <ul>
  *     <li>the static block model (optionally filtered to a named Blockbench group),</li>
  *     <li>any dynamic part sub-models for {@code BlockEntityRenderer},</li>
@@ -61,19 +61,19 @@ public final class BlockbenchModelSpec {
     }
 
     /**
-     * Shorthand for a single static Blockbench model using {@code assets/<ns>/revel/<name>.json}
-     * and {@code assets/<ns>/revel/<name>.png}.
+     * Shorthand for a single static Blockbench model using {@code assets/<ns>/blocks/<name>.json}
+     * and {@code assets/<ns>/blocks/<name>.png}.
      */
     public static BlockbenchModelSpec simple(String namespace, String name) {
-        return builder(ResourceId.of(namespace, "revel/" + name)).build();
+        return builder(ResourceId.of(namespace, "blocks/" + name)).build();
     }
 
     /**
-     * Shorthand for a Blockbench asset at {@code assets/<id.namespace>/revel/<id.path>.(json|png)}.
+     * Shorthand for a Blockbench asset at {@code assets/<id.namespace>/blocks/<id.path>.(json|png)}.
      */
     public static Builder forBlock(ResourceId blockId) {
         Objects.requireNonNull(blockId, "blockId");
-        return builder(ResourceId.of(blockId.namespace(), "revel/" + blockId.path()));
+        return builder(ResourceId.of(blockId.namespace(), "blocks/" + blockId.path()));
     }
 
     /**
@@ -106,14 +106,14 @@ public final class BlockbenchModelSpec {
     }
 
     /**
-     * Resource path to the raw Blockbench JSON inside {@code assets/<ns>/}, e.g. {@code revel/monitor.json}.
+     * Resource path to the raw Blockbench JSON inside {@code assets/<ns>/}, e.g. {@code blocks/monitor.json}.
      */
     public String modelResourcePath() {
         return assetId.path().endsWith(".json") ? assetId.path() : assetId.path() + ".json";
     }
 
     /**
-     * Resource path to the PNG texture inside {@code assets/<ns>/}, e.g. {@code revel/monitor.png}.
+     * Resource path to the PNG texture inside {@code assets/<ns>/}, e.g. {@code blocks/monitor.png}.
      */
     public String textureResourcePath() {
         return textureId.path().endsWith(".png") ? textureId.path() : textureId.path() + ".png";

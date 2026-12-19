@@ -23,7 +23,7 @@ import java.util.Set;
  * accessory/Curios item tags) from declarative {@link BlockSettings} and {@link ItemSettings}.
  *
  * <p>Modders can drop a single Blockbench {@code .json} and {@code .png} into
- * {@code assets/<modid>/revel/} and let Revel Lib's platform adapter serve all standard Minecraft
+ * {@code assets/<modid>/blocks/} or {@code assets/<modid>/items/} and let Revel Lib's platform adapter serve all standard Minecraft
  * paths in memory with zero duplicated files.</p>
  */
 public final class AutoResourceGenerator {
@@ -301,7 +301,7 @@ public final class AutoResourceGenerator {
 
     /**
      * Returns virtual texture path aliases ({@code assets/<ns>/textures/<path>.png} -> {@code assets/<ns>/<path>.png})
-     * so PNGs placed in a unified folder (like {@code assets/<ns>/revel/<name>.png}) are exposed to Minecraft's
+     * so PNGs placed in a unified folder (like {@code assets/<ns>/blocks/<name>.png} or {@code assets/<ns>/items/<name>.png}) are exposed to Minecraft's
      * texture atlas without copying them into {@code textures/block/} or {@code textures/item/}.
      */
     public static Map<String, String> textureAliases(BlockSettings settings) {
@@ -426,7 +426,7 @@ public final class AutoResourceGenerator {
             return;
         }
         String p = tex.path().endsWith(".png") ? tex.path().substring(0, tex.path().length() - 4) : tex.path();
-        if (p.startsWith("revel/")) {
+        if (p.startsWith("blocks/") || p.startsWith("items/")) {
             aliases.put(
                     "assets/" + tex.namespace() + "/textures/" + p + ".png",
                     "assets/" + tex.namespace() + "/" + p + ".png"

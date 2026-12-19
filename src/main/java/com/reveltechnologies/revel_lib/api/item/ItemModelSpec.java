@@ -36,19 +36,19 @@ public final class ItemModelSpec {
     }
 
     /**
-     * Shorthand for a generated item model whose texture sits in the unified {@code assets/<ns>/revel/<name>.png} folder.
+     * Shorthand for a generated item model whose texture sits in the unified {@code assets/<ns>/items/<name>.png} folder.
      */
     public static ItemModelSpec unifiedGenerated(ResourceId itemId) {
         Objects.requireNonNull(itemId, "itemId");
-        return generated(ResourceId.of(itemId.namespace(), "revel/" + itemId.path()));
+        return generated(ResourceId.of(itemId.namespace(), "items/" + itemId.path()));
     }
 
     /**
-     * Shorthand for a handheld item model whose texture sits in the unified {@code assets/<ns>/revel/<name>.png} folder.
+     * Shorthand for a handheld item model whose texture sits in the unified {@code assets/<ns>/items/<name>.png} folder.
      */
     public static ItemModelSpec unifiedHandheld(ResourceId itemId) {
         Objects.requireNonNull(itemId, "itemId");
-        return handheld(ResourceId.of(itemId.namespace(), "revel/" + itemId.path()));
+        return handheld(ResourceId.of(itemId.namespace(), "items/" + itemId.path()));
     }
 
     public static ItemModelSpec generated(ResourceId layer0, ResourceId layer1) {

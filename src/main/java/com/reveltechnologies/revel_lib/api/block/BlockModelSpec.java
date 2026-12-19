@@ -148,7 +148,7 @@ public final class BlockModelSpec {
 
     /**
      * Synthesizes block, part, blockstate, and item models directly from a single unified
-     * Blockbench JSON + PNG pair (e.g. {@code assets/<ns>/revel/<name>.(json|png)}).
+     * Blockbench JSON + PNG pair (e.g. {@code assets/<ns>/blocks/<name>.(json|png)}).
      */
     public static BlockModelSpec blockbench(BlockbenchModelSpec spec) {
         return new BlockModelSpec(Template.BLOCKBENCH, null, Objects.requireNonNull(spec, "spec"), Map.of());

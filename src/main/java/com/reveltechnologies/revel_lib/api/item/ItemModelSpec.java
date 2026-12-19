@@ -17,15 +17,22 @@ public final class ItemModelSpec {
     private final Template template;
     private final ResourceId customModel;
     private final Map<String, ResourceId> textures;
+    private final ResourceId depletedTexture;
 
-    private ItemModelSpec(Template template, ResourceId customModel, Map<String, ResourceId> textures) {
+    private ItemModelSpec(
+            Template template,
+            ResourceId customModel,
+            Map<String, ResourceId> textures,
+            ResourceId depletedTexture
+    ) {
         this.template = Objects.requireNonNull(template, "template");
         this.customModel = customModel;
         this.textures = Map.copyOf(textures);
+        this.depletedTexture = depletedTexture;
     }
 
     public static ItemModelSpec generated(ResourceId layer0) {
-        return new ItemModelSpec(Template.GENERATED, null, Map.of("layer0", Objects.requireNonNull(layer0, "layer0")));
+        return new ItemModelSpec(Template.GENERATED, null, Map.of("layer0", Objects.requireNonNull(layer0, "layer0")), null);
     }
 
     /**
@@ -48,26 +55,40 @@ public final class ItemModelSpec {
         Map<String, ResourceId> map = new LinkedHashMap<>();
         map.put("layer0", Objects.requireNonNull(layer0, "layer0"));
         map.put("layer1", Objects.requireNonNull(layer1, "layer1"));
-        return new ItemModelSpec(Template.GENERATED, null, map);
+        return new ItemModelSpec(Template.GENERATED, null, map, null);
     }
 
     public static ItemModelSpec handheld(ResourceId layer0) {
-        return new ItemModelSpec(Template.HANDHELD, null, Map.of("layer0", Objects.requireNonNull(layer0, "layer0")));
+        return new ItemModelSpec(Template.HANDHELD, null, Map.of("layer0", Objects.requireNonNull(layer0, "layer0")), null);
     }
 
     public static ItemModelSpec blockParent(ResourceId blockModelId) {
-        return new ItemModelSpec(Template.BLOCK, Objects.requireNonNull(blockModelId, "blockModelId"), Map.of());
+        return new ItemModelSpec(Template.BLOCK, Objects.requireNonNull(blockModelId, "blockModelId"), Map.of(), null);
     }
 
     public static ItemModelSpec custom(ResourceId modelId) {
-        return new ItemModelSpec(Template.CUSTOM, Objects.requireNonNull(modelId, "modelId"), Map.of());
+        return new ItemModelSpec(Template.CUSTOM, Objects.requireNonNull(modelId, "modelId"), Map.of(), null);
     }
 
     public static ItemModelSpec custom(ResourceId modelId, Map<String, ResourceId> textures) {
         return new ItemModelSpec(
                 Template.CUSTOM,
                 Objects.requireNonNull(modelId, "modelId"),
-                Objects.requireNonNull(textures, "textures")
+                Objects.requireNonNull(textures, "textures"),
+                null
+        );
+    }
+
+    /**
+     * Returns a copy of this spec that swaps to {@code depletedTexture} when the item's energy
+     * is depleted ({@code revel_lib:depleted == 1.0}).
+     */
+    public ItemModelSpec withDepletedTexture(ResourceId depletedTexture) {
+        return new ItemModelSpec(
+                this.template,
+                this.customModel,
+                this.textures,
+                Objects.requireNonNull(depletedTexture, "depletedTexture")
         );
     }
 
@@ -81,5 +102,9 @@ public final class ItemModelSpec {
 
     public Map<String, ResourceId> textures() {
         return textures;
+    }
+
+    public ResourceId depletedTexture() {
+        return depletedTexture;
     }
 }

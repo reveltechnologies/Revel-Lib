@@ -3,6 +3,7 @@ package com.reveltechnologies.revel_lib.api.hud;
 import com.reveltechnologies.revel_lib.api.BlockPos;
 import com.reveltechnologies.revel_lib.api.Direction;
 import com.reveltechnologies.revel_lib.api.ResourceId;
+import com.reveltechnologies.revel_lib.api.item.ItemStackData;
 import com.reveltechnologies.revel_lib.api.world.WorldAccess;
 
 import java.util.Optional;
@@ -20,4 +21,20 @@ public interface HudOverlayProvider {
             ResourceId mainHandItem,
             ResourceId offHandItem
     );
+
+    default Optional<HudOverlaySpec> evaluate(
+            WorldAccess world,
+            BlockPos lookedPos,
+            Direction lookedFace,
+            ItemStackData mainHand,
+            ItemStackData offHand
+    ) {
+        return evaluate(
+                world,
+                lookedPos,
+                lookedFace,
+                mainHand != null ? mainHand.itemId() : ResourceId.minecraft("air"),
+                offHand != null ? offHand.itemId() : ResourceId.minecraft("air")
+        );
+    }
 }

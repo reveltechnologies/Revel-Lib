@@ -276,6 +276,21 @@ public final class AutoResourceGenerator {
             modelObj.put("textures", textures);
         }
 
+        if (model.depletedTexture() != null) {
+            String depletedModelRef = ns + ":item/" + path + "_depleted";
+            Map<String, Object> overrideEntry = new LinkedHashMap<>();
+            overrideEntry.put("predicate", Map.of("revel_lib:depleted", 1.0));
+            overrideEntry.put("model", depletedModelRef);
+            modelObj.put("overrides", List.of(overrideEntry));
+
+            Map<String, Object> depletedObj = new LinkedHashMap<>();
+            if (modelObj.containsKey("parent")) {
+                depletedObj.put("parent", modelObj.get("parent"));
+            }
+            depletedObj.put("textures", Map.of("layer0", model.depletedTexture().toString()));
+            out.put("assets/" + ns + "/models/item/" + path + "_depleted.json", MiniJson.stringify(depletedObj));
+        }
+
         if (!modelObj.isEmpty()) {
             out.put("assets/" + ns + "/models/item/" + path + ".json", MiniJson.stringify(modelObj));
         }
@@ -309,6 +324,9 @@ public final class AutoResourceGenerator {
         ItemModelSpec model = settings.model();
         if (model != null) {
             model.textures().values().forEach(tex -> addUnifiedTextureAlias(aliases, tex));
+            if (model.depletedTexture() != null) {
+                addUnifiedTextureAlias(aliases, model.depletedTexture());
+            }
         }
         return aliases;
     }

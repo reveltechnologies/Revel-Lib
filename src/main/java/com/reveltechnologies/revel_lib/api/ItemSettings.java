@@ -22,6 +22,7 @@ public final class ItemSettings {
     private final int useDurationTicks;
     private final UseAnimation useAnimation;
     private final int enchantmentValue;
+    private final long maxEnergy;
     private final Boolean glintOverride;
     private final List<String> tooltipKeys;
     private final ResourceId creativeTab;
@@ -49,6 +50,7 @@ public final class ItemSettings {
         this.useDurationTicks = builder.useDurationTicks;
         this.useAnimation = builder.useAnimation;
         this.enchantmentValue = builder.enchantmentValue;
+        this.maxEnergy = builder.maxEnergy;
         this.glintOverride = builder.glintOverride;
         this.tooltipKeys = List.copyOf(builder.tooltipKeys);
         this.creativeTab = builder.creativeTab;
@@ -110,6 +112,10 @@ public final class ItemSettings {
         return enchantmentValue;
     }
 
+    public long maxEnergy() {
+        return maxEnergy;
+    }
+
     public Boolean glintOverride() {
         return glintOverride;
     }
@@ -165,6 +171,7 @@ public final class ItemSettings {
         private int useDurationTicks = 0;
         private UseAnimation useAnimation = UseAnimation.NONE;
         private int enchantmentValue = 0;
+        private long maxEnergy = 0L;
         private Boolean glintOverride;
         private final List<String> tooltipKeys = new ArrayList<>();
         private ResourceId creativeTab;
@@ -246,6 +253,14 @@ public final class ItemSettings {
                 throw new IllegalArgumentException("enchantmentValue must be >= 0");
             }
             this.enchantmentValue = enchantmentValue;
+            return this;
+        }
+
+        public Builder maxEnergy(long maxEnergy) {
+            if (maxEnergy < 0L) {
+                throw new IllegalArgumentException("maxEnergy must be >= 0");
+            }
+            this.maxEnergy = maxEnergy;
             return this;
         }
 

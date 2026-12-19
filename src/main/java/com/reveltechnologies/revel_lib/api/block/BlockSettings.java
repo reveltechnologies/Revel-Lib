@@ -475,6 +475,42 @@ public final class BlockSettings {
             return this;
         }
 
+        public Builder cubeAll(ResourceId texture) {
+            return model(BlockModelSpec.cubeAll(texture));
+        }
+
+        public Builder orientable(ResourceId front, ResourceId side, ResourceId top) {
+            return model(BlockModelSpec.orientable(front, side, top));
+        }
+
+        public Builder slabModel(ResourceId texture) {
+            return model(BlockModelSpec.slab(texture));
+        }
+
+        public Builder stairsModel(ResourceId texture) {
+            return model(BlockModelSpec.stairs(texture));
+        }
+
+        public Builder wallModel(ResourceId texture) {
+            return model(BlockModelSpec.wall(texture));
+        }
+
+        public Builder fenceModel(ResourceId texture) {
+            return model(BlockModelSpec.fence(texture));
+        }
+
+        public Builder carpetModel(ResourceId texture) {
+            return model(BlockModelSpec.carpet(texture));
+        }
+
+        public Builder crossModel(ResourceId texture) {
+            return model(BlockModelSpec.cross(texture));
+        }
+
+        public Builder surfaceWireModel() {
+            return model(BlockModelSpec.surfaceWire());
+        }
+
         public Builder blockbenchModel(BlockbenchModelSpec spec) {
             return model(BlockModelSpec.blockbench(spec));
         }

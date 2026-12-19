@@ -277,6 +277,14 @@ public final class ItemSettings {
             return this;
         }
 
+        public Builder flatIcon(ResourceId itemId) {
+            return model(ItemModelSpec.unifiedGenerated(itemId));
+        }
+
+        public Builder handheldIcon(ResourceId itemId) {
+            return model(ItemModelSpec.unifiedHandheld(itemId));
+        }
+
         public Builder useSound(ResourceId useSound) {
             this.useSound = useSound;
             return this;

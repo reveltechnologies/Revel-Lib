@@ -123,23 +123,113 @@ public final class AutoResourceGenerator {
                     out.put("assets/" + ns + "/models/item/" + path + ".json", MiniJson.stringify(itemModel));
                 }
             }
-            case CUBE_ALL, CUBE_COLUMN, CUBE_BOTTOM_TOP, CROSS -> {
-                Map<String, Object> modelObj = new LinkedHashMap<>();
-                modelObj.put("parent", switch (model.template()) {
+            case CUBE_ALL, CUBE_COLUMN, CUBE_BOTTOM_TOP, ORIENTABLE, CARPET, CROSS -> {
+                String parent = switch (model.template()) {
                     case CUBE_ALL -> "minecraft:block/cube_all";
                     case CUBE_COLUMN -> "minecraft:block/cube_column";
                     case CUBE_BOTTOM_TOP -> "minecraft:block/cube_bottom_top";
+                    case ORIENTABLE -> model.textures().containsKey("bottom")
+                            ? "minecraft:block/orientable_with_bottom"
+                            : "minecraft:block/orientable";
+                    case CARPET -> "minecraft:block/carpet";
                     case CROSS -> "minecraft:block/cross";
                     default -> throw new IllegalStateException();
-                });
-                Map<String, Object> textures = new LinkedHashMap<>();
-                model.textures().forEach((k, v) -> textures.put(k, v.toString()));
-                modelObj.put("textures", textures);
-                out.put("assets/" + ns + "/models/block/" + path + ".json", MiniJson.stringify(modelObj));
-                out.put("assets/" + ns + "/blockstates/" + path + ".json", generateStandardBlockState(settings, baseModelRef));
+                };
+                Map<String, Object> defaultTextures = new LinkedHashMap<>();
+                model.textures().forEach((k, v) -> defaultTextures.put(k, v.toString()));
+
+                if (model.stateTextureProperty() != null && !model.stateTextures().isEmpty()) {
+                    Map<String, ResourceId> stateDummy = new LinkedHashMap<>();
+                    for (Map.Entry<String, Map<String, ResourceId>> entry : model.stateTextures().entrySet()) {
+                        Map<String, Object> variantTextures = new LinkedHashMap<>(defaultTextures);
+                        entry.getValue().forEach((k, v) -> variantTextures.put(k, v.toString()));
+                        Map<String, Object> variantModel = new LinkedHashMap<>();
+                        variantModel.put("parent", parent);
+                        variantModel.put("textures", variantTextures);
+                        out.put("assets/" + ns + "/models/block/" + path + "_" + entry.getKey() + ".json",
+                                MiniJson.stringify(variantModel));
+                        stateDummy.put(entry.getKey(), blockId);
+                    }
+                    out.put("assets/" + ns + "/blockstates/" + path + ".json",
+                            generateStateTextureBlockState(settings, ns, path, model.stateTextureProperty(), stateDummy));
+                    if (settings.registerBlockItem()) {
+                        Map<String, Object> itemModel = new LinkedHashMap<>();
+                        itemModel.put("parent", parent);
+                        itemModel.put("textures", defaultTextures);
+                        out.put("assets/" + ns + "/models/item/" + path + ".json", MiniJson.stringify(itemModel));
+                    }
+                } else {
+                    Map<String, Object> modelObj = new LinkedHashMap<>();
+                    modelObj.put("parent", parent);
+                    modelObj.put("textures", defaultTextures);
+                    out.put("assets/" + ns + "/models/block/" + path + ".json", MiniJson.stringify(modelObj));
+                    out.put("assets/" + ns + "/blockstates/" + path + ".json", generateStandardBlockState(settings, baseModelRef));
+                    if (settings.registerBlockItem()) {
+                        out.put("assets/" + ns + "/models/item/" + path + ".json",
+                                MiniJson.stringify(Map.of("parent", baseModelRef)));
+                    }
+                }
+            }
+            case SLAB -> {
+                Map<String, Object> tex = new LinkedHashMap<>();
+                model.textures().forEach((k, v) -> tex.put(k, v.toString()));
+                out.put("assets/" + ns + "/models/block/" + path + ".json",
+                        MiniJson.stringify(Map.of("parent", "minecraft:block/slab", "textures", tex)));
+                out.put("assets/" + ns + "/models/block/" + path + "_top.json",
+                        MiniJson.stringify(Map.of("parent", "minecraft:block/slab_top", "textures", tex)));
+                out.put("assets/" + ns + "/models/block/" + path + "_double.json",
+                        MiniJson.stringify(Map.of("parent", "minecraft:block/cube_bottom_top", "textures", tex)));
+                Map<String, Object> variants = new LinkedHashMap<>();
+                variants.put("type=bottom", Map.of("model", baseModelRef));
+                variants.put("type=top", Map.of("model", baseModelRef + "_top"));
+                variants.put("type=double", Map.of("model", baseModelRef + "_double"));
+                out.put("assets/" + ns + "/blockstates/" + path + ".json", MiniJson.stringify(Map.of("variants", variants)));
                 if (settings.registerBlockItem()) {
                     out.put("assets/" + ns + "/models/item/" + path + ".json",
                             MiniJson.stringify(Map.of("parent", baseModelRef)));
+                }
+            }
+            case STAIRS -> {
+                Map<String, Object> tex = new LinkedHashMap<>();
+                model.textures().forEach((k, v) -> tex.put(k, v.toString()));
+                out.put("assets/" + ns + "/models/block/" + path + ".json",
+                        MiniJson.stringify(Map.of("parent", "minecraft:block/stairs", "textures", tex)));
+                out.put("assets/" + ns + "/models/block/" + path + "_inner.json",
+                        MiniJson.stringify(Map.of("parent", "minecraft:block/inner_stairs", "textures", tex)));
+                out.put("assets/" + ns + "/models/block/" + path + "_outer.json",
+                        MiniJson.stringify(Map.of("parent", "minecraft:block/outer_stairs", "textures", tex)));
+                out.put("assets/" + ns + "/blockstates/" + path + ".json", generateStairsBlockState(baseModelRef));
+                if (settings.registerBlockItem()) {
+                    out.put("assets/" + ns + "/models/item/" + path + ".json",
+                            MiniJson.stringify(Map.of("parent", baseModelRef)));
+                }
+            }
+            case WALL -> {
+                Map<String, Object> tex = new LinkedHashMap<>();
+                model.textures().forEach((k, v) -> tex.put(k, v.toString()));
+                out.put("assets/" + ns + "/models/block/" + path + "_post.json",
+                        MiniJson.stringify(Map.of("parent", "minecraft:block/template_wall_post", "textures", tex)));
+                out.put("assets/" + ns + "/models/block/" + path + "_side.json",
+                        MiniJson.stringify(Map.of("parent", "minecraft:block/template_wall_side", "textures", tex)));
+                out.put("assets/" + ns + "/models/block/" + path + "_side_tall.json",
+                        MiniJson.stringify(Map.of("parent", "minecraft:block/template_wall_side_tall", "textures", tex)));
+                out.put("assets/" + ns + "/blockstates/" + path + ".json", generateWallBlockState(baseModelRef));
+                if (settings.registerBlockItem()) {
+                    out.put("assets/" + ns + "/models/item/" + path + ".json",
+                            MiniJson.stringify(Map.of("parent", "minecraft:block/wall_inventory", "textures", tex)));
+                }
+            }
+            case FENCE -> {
+                Map<String, Object> tex = new LinkedHashMap<>();
+                model.textures().forEach((k, v) -> tex.put(k, v.toString()));
+                out.put("assets/" + ns + "/models/block/" + path + "_post.json",
+                        MiniJson.stringify(Map.of("parent", "minecraft:block/fence_post", "textures", tex)));
+                out.put("assets/" + ns + "/models/block/" + path + "_side.json",
+                        MiniJson.stringify(Map.of("parent", "minecraft:block/fence_side", "textures", tex)));
+                out.put("assets/" + ns + "/blockstates/" + path + ".json", generateFenceBlockState(baseModelRef));
+                if (settings.registerBlockItem()) {
+                    out.put("assets/" + ns + "/models/item/" + path + ".json",
+                            MiniJson.stringify(Map.of("parent", "minecraft:block/fence_inventory", "textures", tex)));
                 }
             }
             case CUSTOM -> {
@@ -209,6 +299,8 @@ public final class AutoResourceGenerator {
             model.blockbench().stateTextures().values().forEach(st -> addUnifiedTextureAlias(aliases, st));
         }
         model.textures().values().forEach(tex -> addUnifiedTextureAlias(aliases, tex));
+        model.stateTextures().values().forEach(map ->
+                map.values().forEach(tex -> addUnifiedTextureAlias(aliases, tex)));
         return aliases;
     }
 
@@ -258,6 +350,88 @@ public final class AutoResourceGenerator {
                     "assets/" + tex.namespace() + "/" + p + ".png.mcmeta"
             );
         }
+    }
+
+    private static String generateStairsBlockState(String baseModelRef) {
+        Map<String, Object> variants = new LinkedHashMap<>();
+        String[] facings = {"east", "west", "south", "north"};
+        int[] baseY = {0, 180, 90, 270};
+        String[] halves = {"bottom", "top"};
+        String[] shapes = {"straight", "inner_left", "inner_right", "outer_left", "outer_right"};
+
+        for (String half : halves) {
+            boolean isTop = "top".equals(half);
+            for (int f = 0; f < facings.length; f++) {
+                String facing = facings[f];
+                int yBase = baseY[f];
+                for (String shape : shapes) {
+                    String model = switch (shape) {
+                        case "inner_left", "inner_right" -> baseModelRef + "_inner";
+                        case "outer_left", "outer_right" -> baseModelRef + "_outer";
+                        default -> baseModelRef;
+                    };
+                    int y = yBase;
+                    if (!isTop) {
+                        if ("inner_left".equals(shape) || "outer_left".equals(shape)) {
+                            y = (yBase + 270) % 360;
+                        }
+                    } else {
+                        if ("inner_right".equals(shape) || "outer_right".equals(shape)) {
+                            y = (yBase + 90) % 360;
+                        }
+                    }
+                    Map<String, Object> entry = new LinkedHashMap<>();
+                    entry.put("model", model);
+                    if (isTop) {
+                        entry.put("x", 180);
+                    }
+                    if (y != 0) {
+                        entry.put("y", y);
+                    }
+                    if (isTop || y != 0) {
+                        entry.put("uvlock", true);
+                    }
+                    variants.put("facing=" + facing + ",half=" + half + ",shape=" + shape, entry);
+                }
+            }
+        }
+        return MiniJson.stringify(Map.of("variants", variants));
+    }
+
+    private static String generateWallBlockState(String baseModelRef) {
+        List<Object> multipart = new ArrayList<>();
+        multipart.add(Map.of("when", Map.of("up", "true"), "apply", Map.of("model", baseModelRef + "_post")));
+        String[] dirs = {"north", "east", "south", "west"};
+        int[] rots = {0, 90, 180, 270};
+        for (int i = 0; i < dirs.length; i++) {
+            Map<String, Object> low = new LinkedHashMap<>();
+            low.put("model", baseModelRef + "_side");
+            if (rots[i] != 0) low.put("y", rots[i]);
+            low.put("uvlock", true);
+            multipart.add(Map.of("when", Map.of(dirs[i], "low"), "apply", low));
+
+            Map<String, Object> tall = new LinkedHashMap<>();
+            tall.put("model", baseModelRef + "_side_tall");
+            if (rots[i] != 0) tall.put("y", rots[i]);
+            tall.put("uvlock", true);
+            multipart.add(Map.of("when", Map.of(dirs[i], "tall"), "apply", tall));
+        }
+        return MiniJson.stringify(Map.of("multipart", multipart));
+    }
+
+    private static String generateFenceBlockState(String baseModelRef) {
+        List<Object> multipart = new ArrayList<>();
+        multipart.add(Map.of("apply", Map.of("model", baseModelRef + "_post")));
+        String[] dirs = {"north", "east", "south", "west"};
+        int[] rots = {0, 90, 180, 270};
+        for (int i = 0; i < dirs.length; i++) {
+            Map<String, Object> side = new LinkedHashMap<>();
+            side.put("model", baseModelRef + "_side");
+            if (rots[i] != 0) side.put("y", rots[i]);
+            side.put("uvlock", true);
+            multipart.add(Map.of("when", Map.of(dirs[i], "true"), "apply", side));
+        }
+        return MiniJson.stringify(Map.of("multipart", multipart));
     }
 
     private static String generateStandardBlockState(BlockSettings settings, String modelRef) {

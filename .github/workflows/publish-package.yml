@@ -28,6 +28,32 @@ jobs:
           echo "Publishing version: $VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+      - name: Extract version changelog for package description
+        id: changelog
+        run: |
+          python3 - << 'EOF'
+          import os, re
+
+          version = "${{ steps.version.outputs.version }}"
+          desc = ""
+          if version and os.path.exists("CHANGELOG.md"):
+              with open("CHANGELOG.md", "r", encoding="utf-8") as f:
+                  content = f.read()
+              pattern = r'^##\s+\[?v?([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)*(?:-[0-9A-Za-z.-]+)?)\]?(?:\s+-\s+[^\n]+)?'
+              matches = list(re.finditer(pattern, content, flags=re.MULTILINE))
+              for i, m in enumerate(matches):
+                  if m.group(1) == version:
+                      start = m.end()
+                      end = matches[i + 1].start() if i + 1 < len(matches) else len(content)
+                      desc = content[start:end].strip()
+                      break
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write("description<<EOF_DESC\n")
+              out.write(desc + "\n")
+              out.write("EOF_DESC\n")
+          EOF
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
@@ -37,6 +63,7 @@ jobs:
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE_DESCRIPTION: ${{ steps.changelog.outputs.description }}
         run: |
           set +e
           OUTPUT=$(gradle publish 2>&1)

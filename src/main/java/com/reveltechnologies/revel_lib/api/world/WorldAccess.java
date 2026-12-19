@@ -7,6 +7,7 @@ import com.reveltechnologies.revel_lib.api.Vec3;
 import com.reveltechnologies.revel_lib.api.block.BlockStateProperty;
 import com.reveltechnologies.revel_lib.api.block.BlockStateSnapshot;
 import com.reveltechnologies.revel_lib.api.blockentity.BlockEntityInstance;
+import com.reveltechnologies.revel_lib.api.item.EquipmentSlot;
 
 import java.util.Map;
 import java.util.Optional;
@@ -108,6 +109,10 @@ public interface WorldAccess {
     void spawnParticle(ResourceId particleId, double x, double y, double z, double vx, double vy, double vz);
 
     default Optional<SmeltingRecipeResult> findSmeltingRecipe(ResourceId inputItemId) {
+        return Optional.empty();
+    }
+
+    default Optional<EquipmentSlot> getArmorSlot(ResourceId itemId) {
         return Optional.empty();
     }
 }

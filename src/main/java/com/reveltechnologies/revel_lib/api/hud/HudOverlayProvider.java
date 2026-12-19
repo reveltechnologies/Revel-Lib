@@ -37,4 +37,15 @@ public interface HudOverlayProvider {
                 offHand != null ? offHand.itemId() : ResourceId.minecraft("air")
         );
     }
+
+    default Optional<HudOverlaySpec> evaluate(
+            WorldAccess world,
+            BlockPos lookedPos,
+            Direction lookedFace,
+            ItemStackData mainHand,
+            ItemStackData offHand,
+            ItemStackData headItem
+    ) {
+        return evaluate(world, lookedPos, lookedFace, mainHand, offHand);
+    }
 }

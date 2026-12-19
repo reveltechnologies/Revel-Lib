@@ -5,6 +5,7 @@ import com.reveltechnologies.revel_lib.api.item.ItemBehavior;
 import com.reveltechnologies.revel_lib.api.item.ItemModelSpec;
 import com.reveltechnologies.revel_lib.api.item.ItemRarity;
 import com.reveltechnologies.revel_lib.api.item.UseAnimation;
+import com.reveltechnologies.revel_lib.api.item.WearableSettings;
 import com.reveltechnologies.revel_lib.api.media.ParticleSpawnSpec;
 
 import java.util.ArrayList;
@@ -23,6 +24,7 @@ public final class ItemSettings {
     private final UseAnimation useAnimation;
     private final int enchantmentValue;
     private final long maxEnergy;
+    private final WearableSettings wearable;
     private final Boolean glintOverride;
     private final List<String> tooltipKeys;
     private final ResourceId creativeTab;
@@ -51,6 +53,7 @@ public final class ItemSettings {
         this.useAnimation = builder.useAnimation;
         this.enchantmentValue = builder.enchantmentValue;
         this.maxEnergy = builder.maxEnergy;
+        this.wearable = builder.wearable;
         this.glintOverride = builder.glintOverride;
         this.tooltipKeys = List.copyOf(builder.tooltipKeys);
         this.creativeTab = builder.creativeTab;
@@ -116,6 +119,10 @@ public final class ItemSettings {
         return maxEnergy;
     }
 
+    public WearableSettings wearable() {
+        return wearable;
+    }
+
     public Boolean glintOverride() {
         return glintOverride;
     }
@@ -172,6 +179,7 @@ public final class ItemSettings {
         private UseAnimation useAnimation = UseAnimation.NONE;
         private int enchantmentValue = 0;
         private long maxEnergy = 0L;
+        private WearableSettings wearable;
         private Boolean glintOverride;
         private final List<String> tooltipKeys = new ArrayList<>();
         private ResourceId creativeTab;
@@ -261,6 +269,14 @@ public final class ItemSettings {
                 throw new IllegalArgumentException("maxEnergy must be >= 0");
             }
             this.maxEnergy = maxEnergy;
+            return this;
+        }
+
+        public Builder wearable(WearableSettings wearable) {
+            this.wearable = wearable;
+            if (wearable != null) {
+                this.maxStackSize = 1;
+            }
             return this;
         }
 

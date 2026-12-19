@@ -6,19 +6,21 @@ import com.reveltechnologies.revel_lib.api.block.BlockModelSpec;
 import com.reveltechnologies.revel_lib.api.block.BlockSettings;
 import com.reveltechnologies.revel_lib.api.block.BlockStateProperty;
 import com.reveltechnologies.revel_lib.api.item.ItemModelSpec;
+import com.reveltechnologies.revel_lib.api.item.WearableSettings;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
 /**
  * Synthesizes virtual Minecraft resource-pack and datapack JSON files (blockstates, split Blockbench
- * models, item models, texture aliases, and dual-version 1.20.1 / 1.21.1 loot tables) from declarative
- * {@link BlockSettings} and {@link ItemSettings}.
+ * models, item models, texture aliases, dual-version 1.20.1 / 1.21.1 loot tables, and dual-version
+ * accessory/Curios item tags) from declarative {@link BlockSettings} and {@link ItemSettings}.
  *
  * <p>Modders can drop a single Blockbench {@code .json} and {@code .png} into
  * {@code assets/<modid>/revel/} and let Revel Lib's platform adapter serve all standard Minecraft
@@ -328,6 +330,12 @@ public final class AutoResourceGenerator {
                 addUnifiedTextureAlias(aliases, model.depletedTexture());
             }
         }
+        if (settings.wearable() != null) {
+            addUnifiedTextureAlias(aliases, settings.wearable().armorLayerTexture());
+            if (settings.wearable().depletedArmorLayerTexture() != null) {
+                addUnifiedTextureAlias(aliases, settings.wearable().depletedArmorLayerTexture());
+            }
+        }
         return aliases;
     }
 
@@ -350,6 +358,66 @@ public final class AutoResourceGenerator {
         String path = blockId.path();
         out.put("data/" + ns + "/loot_tables/blocks/" + path + ".json", json);
         out.put("data/" + ns + "/loot_table/blocks/" + path + ".json", json);
+        return out;
+    }
+
+    /**
+     * Synthesizes dual-version Minecraft 1.20.1 ({@code tags/items/...}) and 1.21.1
+     * ({@code tags/item/...}) accessory/Curios item tags for a single item declaring
+     * {@link WearableSettings#accessorySlot()}.
+     */
+    public static Map<String, String> generateItemData(ResourceId itemId, ItemSettings settings) {
+        Objects.requireNonNull(itemId, "itemId");
+        Objects.requireNonNull(settings, "settings");
+        return generateItemData(Map.of(itemId, settings));
+    }
+
+    /**
+     * Synthesizes dual-version Minecraft 1.20.1 ({@code tags/items/...}) and 1.21.1
+     * ({@code tags/item/...}) accessory/Curios item tags for a batch of items declaring
+     * {@link WearableSettings#accessorySlot()}, merging items sharing the same slot into a single
+     * tag JSON per version path.
+     *
+     * <p>An unqualified slot name such as {@code "head"} defaults to the {@code curios} namespace
+     * ({@code data/curios/tags/items/head.json} and {@code data/curios/tags/item/head.json});
+     * qualified names such as {@code "trinkets:head/hat"} preserve their explicit namespace and
+     * path.</p>
+     */
+    public static Map<String, String> generateItemData(Map<ResourceId, ItemSettings> items) {
+        Objects.requireNonNull(items, "items");
+
+        Map<String, Set<String>> grouped = new LinkedHashMap<>();
+        for (Map.Entry<ResourceId, ItemSettings> entry : items.entrySet()) {
+            ResourceId itemId = Objects.requireNonNull(entry.getKey(), "itemId");
+            ItemSettings settings = Objects.requireNonNull(entry.getValue(), "settings");
+            WearableSettings wearable = settings.wearable();
+            if (wearable == null) {
+                continue;
+            }
+            String rawSlot = wearable.accessorySlot();
+            if (rawSlot == null || rawSlot.isBlank()) {
+                continue;
+            }
+            String normalized = rawSlot.trim().toLowerCase(Locale.ROOT);
+            String qualified = normalized.indexOf(':') >= 0 ? normalized : "curios:" + normalized;
+            grouped.computeIfAbsent(qualified, ignored -> new LinkedHashSet<>()).add(itemId.toString());
+        }
+
+        Map<String, String> out = new LinkedHashMap<>();
+        for (Map.Entry<String, Set<String>> entry : grouped.entrySet()) {
+            String qualified = entry.getKey();
+            int colon = qualified.indexOf(':');
+            String tagNs = qualified.substring(0, colon);
+            String tagPath = qualified.substring(colon + 1);
+
+            Map<String, Object> tagJson = new LinkedHashMap<>();
+            tagJson.put("replace", false);
+            tagJson.put("values", new ArrayList<>(entry.getValue()));
+            String json = MiniJson.stringify(tagJson);
+
+            out.put("data/" + tagNs + "/tags/items/" + tagPath + ".json", json);
+            out.put("data/" + tagNs + "/tags/item/" + tagPath + ".json", json);
+        }
         return out;
     }
 

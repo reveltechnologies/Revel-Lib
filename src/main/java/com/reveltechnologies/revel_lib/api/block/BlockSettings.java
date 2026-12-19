@@ -32,6 +32,7 @@ public final class BlockSettings {
     private final boolean replaceable;
     private final boolean ignitedByLava;
     private final boolean randomTicks;
+    private final boolean attractsLightning;
     private final boolean dynamicShape;
     private final Integer mapColorRgb;
     private final PushReaction pushReaction;
@@ -75,6 +76,7 @@ public final class BlockSettings {
         this.replaceable = builder.replaceable;
         this.ignitedByLava = builder.ignitedByLava;
         this.randomTicks = builder.randomTicks;
+        this.attractsLightning = builder.attractsLightning;
         this.dynamicShape = builder.dynamicShape;
         this.mapColorRgb = builder.mapColorRgb;
         this.pushReaction = builder.pushReaction;
@@ -276,6 +278,10 @@ public final class BlockSettings {
         return comparatorOutputProvider != null;
     }
 
+    public boolean attractsLightning() {
+        return attractsLightning;
+    }
+
     public static final class Builder {
         private float destroyTime = 1.5f;
         private float explosionResistance = 6.0f;
@@ -295,6 +301,7 @@ public final class BlockSettings {
         private boolean replaceable = false;
         private boolean ignitedByLava = false;
         private boolean randomTicks = false;
+        private boolean attractsLightning = false;
         private boolean dynamicShape = false;
         private Integer mapColorRgb;
         private PushReaction pushReaction = PushReaction.NORMAL;
@@ -510,6 +517,14 @@ public final class BlockSettings {
             return model(BlockModelSpec.fence(texture));
         }
 
+        public Builder paneModel(ResourceId texture) {
+            return model(BlockModelSpec.pane(texture));
+        }
+
+        public Builder paneModel(ResourceId paneTexture, ResourceId edgeTexture) {
+            return model(BlockModelSpec.pane(paneTexture, edgeTexture));
+        }
+
         public Builder carpetModel(ResourceId texture) {
             return model(BlockModelSpec.carpet(texture));
         }
@@ -614,6 +629,21 @@ public final class BlockSettings {
         public Builder comparatorOutput(ComparatorOutputProvider comparatorOutputProvider) {
             this.comparatorOutputProvider = comparatorOutputProvider;
             return this;
+        }
+
+        /**
+         * Marks this block as attracting natural lightning strikes during thunderstorms.
+         * Platform adapters on MC 1.17+ should register it with the vanilla lightning rod POI;
+         * on older MC versions without vanilla lightning rods, they should redirect natural
+         * thunderstorm strikes within a 128-block radius directly to this block.
+         */
+        public Builder attractsLightning(boolean attractsLightning) {
+            this.attractsLightning = attractsLightning;
+            return this;
+        }
+
+        public Builder attractsLightning() {
+            return attractsLightning(true);
         }
 
         public Builder connection(BlockConnectionSpec connectionSpec) {

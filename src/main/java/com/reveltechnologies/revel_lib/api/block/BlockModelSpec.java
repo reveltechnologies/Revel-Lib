@@ -17,6 +17,7 @@ public final class BlockModelSpec {
         STAIRS,
         WALL,
         FENCE,
+        PANE,
         CARPET,
         CROSS,
         SURFACE_WIRE,
@@ -128,6 +129,18 @@ public final class BlockModelSpec {
 
     public static BlockModelSpec fence(ResourceId texture) {
         return new BlockModelSpec(Template.FENCE, null, null, Map.of("texture", Objects.requireNonNull(texture, "texture")));
+    }
+
+    public static BlockModelSpec pane(ResourceId texture) {
+        Objects.requireNonNull(texture, "texture");
+        return pane(texture, texture);
+    }
+
+    public static BlockModelSpec pane(ResourceId paneTexture, ResourceId edgeTexture) {
+        Map<String, ResourceId> map = new LinkedHashMap<>();
+        map.put("pane", Objects.requireNonNull(paneTexture, "paneTexture"));
+        map.put("edge", Objects.requireNonNull(edgeTexture, "edgeTexture"));
+        return new BlockModelSpec(Template.PANE, null, null, map);
     }
 
     public static BlockModelSpec carpet(ResourceId texture) {

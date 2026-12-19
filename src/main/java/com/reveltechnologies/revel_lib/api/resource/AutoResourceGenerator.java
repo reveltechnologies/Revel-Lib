@@ -234,6 +234,29 @@ public final class AutoResourceGenerator {
                             MiniJson.stringify(Map.of("parent", "minecraft:block/fence_inventory", "textures", tex)));
                 }
             }
+            case PANE -> {
+                Map<String, Object> tex = new LinkedHashMap<>();
+                model.textures().forEach((k, v) -> tex.put(k, v.toString()));
+                Map<String, Object> paneOnly = Map.of("pane", tex.getOrDefault("pane", ""));
+                out.put("assets/" + ns + "/models/block/" + path + "_post.json",
+                        MiniJson.stringify(Map.of("parent", "minecraft:block/template_glass_pane_post", "textures", tex)));
+                out.put("assets/" + ns + "/models/block/" + path + "_side.json",
+                        MiniJson.stringify(Map.of("parent", "minecraft:block/template_glass_pane_side", "textures", tex)));
+                out.put("assets/" + ns + "/models/block/" + path + "_side_alt.json",
+                        MiniJson.stringify(Map.of("parent", "minecraft:block/template_glass_pane_side_alt", "textures", tex)));
+                out.put("assets/" + ns + "/models/block/" + path + "_noside.json",
+                        MiniJson.stringify(Map.of("parent", "minecraft:block/template_glass_pane_noside", "textures", paneOnly)));
+                out.put("assets/" + ns + "/models/block/" + path + "_noside_alt.json",
+                        MiniJson.stringify(Map.of("parent", "minecraft:block/template_glass_pane_noside_alt", "textures", paneOnly)));
+                out.put("assets/" + ns + "/blockstates/" + path + ".json", generatePaneBlockState(baseModelRef));
+                if (settings.registerBlockItem()) {
+                    out.put("assets/" + ns + "/models/item/" + path + ".json",
+                            MiniJson.stringify(Map.of(
+                                    "parent", "minecraft:item/generated",
+                                    "textures", Map.of("layer0", tex.getOrDefault("pane", ""))
+                            )));
+                }
+            }
             case CUSTOM -> {
                 if (settings.registerBlockItem() && model.customModel() != null) {
                     out.put("assets/" + ns + "/models/item/" + path + ".json",
@@ -537,6 +560,20 @@ public final class AutoResourceGenerator {
             side.put("uvlock", true);
             multipart.add(Map.of("when", Map.of(dirs[i], "true"), "apply", side));
         }
+        return MiniJson.stringify(Map.of("multipart", multipart));
+    }
+
+    private static String generatePaneBlockState(String baseModelRef) {
+        List<Object> multipart = new ArrayList<>();
+        multipart.add(Map.of("apply", Map.of("model", baseModelRef + "_post")));
+        multipart.add(Map.of("when", Map.of("north", "true"), "apply", Map.of("model", baseModelRef + "_side")));
+        multipart.add(Map.of("when", Map.of("east", "true"), "apply", Map.of("model", baseModelRef + "_side", "y", 90)));
+        multipart.add(Map.of("when", Map.of("south", "true"), "apply", Map.of("model", baseModelRef + "_side_alt")));
+        multipart.add(Map.of("when", Map.of("west", "true"), "apply", Map.of("model", baseModelRef + "_side_alt", "y", 90)));
+        multipart.add(Map.of("when", Map.of("north", "false"), "apply", Map.of("model", baseModelRef + "_noside")));
+        multipart.add(Map.of("when", Map.of("east", "false"), "apply", Map.of("model", baseModelRef + "_noside_alt")));
+        multipart.add(Map.of("when", Map.of("south", "false"), "apply", Map.of("model", baseModelRef + "_noside_alt", "y", 90)));
+        multipart.add(Map.of("when", Map.of("west", "false"), "apply", Map.of("model", baseModelRef + "_noside", "y", 270)));
         return MiniJson.stringify(Map.of("multipart", multipart));
     }
 

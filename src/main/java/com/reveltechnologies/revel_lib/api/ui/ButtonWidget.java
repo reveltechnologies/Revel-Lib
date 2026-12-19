@@ -10,7 +10,8 @@ public record ButtonWidget(
         int height,
         String label,
         String actionId,
-        boolean enabled
+        boolean enabled,
+        int colorRgb
 ) implements UiWidget {
     public ButtonWidget {
         Objects.requireNonNull(id, "id");
@@ -21,7 +22,33 @@ public record ButtonWidget(
         }
     }
 
+    public ButtonWidget(
+            String id,
+            int x,
+            int y,
+            int width,
+            int height,
+            String label,
+            String actionId,
+            boolean enabled
+    ) {
+        this(id, x, y, width, height, label, actionId, enabled, -1);
+    }
+
     public static ButtonWidget of(String id, int x, int y, int width, int height, String label, String actionId) {
-        return new ButtonWidget(id, x, y, width, height, label, actionId, true);
+        return new ButtonWidget(id, x, y, width, height, label, actionId, true, -1);
+    }
+
+    public static ButtonWidget colored(
+            String id,
+            int x,
+            int y,
+            int width,
+            int height,
+            String label,
+            String actionId,
+            int colorRgb
+    ) {
+        return new ButtonWidget(id, x, y, width, height, label, actionId, true, colorRgb & 0xFFFFFF);
     }
 }

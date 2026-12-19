@@ -20,4 +20,7 @@ public interface BlockBehavior {
 
     default void onRandomTick(BlockEventContext context) {
     }
+
+    default void onLightningStrike(BlockEventContext context) {
+    }
 }

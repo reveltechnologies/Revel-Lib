@@ -80,6 +80,17 @@ public interface WorldAccess {
 
     void setBlock(BlockPos pos, ResourceId blockId);
 
+    default boolean isBlockRegistered(ResourceId blockId) {
+        return false;
+    }
+
+    default void removeBlock(BlockPos pos) {
+        setBlock(pos, ResourceId.minecraft("air"));
+    }
+
+    default void spawnLightning(BlockPos pos, boolean visualOnly) {
+    }
+
     default BlockStateSnapshot getBlockState(BlockPos pos) {
         return new BlockStateSnapshot(Map.of());
     }

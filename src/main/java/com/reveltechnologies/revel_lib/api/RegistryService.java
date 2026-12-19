@@ -7,6 +7,7 @@ import com.reveltechnologies.revel_lib.api.item.CreativeTabEntry;
 import com.reveltechnologies.revel_lib.api.item.CreativeTabSettings;
 import com.reveltechnologies.revel_lib.api.media.ParticleSettings;
 import com.reveltechnologies.revel_lib.api.media.SoundEventSettings;
+import com.reveltechnologies.revel_lib.api.resource.RecipeSpec;
 import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
 
 import java.util.List;
@@ -97,5 +98,9 @@ public interface RegistryService {
     default ResourceId registerHudOverlay(ResourceId id, HudOverlayProvider provider) {
         registerHudOverlay(id.namespace(), id.path(), provider);
         return id;
+    }
+
+    default void registerRecipe(RecipeSpec recipe) {
+        throw new UnsupportedOperationException("registerRecipe is not implemented by this platform adapter yet.");
     }
 }

@@ -20,4 +20,7 @@ public interface ItemBehavior {
 
     default void onFinishUsing(ItemUseContext context) {
     }
+
+    default void onInventoryTick(ItemTickContext context) {
+    }
 }

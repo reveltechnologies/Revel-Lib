@@ -19,8 +19,9 @@ import java.util.Set;
 
 /**
  * Synthesizes virtual Minecraft resource-pack and datapack JSON files (blockstates, split Blockbench
- * models, item models, texture aliases, dual-version 1.20.1 / 1.21.1 loot tables, and dual-version
- * accessory/Curios item tags) from declarative {@link BlockSettings} and {@link ItemSettings}.
+ * models, item models, texture aliases, dual-version 1.20.1 / 1.21.1 loot tables, dual-version
+ * custom and accessory/Curios item tags, and dual-version crafting recipes) from declarative
+ * {@link BlockSettings}, {@link ItemSettings}, and {@link RecipeSpec}.
  *
  * <p>Modders can drop a single Blockbench {@code .json} and {@code .png} into
  * {@code assets/<modid>/blocks/} or {@code assets/<modid>/items/} and let Revel Lib's platform adapter serve all standard Minecraft
@@ -301,12 +302,28 @@ public final class AutoResourceGenerator {
             modelObj.put("textures", textures);
         }
 
+        List<Object> overrides = new ArrayList<>();
+        if (model.activeTexture() != null) {
+            String activeModelRef = ns + ":item/" + path + "_active";
+            Map<String, Object> overrideEntry = new LinkedHashMap<>();
+            overrideEntry.put("predicate", Map.of("revel_lib:active", 1.0));
+            overrideEntry.put("model", activeModelRef);
+            overrides.add(overrideEntry);
+
+            Map<String, Object> activeObj = new LinkedHashMap<>();
+            if (modelObj.containsKey("parent")) {
+                activeObj.put("parent", modelObj.get("parent"));
+            }
+            activeObj.put("textures", Map.of("layer0", model.activeTexture().toString()));
+            out.put("assets/" + ns + "/models/item/" + path + "_active.json", MiniJson.stringify(activeObj));
+        }
+
         if (model.depletedTexture() != null) {
             String depletedModelRef = ns + ":item/" + path + "_depleted";
             Map<String, Object> overrideEntry = new LinkedHashMap<>();
             overrideEntry.put("predicate", Map.of("revel_lib:depleted", 1.0));
             overrideEntry.put("model", depletedModelRef);
-            modelObj.put("overrides", List.of(overrideEntry));
+            overrides.add(overrideEntry);
 
             Map<String, Object> depletedObj = new LinkedHashMap<>();
             if (modelObj.containsKey("parent")) {
@@ -314,6 +331,10 @@ public final class AutoResourceGenerator {
             }
             depletedObj.put("textures", Map.of("layer0", model.depletedTexture().toString()));
             out.put("assets/" + ns + "/models/item/" + path + "_depleted.json", MiniJson.stringify(depletedObj));
+        }
+
+        if (!overrides.isEmpty()) {
+            modelObj.put("overrides", overrides);
         }
 
         if (!modelObj.isEmpty()) {
@@ -349,6 +370,9 @@ public final class AutoResourceGenerator {
         ItemModelSpec model = settings.model();
         if (model != null) {
             model.textures().values().forEach(tex -> addUnifiedTextureAlias(aliases, tex));
+            if (model.activeTexture() != null) {
+                addUnifiedTextureAlias(aliases, model.activeTexture());
+            }
             if (model.depletedTexture() != null) {
                 addUnifiedTextureAlias(aliases, model.depletedTexture());
             }
@@ -397,13 +421,13 @@ public final class AutoResourceGenerator {
 
     /**
      * Synthesizes dual-version Minecraft 1.20.1 ({@code tags/items/...}) and 1.21.1
-     * ({@code tags/item/...}) Curios and Fabric Trinkets item tags for a batch of items declaring
-     * {@link WearableSettings#accessorySlot()}, merging items sharing the same slot into a single
-     * tag JSON per version path.
+     * ({@code tags/item/...}) item tags for a batch of items declaring custom
+     * {@link ItemSettings#itemTags()} and/or {@link WearableSettings#accessorySlot()} (Curios and
+     * Fabric Trinkets), merging items sharing the same tag into a single JSON per version path.
      *
-     * <p>An unqualified slot name such as {@code "head"} emits both the {@code curios} tag
-     * ({@code data/curios/tags/items/head.json} and {@code data/curios/tags/item/head.json}) and
-     * standard Fabric {@code trinkets} slot tags (e.g. {@code trinkets:head/face} and
+     * <p>An unqualified accessory slot name such as {@code "head"} emits both the {@code curios}
+     * tag ({@code data/curios/tags/items/head.json} and {@code data/curios/tags/item/head.json})
+     * and standard Fabric {@code trinkets} slot tags (e.g. {@code trinkets:head/face} and
      * {@code trinkets:head/hat}). Qualified names such as {@code "trinkets:head/hat"} emit only
      * that explicit namespace and path.</p>
      */
@@ -414,6 +438,9 @@ public final class AutoResourceGenerator {
         for (Map.Entry<ResourceId, ItemSettings> entry : items.entrySet()) {
             ResourceId itemId = Objects.requireNonNull(entry.getKey(), "itemId");
             ItemSettings settings = Objects.requireNonNull(entry.getValue(), "settings");
+            for (ResourceId tag : settings.itemTags()) {
+                grouped.computeIfAbsent(tag.toString(), ignored -> new LinkedHashSet<>()).add(itemId.toString());
+            }
             WearableSettings wearable = settings.wearable();
             if (wearable == null) {
                 continue;
@@ -449,6 +476,79 @@ public final class AutoResourceGenerator {
             out.put("data/" + tagNs + "/tags/item/" + tagPath + ".json", json);
         }
         return out;
+    }
+
+    /**
+     * Synthesizes dual-version Minecraft 1.20.1 ({@code data/<ns>/recipes/<path>.json}, result
+     * key {@code "item"}) and 1.21.1 ({@code data/<ns>/recipe/<path>.json}, result key
+     * {@code "id"}) JSON files for a single {@link RecipeSpec}.
+     */
+    public static Map<String, String> generateRecipeData(RecipeSpec recipe) {
+        Objects.requireNonNull(recipe, "recipe");
+
+        Map<String, Object> base = new LinkedHashMap<>();
+        switch (recipe.type()) {
+            case SHAPELESS -> {
+                base.put("type", "minecraft:crafting_shapeless");
+                if (recipe.group() != null && !recipe.group().isBlank()) {
+                    base.put("group", recipe.group());
+                }
+                List<Map<String, Object>> ingredients = new ArrayList<>();
+                for (RecipeSpec.Ingredient ing : recipe.ingredients()) {
+                    ingredients.add(ingredientToJson(ing));
+                }
+                base.put("ingredients", ingredients);
+            }
+            case SHAPED -> {
+                base.put("type", "minecraft:crafting_shaped");
+                if (recipe.group() != null && !recipe.group().isBlank()) {
+                    base.put("group", recipe.group());
+                }
+                base.put("pattern", new ArrayList<>(recipe.pattern()));
+                Map<String, Object> key = new LinkedHashMap<>();
+                for (Map.Entry<Character, RecipeSpec.Ingredient> entry : recipe.key().entrySet()) {
+                    key.put(String.valueOf(entry.getKey()), ingredientToJson(entry.getValue()));
+                }
+                base.put("key", key);
+            }
+        }
+
+        Map<String, Object> legacy = new LinkedHashMap<>(base);
+        Map<String, Object> legacyResult = new LinkedHashMap<>();
+        legacyResult.put("item", recipe.resultItem().toString());
+        legacyResult.put("count", recipe.resultCount());
+        legacy.put("result", legacyResult);
+
+        Map<String, Object> modern = new LinkedHashMap<>(base);
+        Map<String, Object> modernResult = new LinkedHashMap<>();
+        modernResult.put("id", recipe.resultItem().toString());
+        modernResult.put("count", recipe.resultCount());
+        modern.put("result", modernResult);
+
+        String ns = recipe.id().namespace();
+        String path = recipe.id().path();
+        Map<String, String> out = new LinkedHashMap<>();
+        out.put("data/" + ns + "/recipes/" + path + ".json", MiniJson.stringify(legacy));
+        out.put("data/" + ns + "/recipe/" + path + ".json", MiniJson.stringify(modern));
+        return out;
+    }
+
+    /**
+     * Synthesizes dual-version Minecraft 1.20.1 / 1.21.1 JSON files for a list of {@link RecipeSpec}s.
+     */
+    public static Map<String, String> generateRecipeData(List<RecipeSpec> recipes) {
+        Objects.requireNonNull(recipes, "recipes");
+        Map<String, String> out = new LinkedHashMap<>();
+        for (RecipeSpec recipe : recipes) {
+            out.putAll(generateRecipeData(recipe));
+        }
+        return out;
+    }
+
+    private static Map<String, Object> ingredientToJson(RecipeSpec.Ingredient ingredient) {
+        Map<String, Object> obj = new LinkedHashMap<>();
+        obj.put(ingredient.isTag() ? "tag" : "item", ingredient.id().toString());
+        return obj;
     }
 
     private static List<String> defaultTrinketsTagsForSlot(String slot) {

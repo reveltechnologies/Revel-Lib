@@ -18,6 +18,7 @@ public final class ItemModelSpec {
     private final ResourceId customModel;
     private final Map<String, ResourceId> textures;
     private final ResourceId depletedTexture;
+    private final ResourceId activeTexture;
 
     private ItemModelSpec(
             Template template,
@@ -25,10 +26,21 @@ public final class ItemModelSpec {
             Map<String, ResourceId> textures,
             ResourceId depletedTexture
     ) {
+        this(template, customModel, textures, depletedTexture, null);
+    }
+
+    private ItemModelSpec(
+            Template template,
+            ResourceId customModel,
+            Map<String, ResourceId> textures,
+            ResourceId depletedTexture,
+            ResourceId activeTexture
+    ) {
         this.template = Objects.requireNonNull(template, "template");
         this.customModel = customModel;
         this.textures = Map.copyOf(textures);
         this.depletedTexture = depletedTexture;
+        this.activeTexture = activeTexture;
     }
 
     public static ItemModelSpec generated(ResourceId layer0) {
@@ -88,7 +100,22 @@ public final class ItemModelSpec {
                 this.template,
                 this.customModel,
                 this.textures,
-                Objects.requireNonNull(depletedTexture, "depletedTexture")
+                Objects.requireNonNull(depletedTexture, "depletedTexture"),
+                this.activeTexture
+        );
+    }
+
+    /**
+     * Returns a copy of this spec that swaps to {@code activeTexture} when the item is toggled
+     * active ({@code revel_lib:active == 1.0}).
+     */
+    public ItemModelSpec withActiveTexture(ResourceId activeTexture) {
+        return new ItemModelSpec(
+                this.template,
+                this.customModel,
+                this.textures,
+                this.depletedTexture,
+                Objects.requireNonNull(activeTexture, "activeTexture")
         );
     }
 
@@ -106,5 +133,9 @@ public final class ItemModelSpec {
 
     public ResourceId depletedTexture() {
         return depletedTexture;
+    }
+
+    public ResourceId activeTexture() {
+        return activeTexture;
     }
 }

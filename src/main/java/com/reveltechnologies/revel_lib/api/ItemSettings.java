@@ -4,6 +4,7 @@ import com.reveltechnologies.revel_lib.api.item.FoodProperties;
 import com.reveltechnologies.revel_lib.api.item.ItemBehavior;
 import com.reveltechnologies.revel_lib.api.item.ItemModelSpec;
 import com.reveltechnologies.revel_lib.api.item.ItemRarity;
+import com.reveltechnologies.revel_lib.api.item.LaserBeamSpec;
 import com.reveltechnologies.revel_lib.api.item.UseAnimation;
 import com.reveltechnologies.revel_lib.api.item.WearableSettings;
 import com.reveltechnologies.revel_lib.api.media.ParticleSpawnSpec;
@@ -25,8 +26,10 @@ public final class ItemSettings {
     private final int enchantmentValue;
     private final long maxEnergy;
     private final WearableSettings wearable;
+    private final LaserBeamSpec laserBeam;
     private final Boolean glintOverride;
     private final List<String> tooltipKeys;
+    private final List<ResourceId> itemTags;
     private final ResourceId creativeTab;
     private final ItemModelSpec model;
     private final ResourceId useSound;
@@ -54,8 +57,10 @@ public final class ItemSettings {
         this.enchantmentValue = builder.enchantmentValue;
         this.maxEnergy = builder.maxEnergy;
         this.wearable = builder.wearable;
+        this.laserBeam = builder.laserBeam;
         this.glintOverride = builder.glintOverride;
         this.tooltipKeys = List.copyOf(builder.tooltipKeys);
+        this.itemTags = List.copyOf(builder.itemTags);
         this.creativeTab = builder.creativeTab;
         this.model = builder.model;
         this.useSound = builder.useSound;
@@ -123,12 +128,20 @@ public final class ItemSettings {
         return wearable;
     }
 
+    public LaserBeamSpec laserBeam() {
+        return laserBeam;
+    }
+
     public Boolean glintOverride() {
         return glintOverride;
     }
 
     public List<String> tooltipKeys() {
         return tooltipKeys;
+    }
+
+    public List<ResourceId> itemTags() {
+        return itemTags;
     }
 
     public ResourceId creativeTab() {
@@ -180,8 +193,10 @@ public final class ItemSettings {
         private int enchantmentValue = 0;
         private long maxEnergy = 0L;
         private WearableSettings wearable;
+        private LaserBeamSpec laserBeam;
         private Boolean glintOverride;
         private final List<String> tooltipKeys = new ArrayList<>();
+        private final List<ResourceId> itemTags = new ArrayList<>();
         private ResourceId creativeTab;
         private ItemModelSpec model;
         private ResourceId useSound;
@@ -280,6 +295,11 @@ public final class ItemSettings {
             return this;
         }
 
+        public Builder laserBeam(LaserBeamSpec laserBeam) {
+            this.laserBeam = laserBeam;
+            return this;
+        }
+
         public Builder glintOverride(boolean glint) {
             this.glintOverride = glint;
             return this;
@@ -294,6 +314,27 @@ public final class ItemSettings {
             this.tooltipKeys.clear();
             if (keys != null) {
                 keys.forEach(this::addTooltipKey);
+            }
+            return this;
+        }
+
+        public Builder addTag(ResourceId tagId) {
+            this.itemTags.add(Objects.requireNonNull(tagId, "tagId"));
+            return this;
+        }
+
+        public Builder addTags(ResourceId... tagIds) {
+            Objects.requireNonNull(tagIds, "tagIds");
+            for (ResourceId tagId : tagIds) {
+                addTag(tagId);
+            }
+            return this;
+        }
+
+        public Builder itemTags(List<ResourceId> tags) {
+            this.itemTags.clear();
+            if (tags != null) {
+                tags.forEach(this::addTag);
             }
             return this;
         }

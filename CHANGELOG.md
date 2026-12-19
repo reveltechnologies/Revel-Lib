@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.0.4]
+
+### Added
+- **`BlockSettings`**: Added `lightLevelProvider(ToIntFunction<BlockStateSnapshot>)` for dynamic per-state light emission, `tintProvider(ToIntFunction<BlockStateSnapshot>)` for dynamic per-state RGB tinting, and `placedByItem(ResourceId)` to bind an existing/vanilla item to place a custom block.
+- **`WorldAccess`**: Added `getBlockState(BlockPos)` and `setBlockStateProperty(BlockPos, BlockStateProperty<T>, T)` for reading and updating custom block state properties.
+
 ## [1.0.0.3]
 
 ### Added

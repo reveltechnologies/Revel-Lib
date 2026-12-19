@@ -4,8 +4,11 @@ import com.reveltechnologies.revel_lib.api.BlockPos;
 import com.reveltechnologies.revel_lib.api.Direction;
 import com.reveltechnologies.revel_lib.api.ResourceId;
 import com.reveltechnologies.revel_lib.api.Vec3;
+import com.reveltechnologies.revel_lib.api.block.BlockStateProperty;
+import com.reveltechnologies.revel_lib.api.block.BlockStateSnapshot;
 import com.reveltechnologies.revel_lib.api.blockentity.BlockEntityInstance;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -72,6 +75,14 @@ public interface WorldAccess {
     Set<BlockPos> findConnectedBlocks(BlockPos start, Predicate<ResourceId> blockFilter, int maxNodes);
 
     void setBlock(BlockPos pos, ResourceId blockId);
+
+    default BlockStateSnapshot getBlockState(BlockPos pos) {
+        return new BlockStateSnapshot(Map.of());
+    }
+
+    default <T> void setBlockStateProperty(BlockPos pos, BlockStateProperty<T> property, T value) {
+        throw new UnsupportedOperationException("setBlockStateProperty is not implemented by this platform adapter yet.");
+    }
 
     void markDirty(BlockPos pos);
 

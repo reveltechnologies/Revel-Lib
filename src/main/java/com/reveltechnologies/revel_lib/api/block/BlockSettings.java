@@ -7,6 +7,7 @@ import com.reveltechnologies.revel_lib.api.media.ParticleSpawnSpec;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.ToIntFunction;
 
 public final class BlockSettings {
     private final float destroyTime;
@@ -15,6 +16,8 @@ public final class BlockSettings {
     private final MiningTool miningTool;
     private final MiningTier miningTier;
     private final int lightLevel;
+    private final ToIntFunction<BlockStateSnapshot> lightLevelProvider;
+    private final ToIntFunction<BlockStateSnapshot> tintProvider;
     private final float friction;
     private final float speedFactor;
     private final float jumpFactor;
@@ -35,6 +38,7 @@ public final class BlockSettings {
     private final ResourceId breakParticleTexture;
     private final List<ParticleSpawnSpec> ambientParticles;
     private final boolean registerBlockItem;
+    private final ResourceId placedByItem;
     private final ItemSettings blockItemSettings;
     private final ResourceId creativeTab;
     private final BlockBehavior behavior;
@@ -51,6 +55,8 @@ public final class BlockSettings {
         this.miningTool = builder.miningTool;
         this.miningTier = builder.miningTier;
         this.lightLevel = builder.lightLevel;
+        this.lightLevelProvider = builder.lightLevelProvider;
+        this.tintProvider = builder.tintProvider;
         this.friction = builder.friction;
         this.speedFactor = builder.speedFactor;
         this.jumpFactor = builder.jumpFactor;
@@ -71,6 +77,7 @@ public final class BlockSettings {
         this.breakParticleTexture = builder.breakParticleTexture;
         this.ambientParticles = List.copyOf(builder.ambientParticles);
         this.registerBlockItem = builder.registerBlockItem;
+        this.placedByItem = builder.placedByItem;
         this.blockItemSettings = builder.blockItemSettings;
         this.creativeTab = builder.creativeTab;
         this.behavior = builder.behavior;
@@ -111,6 +118,14 @@ public final class BlockSettings {
 
     public int lightLevel() {
         return lightLevel;
+    }
+
+    public ToIntFunction<BlockStateSnapshot> lightLevelProvider() {
+        return lightLevelProvider;
+    }
+
+    public ToIntFunction<BlockStateSnapshot> tintProvider() {
+        return tintProvider;
     }
 
     public float friction() {
@@ -193,6 +208,10 @@ public final class BlockSettings {
         return registerBlockItem;
     }
 
+    public ResourceId placedByItem() {
+        return placedByItem;
+    }
+
     public ItemSettings blockItemSettings() {
         return blockItemSettings;
     }
@@ -232,6 +251,8 @@ public final class BlockSettings {
         private MiningTool miningTool = MiningTool.NONE;
         private MiningTier miningTier = MiningTier.NONE;
         private int lightLevel = 0;
+        private ToIntFunction<BlockStateSnapshot> lightLevelProvider;
+        private ToIntFunction<BlockStateSnapshot> tintProvider;
         private float friction = 0.6f;
         private float speedFactor = 1.0f;
         private float jumpFactor = 1.0f;
@@ -252,6 +273,7 @@ public final class BlockSettings {
         private ResourceId breakParticleTexture;
         private final List<ParticleSpawnSpec> ambientParticles = new ArrayList<>();
         private boolean registerBlockItem = true;
+        private ResourceId placedByItem;
         private ItemSettings blockItemSettings = ItemSettings.defaults();
         private ResourceId creativeTab;
         private BlockBehavior behavior = BlockBehavior.NONE;
@@ -303,6 +325,16 @@ public final class BlockSettings {
                 throw new IllegalArgumentException("lightLevel must be in [0, 15]");
             }
             this.lightLevel = lightLevel;
+            return this;
+        }
+
+        public Builder lightLevelProvider(ToIntFunction<BlockStateSnapshot> lightLevelProvider) {
+            this.lightLevelProvider = lightLevelProvider;
+            return this;
+        }
+
+        public Builder tintProvider(ToIntFunction<BlockStateSnapshot> tintProvider) {
+            this.tintProvider = tintProvider;
             return this;
         }
 
@@ -422,6 +454,12 @@ public final class BlockSettings {
 
         public Builder registerBlockItem(boolean registerBlockItem) {
             this.registerBlockItem = registerBlockItem;
+            return this;
+        }
+
+        public Builder placedByItem(ResourceId itemId) {
+            this.placedByItem = Objects.requireNonNull(itemId, "itemId");
+            this.registerBlockItem = false;
             return this;
         }
 

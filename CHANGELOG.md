@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.0.5]
+
+### Added
+- **Unified Single-Folder Assets & Auto-Resources** (`com.reveltechnologies.revel_lib.api.resource`):
+  - `BlockbenchModelSpec`: Reference a single Blockbench `.json` + `.png` pair in `assets/<modid>/revel/`, with optional group splitting (`baseGroup`, `partGroup`) for `BlockEntityRenderer` and automatic blockstate & item model synthesis.
+  - `BlockLootSpec`: Declarative block drops (`dropSelf()`, `dropItem(...)`, `none()`, `custom(...)`) on `BlockSettings` (`loot(...)`, `dropsSelf()`, `dropsItem(...)`, `dropsNothing()`) with smart defaults (e.g. `placedByItem` automatically drops that item).
+  - `AutoResourceGenerator`: Pure-Java synthesizer generating blockstates, split/sanitized Blockbench models, surface-wire multiparts, item models, zero-copy unified PNG texture aliases, and dual `1.20.1`/`1.21.1` loot tables.
+- **`BlockModelSpec`**: Added `BlockModelSpec.blockbench(BlockbenchModelSpec)` and `BlockModelSpec.surfaceWire()`.
+- **`ItemModelSpec`**: Added `unifiedGenerated(ResourceId)` and `unifiedHandheld(ResourceId)` helpers for single-folder `assets/<modid>/revel/` item textures.
+
 ## [1.0.0.4]
 
 ### Added

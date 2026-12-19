@@ -3,6 +3,8 @@ package com.reveltechnologies.revel_lib.api.block;
 import com.reveltechnologies.revel_lib.api.ItemSettings;
 import com.reveltechnologies.revel_lib.api.ResourceId;
 import com.reveltechnologies.revel_lib.api.media.ParticleSpawnSpec;
+import com.reveltechnologies.revel_lib.api.resource.BlockLootSpec;
+import com.reveltechnologies.revel_lib.api.resource.BlockbenchModelSpec;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +37,7 @@ public final class BlockSettings {
     private final BlockShape collisionShape;
     private final BlockShape interactionShape;
     private final BlockModelSpec model;
+    private final BlockLootSpec loot;
     private final ResourceId breakParticleTexture;
     private final List<ParticleSpawnSpec> ambientParticles;
     private final boolean registerBlockItem;
@@ -74,6 +77,7 @@ public final class BlockSettings {
         this.collisionShape = builder.collisionShape;
         this.interactionShape = builder.interactionShape;
         this.model = builder.model;
+        this.loot = builder.loot;
         this.breakParticleTexture = builder.breakParticleTexture;
         this.ambientParticles = List.copyOf(builder.ambientParticles);
         this.registerBlockItem = builder.registerBlockItem;
@@ -196,6 +200,10 @@ public final class BlockSettings {
         return model;
     }
 
+    public BlockLootSpec loot() {
+        return loot;
+    }
+
     public ResourceId breakParticleTexture() {
         return breakParticleTexture;
     }
@@ -270,6 +278,7 @@ public final class BlockSettings {
         private BlockShape collisionShape;
         private BlockShape interactionShape;
         private BlockModelSpec model;
+        private BlockLootSpec loot;
         private ResourceId breakParticleTexture;
         private final List<ParticleSpawnSpec> ambientParticles = new ArrayList<>();
         private boolean registerBlockItem = true;
@@ -434,6 +443,27 @@ public final class BlockSettings {
             return this;
         }
 
+        public Builder blockbenchModel(BlockbenchModelSpec spec) {
+            return model(BlockModelSpec.blockbench(spec));
+        }
+
+        public Builder loot(BlockLootSpec loot) {
+            this.loot = Objects.requireNonNull(loot, "loot");
+            return this;
+        }
+
+        public Builder dropsSelf() {
+            return loot(BlockLootSpec.dropSelf());
+        }
+
+        public Builder dropsItem(ResourceId itemId) {
+            return loot(BlockLootSpec.dropItem(itemId));
+        }
+
+        public Builder dropsNothing() {
+            return loot(BlockLootSpec.none());
+        }
+
         public Builder breakParticleTexture(ResourceId texture) {
             this.breakParticleTexture = texture;
             return this;
@@ -517,6 +547,15 @@ public final class BlockSettings {
             }
             if (this.interactionShape == null) {
                 this.interactionShape = this.outlineShape;
+            }
+            if (this.loot == null) {
+                if (this.placedByItem != null) {
+                    this.loot = BlockLootSpec.dropItem(this.placedByItem);
+                } else if (this.registerBlockItem) {
+                    this.loot = BlockLootSpec.dropSelf();
+                } else {
+                    this.loot = BlockLootSpec.none();
+                }
             }
             return new BlockSettings(this);
         }

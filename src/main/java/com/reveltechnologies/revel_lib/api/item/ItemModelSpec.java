@@ -28,6 +28,22 @@ public final class ItemModelSpec {
         return new ItemModelSpec(Template.GENERATED, null, Map.of("layer0", Objects.requireNonNull(layer0, "layer0")));
     }
 
+    /**
+     * Shorthand for a generated item model whose texture sits in the unified {@code assets/<ns>/revel/<name>.png} folder.
+     */
+    public static ItemModelSpec unifiedGenerated(ResourceId itemId) {
+        Objects.requireNonNull(itemId, "itemId");
+        return generated(ResourceId.of(itemId.namespace(), "revel/" + itemId.path()));
+    }
+
+    /**
+     * Shorthand for a handheld item model whose texture sits in the unified {@code assets/<ns>/revel/<name>.png} folder.
+     */
+    public static ItemModelSpec unifiedHandheld(ResourceId itemId) {
+        Objects.requireNonNull(itemId, "itemId");
+        return handheld(ResourceId.of(itemId.namespace(), "revel/" + itemId.path()));
+    }
+
     public static ItemModelSpec generated(ResourceId layer0, ResourceId layer1) {
         Map<String, ResourceId> map = new LinkedHashMap<>();
         map.put("layer0", Objects.requireNonNull(layer0, "layer0"));

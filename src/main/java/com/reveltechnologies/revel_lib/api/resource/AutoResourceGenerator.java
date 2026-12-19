@@ -1,0 +1,426 @@
+package com.reveltechnologies.revel_lib.api.resource;
+
+import com.reveltechnologies.revel_lib.api.ItemSettings;
+import com.reveltechnologies.revel_lib.api.ResourceId;
+import com.reveltechnologies.revel_lib.api.block.BlockModelSpec;
+import com.reveltechnologies.revel_lib.api.block.BlockSettings;
+import com.reveltechnologies.revel_lib.api.block.BlockStateProperty;
+import com.reveltechnologies.revel_lib.api.item.ItemModelSpec;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Synthesizes virtual Minecraft resource-pack and datapack JSON files (blockstates, split Blockbench
+ * models, item models, texture aliases, and dual-version 1.20.1 / 1.21.1 loot tables) from declarative
+ * {@link BlockSettings} and {@link ItemSettings}.
+ *
+ * <p>Modders can drop a single Blockbench {@code .json} and {@code .png} into
+ * {@code assets/<modid>/revel/} and let Revel Lib's platform adapter serve all standard Minecraft
+ * paths in memory with zero duplicated files.</p>
+ */
+public final class AutoResourceGenerator {
+    private static final Set<String> SUPPORTED_DISPLAY_SLOTS = Set.of(
+            "thirdperson_righthand", "thirdperson_lefthand",
+            "firstperson_righthand", "firstperson_lefthand",
+            "gui", "head", "ground", "fixed"
+    );
+
+    private AutoResourceGenerator() {
+    }
+
+    /**
+     * Synthesizes all client asset JSONs ({@code assets/...}) for a registered block.
+     *
+     * @param blockId           the block's registry ID
+     * @param settings          the block's settings
+     * @param rawBlockbenchJson raw contents of the single Blockbench JSON file when using
+     *                          {@link BlockModelSpec.Template#BLOCKBENCH}, or {@code null} otherwise
+     * @return map of pack path (e.g. {@code assets/mod/blockstates/foo.json}) to JSON string
+     */
+    public static Map<String, String> generateBlockAssets(
+            ResourceId blockId,
+            BlockSettings settings,
+            String rawBlockbenchJson
+    ) {
+        Objects.requireNonNull(blockId, "blockId");
+        Objects.requireNonNull(settings, "settings");
+
+        Map<String, String> out = new LinkedHashMap<>();
+        BlockModelSpec model = settings.model();
+        if (model == null) {
+            return out;
+        }
+
+        String ns = blockId.namespace();
+        String path = blockId.path();
+        String baseModelRef = ns + ":block/" + path;
+
+        switch (model.template()) {
+            case SURFACE_WIRE -> {
+                out.put("assets/" + ns + "/blockstates/" + path + ".json", generateSurfaceWireBlockState());
+            }
+            case BLOCKBENCH -> {
+                BlockbenchModelSpec bb = model.blockbench();
+                if (bb == null || rawBlockbenchJson == null || rawBlockbenchJson.isBlank()) {
+                    return out;
+                }
+                Map<String, Object> raw = MiniJson.parseObject(rawBlockbenchJson);
+                String textureRef = bb.textureId().toString();
+
+                // 1. Static block model (baseGroup if set, otherwise all elements)
+                Set<Integer> baseIndices = bb.baseGroup() != null
+                        ? resolveGroupElementIndices(raw, bb.baseGroup())
+                        : null;
+                Map<String, Object> baseModel = buildModelSubset(raw, textureRef, baseIndices, false, false);
+                out.put("assets/" + ns + "/models/block/" + path + ".json", MiniJson.stringify(baseModel));
+
+                // 2. Named dynamic part sub-models for BlockEntityRenderer
+                for (BlockbenchModelSpec.PartGroup part : bb.partGroups()) {
+                    Set<Integer> partIndices = resolveGroupElementIndices(raw, part.groupName());
+                    Map<String, Object> partModel = buildModelSubset(raw, textureRef, partIndices, part.stripRotations(), false);
+                    ResourceId partId = BlockbenchModelSpec.partModelId(blockId, part.partName());
+                    out.put("assets/" + partId.namespace() + "/models/" + partId.path() + ".json", MiniJson.stringify(partModel));
+                }
+
+                // 3. Blockstate JSON
+                if (bb.autoBlockState()) {
+                    out.put("assets/" + ns + "/blockstates/" + path + ".json", generateStandardBlockState(settings, baseModelRef));
+                }
+
+                // 4. Item model JSON (all elements combined + Blockbench display transforms, 1.20.1-safe angles)
+                if (bb.autoItemModel() && settings.registerBlockItem()) {
+                    Map<String, Object> itemModel = buildModelSubset(raw, textureRef, null, false, true);
+                    out.put("assets/" + ns + "/models/item/" + path + ".json", MiniJson.stringify(itemModel));
+                }
+            }
+            case CUBE_ALL, CUBE_COLUMN, CUBE_BOTTOM_TOP, CROSS -> {
+                Map<String, Object> modelObj = new LinkedHashMap<>();
+                modelObj.put("parent", switch (model.template()) {
+                    case CUBE_ALL -> "minecraft:block/cube_all";
+                    case CUBE_COLUMN -> "minecraft:block/cube_column";
+                    case CUBE_BOTTOM_TOP -> "minecraft:block/cube_bottom_top";
+                    case CROSS -> "minecraft:block/cross";
+                    default -> throw new IllegalStateException();
+                });
+                Map<String, Object> textures = new LinkedHashMap<>();
+                model.textures().forEach((k, v) -> textures.put(k, v.toString()));
+                modelObj.put("textures", textures);
+                out.put("assets/" + ns + "/models/block/" + path + ".json", MiniJson.stringify(modelObj));
+                out.put("assets/" + ns + "/blockstates/" + path + ".json", generateStandardBlockState(settings, baseModelRef));
+                if (settings.registerBlockItem()) {
+                    out.put("assets/" + ns + "/models/item/" + path + ".json",
+                            MiniJson.stringify(Map.of("parent", baseModelRef)));
+                }
+            }
+            case CUSTOM -> {
+                if (settings.registerBlockItem() && model.customModel() != null) {
+                    out.put("assets/" + ns + "/models/item/" + path + ".json",
+                            MiniJson.stringify(Map.of("parent", model.customModel().toString())));
+                }
+            }
+        }
+
+        return out;
+    }
+
+    /**
+     * Synthesizes client asset JSONs ({@code assets/...}) for a registered standalone item.
+     */
+    public static Map<String, String> generateItemAssets(ResourceId itemId, ItemSettings settings) {
+        Objects.requireNonNull(itemId, "itemId");
+        Objects.requireNonNull(settings, "settings");
+
+        Map<String, String> out = new LinkedHashMap<>();
+        ItemModelSpec model = settings.model();
+        if (model == null) {
+            return out;
+        }
+
+        String ns = itemId.namespace();
+        String path = itemId.path();
+        Map<String, Object> modelObj = new LinkedHashMap<>();
+
+        switch (model.template()) {
+            case GENERATED -> modelObj.put("parent", "minecraft:item/generated");
+            case HANDHELD -> modelObj.put("parent", "minecraft:item/handheld");
+            case BLOCK, CUSTOM -> {
+                if (model.customModel() != null) {
+                    modelObj.put("parent", model.customModel().toString());
+                }
+            }
+        }
+
+        if (!model.textures().isEmpty()) {
+            Map<String, Object> textures = new LinkedHashMap<>();
+            model.textures().forEach((k, v) -> textures.put(k, v.toString()));
+            modelObj.put("textures", textures);
+        }
+
+        if (!modelObj.isEmpty()) {
+            out.put("assets/" + ns + "/models/item/" + path + ".json", MiniJson.stringify(modelObj));
+        }
+        return out;
+    }
+
+    /**
+     * Returns virtual texture path aliases ({@code assets/<ns>/textures/<path>.png} -> {@code assets/<ns>/<path>.png})
+     * so PNGs placed in a unified folder (like {@code assets/<ns>/revel/<name>.png}) are exposed to Minecraft's
+     * texture atlas without copying them into {@code textures/block/} or {@code textures/item/}.
+     */
+    public static Map<String, String> textureAliases(BlockSettings settings) {
+        Map<String, String> aliases = new LinkedHashMap<>();
+        BlockModelSpec model = settings.model();
+        if (model == null) {
+            return aliases;
+        }
+        if (model.template() == BlockModelSpec.Template.BLOCKBENCH && model.blockbench() != null) {
+            ResourceId tex = model.blockbench().textureId();
+            addUnifiedTextureAlias(aliases, tex);
+        }
+        model.textures().values().forEach(tex -> addUnifiedTextureAlias(aliases, tex));
+        return aliases;
+    }
+
+    public static Map<String, String> textureAliases(ItemSettings settings) {
+        Map<String, String> aliases = new LinkedHashMap<>();
+        ItemModelSpec model = settings.model();
+        if (model != null) {
+            model.textures().values().forEach(tex -> addUnifiedTextureAlias(aliases, tex));
+        }
+        return aliases;
+    }
+
+    /**
+     * Synthesizes block loot tables for BOTH Minecraft 1.20.1 ({@code loot_tables/blocks/...})
+     * and Minecraft 1.21.1 ({@code loot_table/blocks/...}) from {@link BlockSettings#loot()}.
+     */
+    public static Map<String, String> generateBlockData(ResourceId blockId, BlockSettings settings) {
+        Objects.requireNonNull(blockId, "blockId");
+        Objects.requireNonNull(settings, "settings");
+
+        Map<String, String> out = new LinkedHashMap<>();
+        BlockLootSpec loot = settings.loot();
+        if (loot == null || loot.mode() == BlockLootSpec.Mode.CUSTOM) {
+            return out;
+        }
+
+        String json = generateLootTableJson(blockId, loot);
+        String ns = blockId.namespace();
+        String path = blockId.path();
+        out.put("data/" + ns + "/loot_tables/blocks/" + path + ".json", json);
+        out.put("data/" + ns + "/loot_table/blocks/" + path + ".json", json);
+        return out;
+    }
+
+    private static void addUnifiedTextureAlias(Map<String, String> aliases, ResourceId tex) {
+        if (tex == null || "minecraft".equals(tex.namespace())) {
+            return;
+        }
+        String p = tex.path().endsWith(".png") ? tex.path().substring(0, tex.path().length() - 4) : tex.path();
+        if (p.startsWith("revel/")) {
+            aliases.put(
+                    "assets/" + tex.namespace() + "/textures/" + p + ".png",
+                    "assets/" + tex.namespace() + "/" + p + ".png"
+            );
+        }
+    }
+
+    private static String generateStandardBlockState(BlockSettings settings, String modelRef) {
+        String facingProp = findHorizontalFacingProperty(settings);
+        Map<String, Object> variants = new LinkedHashMap<>();
+        if (facingProp != null) {
+            variants.put(facingProp + "=north", Map.of("model", modelRef));
+            variants.put(facingProp + "=east", Map.of("model", modelRef, "y", 90));
+            variants.put(facingProp + "=south", Map.of("model", modelRef, "y", 180));
+            variants.put(facingProp + "=west", Map.of("model", modelRef, "y", 270));
+        } else {
+            variants.put("", Map.of("model", modelRef));
+        }
+        return MiniJson.stringify(Map.of("variants", variants));
+    }
+
+    private static String findHorizontalFacingProperty(BlockSettings settings) {
+        for (BlockStateProperty<?> prop : settings.stateProperties()) {
+            if (prop.kind() == BlockStateProperty.Kind.DIRECTION) {
+                return prop.name();
+            }
+        }
+        return null;
+    }
+
+    private static String generateSurfaceWireBlockState() {
+        List<Object> multipart = new ArrayList<>();
+
+        List<Object> dotConditions = List.of(
+                Map.of("north", "none", "east", "none", "south", "none", "west", "none"),
+                Map.of("north", "side|up", "east", "side|up"),
+                Map.of("east", "side|up", "south", "side|up"),
+                Map.of("south", "side|up", "west", "side|up"),
+                Map.of("west", "side|up", "north", "side|up")
+        );
+        multipart.add(Map.of("when", Map.of("OR", dotConditions), "apply", Map.of("model", "minecraft:block/redstone_dust_dot")));
+        multipart.add(Map.of("when", Map.of("north", "side|up"), "apply", Map.of("model", "minecraft:block/redstone_dust_side0")));
+        multipart.add(Map.of("when", Map.of("south", "side|up"), "apply", Map.of("model", "minecraft:block/redstone_dust_side_alt0")));
+        multipart.add(Map.of("when", Map.of("east", "side|up"), "apply", Map.of("model", "minecraft:block/redstone_dust_side_alt1", "y", 270)));
+        multipart.add(Map.of("when", Map.of("west", "side|up"), "apply", Map.of("model", "minecraft:block/redstone_dust_side1", "y", 270)));
+        multipart.add(Map.of("when", Map.of("north", "up"), "apply", Map.of("model", "minecraft:block/redstone_dust_up")));
+        multipart.add(Map.of("when", Map.of("east", "up"), "apply", Map.of("model", "minecraft:block/redstone_dust_up", "y", 90)));
+        multipart.add(Map.of("when", Map.of("south", "up"), "apply", Map.of("model", "minecraft:block/redstone_dust_up", "y", 180)));
+        multipart.add(Map.of("when", Map.of("west", "up"), "apply", Map.of("model", "minecraft:block/redstone_dust_up", "y", 270)));
+
+        return MiniJson.stringify(Map.of("multipart", multipart));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> buildModelSubset(
+            Map<String, Object> raw,
+            String unifiedTextureRef,
+            Set<Integer> allowedIndices,
+            boolean stripAllRotations,
+            boolean includeDisplay
+    ) {
+        Map<String, Object> model = new LinkedHashMap<>();
+        if (raw.containsKey("credit")) {
+            model.put("credit", raw.get("credit"));
+        }
+        if (raw.containsKey("texture_size")) {
+            model.put("texture_size", raw.get("texture_size"));
+        }
+
+        // Rewrite all texture keys from Blockbench export to point to our unified texture
+        Map<String, Object> textures = new LinkedHashMap<>();
+        if (raw.get("textures") instanceof Map<?, ?> rawTex) {
+            for (Object key : rawTex.keySet()) {
+                textures.put(String.valueOf(key), unifiedTextureRef);
+            }
+        }
+        textures.putIfAbsent("0", unifiedTextureRef);
+        textures.putIfAbsent("particle", unifiedTextureRef);
+        model.put("textures", textures);
+
+        // Filter & sanitize elements
+        List<Object> outElements = new ArrayList<>();
+        if (raw.get("elements") instanceof List<?> rawElements) {
+            for (int i = 0; i < rawElements.size(); i++) {
+                if (allowedIndices != null && !allowedIndices.contains(i)) {
+                    continue;
+                }
+                if (rawElements.get(i) instanceof Map<?, ?> elemMap) {
+                    outElements.add(sanitizeElement((Map<String, Object>) elemMap, stripAllRotations));
+                }
+            }
+        }
+        model.put("elements", outElements);
+
+        if (includeDisplay && raw.get("display") instanceof Map<?, ?> rawDisplay) {
+            Map<String, Object> cleanDisplay = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : rawDisplay.entrySet()) {
+                String slot = String.valueOf(entry.getKey());
+                if (SUPPORTED_DISPLAY_SLOTS.contains(slot)) {
+                    cleanDisplay.put(slot, entry.getValue());
+                }
+            }
+            if (!cleanDisplay.isEmpty()) {
+                model.put("display", cleanDisplay);
+            }
+        }
+
+        return model;
+    }
+
+    private static Map<String, Object> sanitizeElement(Map<String, Object> elem, boolean stripAllRotations) {
+        Map<String, Object> copy = new LinkedHashMap<>(elem);
+        if (stripAllRotations) {
+            copy.remove("rotation");
+            return copy;
+        }
+        if (copy.get("rotation") instanceof Map<?, ?> rotMap) {
+            Object angleObj = rotMap.get("angle");
+            if (angleObj instanceof Number n) {
+                double angle = n.doubleValue();
+                if (!isStandardMinecraftAngle(angle)) {
+                    // Strip non-22.5° angles (e.g. -12.5°) so 1.20.1 model loading never crashes
+                    copy.remove("rotation");
+                }
+            }
+        }
+        return copy;
+    }
+
+    private static boolean isStandardMinecraftAngle(double angle) {
+        double abs = Math.abs(angle);
+        return Math.abs(abs - 0.0) < 1e-4
+                || Math.abs(abs - 22.5) < 1e-4
+                || Math.abs(abs - 45.0) < 1e-4;
+    }
+
+    private static Set<Integer> resolveGroupElementIndices(Map<String, Object> raw, String targetGroupName) {
+        Set<Integer> indices = new LinkedHashSet<>();
+        if (raw.get("groups") instanceof List<?> groups) {
+            findGroupIndices(groups, targetGroupName, false, indices);
+        }
+        return indices;
+    }
+
+    private static void findGroupIndices(List<?> nodes, String targetName, boolean insideMatch, Set<Integer> out) {
+        for (Object node : nodes) {
+            if (node instanceof Number n) {
+                if (insideMatch) {
+                    out.add(n.intValue());
+                }
+            } else if (node instanceof Map<?, ?> groupMap) {
+                boolean matched = insideMatch || targetName.equals(groupMap.get("name"));
+                if (groupMap.get("children") instanceof List<?> children) {
+                    findGroupIndices(children, targetName, matched, out);
+                }
+            }
+        }
+    }
+
+    private static String generateLootTableJson(ResourceId blockId, BlockLootSpec loot) {
+        Map<String, Object> root = new LinkedHashMap<>();
+        root.put("type", "minecraft:block");
+
+        if (loot.mode() == BlockLootSpec.Mode.NONE) {
+            root.put("pools", List.of());
+            return MiniJson.stringify(root);
+        }
+
+        ResourceId dropItem = loot.mode() == BlockLootSpec.Mode.DROP_SELF ? blockId : loot.itemId();
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("type", "minecraft:item");
+        entry.put("name", dropItem.toString());
+
+        if (loot.minCount() != 1 || loot.maxCount() != 1) {
+            Map<String, Object> countFn = new LinkedHashMap<>();
+            countFn.put("function", "minecraft:set_count");
+            if (loot.minCount() == loot.maxCount()) {
+                countFn.put("count", loot.minCount());
+            } else {
+                countFn.put("count", Map.of(
+                        "type", "minecraft:uniform",
+                        "min", loot.minCount(),
+                        "max", loot.maxCount()
+                ));
+            }
+            entry.put("functions", List.of(countFn));
+        }
+
+        Map<String, Object> pool = new LinkedHashMap<>();
+        pool.put("rolls", 1.0);
+        pool.put("bonus_rolls", 0.0);
+        pool.put("entries", List.of(entry));
+        if (loot.survivesExplosion()) {
+            pool.put("conditions", List.of(Map.of("condition", "minecraft:survives_explosion")));
+        }
+
+        root.put("pools", List.of(pool));
+        return MiniJson.stringify(root);
+    }
+}

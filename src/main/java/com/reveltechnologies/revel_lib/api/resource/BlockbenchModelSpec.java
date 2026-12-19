@@ -1,0 +1,166 @@
+package com.reveltechnologies.revel_lib.api.resource;
+
+import com.reveltechnologies.revel_lib.api.ResourceId;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Describes a single unified Blockbench model + texture pair (e.g. {@code assets/<ns>/revel/<name>.json}
+ * and {@code assets/<ns>/revel/<name>.png}) from which Revel Lib automatically synthesizes:
+ * <ul>
+ *     <li>the static block model (optionally filtered to a named Blockbench group),</li>
+ *     <li>any dynamic part sub-models for {@code BlockEntityRenderer},</li>
+ *     <li>the blockstate JSON (supporting default or horizontal {@code facing} variants),</li>
+ *     <li>the full item model JSON (with Blockbench {@code display} transforms).</li>
+ * </ul>
+ */
+public final class BlockbenchModelSpec {
+    public record PartGroup(String partName, String groupName, boolean stripRotations) {
+        public PartGroup {
+            Objects.requireNonNull(partName, "partName");
+            Objects.requireNonNull(groupName, "groupName");
+            if (partName.isBlank()) {
+                throw new IllegalArgumentException("partName must not be blank");
+            }
+            if (groupName.isBlank()) {
+                throw new IllegalArgumentException("groupName must not be blank");
+            }
+        }
+    }
+
+    private final ResourceId assetId;
+    private final ResourceId textureId;
+    private final String baseGroup;
+    private final List<PartGroup> partGroups;
+    private final boolean autoBlockState;
+    private final boolean autoItemModel;
+
+    private BlockbenchModelSpec(Builder builder) {
+        this.assetId = builder.assetId;
+        this.textureId = builder.textureId != null ? builder.textureId : builder.assetId;
+        this.baseGroup = builder.baseGroup;
+        this.partGroups = List.copyOf(builder.partGroups);
+        this.autoBlockState = builder.autoBlockState;
+        this.autoItemModel = builder.autoItemModel;
+    }
+
+    /**
+     * Creates a builder pointing to a unified Blockbench asset at {@code assets/<ns>/<path>.json}
+     * with its matching texture at {@code assets/<ns>/<path>.png}.
+     */
+    public static Builder builder(ResourceId assetId) {
+        return new Builder(assetId);
+    }
+
+    /**
+     * Shorthand for a single static Blockbench model using {@code assets/<ns>/revel/<name>.json}
+     * and {@code assets/<ns>/revel/<name>.png}.
+     */
+    public static BlockbenchModelSpec simple(String namespace, String name) {
+        return builder(ResourceId.of(namespace, "revel/" + name)).build();
+    }
+
+    /**
+     * Shorthand for a Blockbench asset at {@code assets/<id.namespace>/revel/<id.path>.(json|png)}.
+     */
+    public static Builder forBlock(ResourceId blockId) {
+        Objects.requireNonNull(blockId, "blockId");
+        return builder(ResourceId.of(blockId.namespace(), "revel/" + blockId.path()));
+    }
+
+    /**
+     * Returns the synthesized model ID for a named dynamic part of {@code blockId},
+     * suitable for passing to {@code RenderCommand.model(...)}.
+     */
+    public static ResourceId partModelId(ResourceId blockId, String partName) {
+        Objects.requireNonNull(blockId, "blockId");
+        Objects.requireNonNull(partName, "partName");
+        return ResourceId.of(blockId.namespace(), "block/" + blockId.path() + "_" + partName);
+    }
+
+    public ResourceId assetId() {
+        return assetId;
+    }
+
+    public ResourceId textureId() {
+        return textureId;
+    }
+
+    /**
+     * Resource path to the raw Blockbench JSON inside {@code assets/<ns>/}, e.g. {@code revel/monitor.json}.
+     */
+    public String modelResourcePath() {
+        return assetId.path().endsWith(".json") ? assetId.path() : assetId.path() + ".json";
+    }
+
+    /**
+     * Resource path to the PNG texture inside {@code assets/<ns>/}, e.g. {@code revel/monitor.png}.
+     */
+    public String textureResourcePath() {
+        return textureId.path().endsWith(".png") ? textureId.path() : textureId.path() + ".png";
+    }
+
+    public String baseGroup() {
+        return baseGroup;
+    }
+
+    public List<PartGroup> partGroups() {
+        return partGroups;
+    }
+
+    public boolean autoBlockState() {
+        return autoBlockState;
+    }
+
+    public boolean autoItemModel() {
+        return autoItemModel;
+    }
+
+    public static final class Builder {
+        private final ResourceId assetId;
+        private ResourceId textureId;
+        private String baseGroup;
+        private final List<PartGroup> partGroups = new ArrayList<>();
+        private boolean autoBlockState = true;
+        private boolean autoItemModel = true;
+
+        public Builder(ResourceId assetId) {
+            this.assetId = Objects.requireNonNull(assetId, "assetId");
+        }
+
+        public Builder texture(ResourceId textureId) {
+            this.textureId = Objects.requireNonNull(textureId, "textureId");
+            return this;
+        }
+
+        public Builder baseGroup(String groupName) {
+            this.baseGroup = Objects.requireNonNull(groupName, "groupName");
+            return this;
+        }
+
+        public Builder partGroup(String partName, String groupName) {
+            return partGroup(partName, groupName, true);
+        }
+
+        public Builder partGroup(String partName, String groupName, boolean stripRotations) {
+            this.partGroups.add(new PartGroup(partName, groupName, stripRotations));
+            return this;
+        }
+
+        public Builder autoBlockState(boolean autoBlockState) {
+            this.autoBlockState = autoBlockState;
+            return this;
+        }
+
+        public Builder autoItemModel(boolean autoItemModel) {
+            this.autoItemModel = autoItemModel;
+            return this;
+        }
+
+        public BlockbenchModelSpec build() {
+            return new BlockbenchModelSpec(this);
+        }
+    }
+}

@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file.
 - **Wearable Equipment**: Added `EquipmentSlot`, `WearableSettings` (slot, emissive/translucent armor layer texture, optional depleted texture, defense, toughness, optional `accessorySlot` for Curios/Trinkets compatibility, and optional animated worn armor layers via `WearableSettings.Builder.animated(frameCount, frameTimeTicks)` for vertical-strip `64×(32*N)` textures), `ItemSettings.Builder.wearable(...)`, unified armor-layer texture aliasing in `AutoResourceGenerator`, and `AutoResourceGenerator.generateItemData(...)` to auto-synthesize dual-version `1.20.1` (`data/<ns>/tags/items/<slot>.json`) and `1.21.1` (`data/<ns>/tags/item/<slot>.json`) Curios/accessory item tags from `WearableSettings.accessorySlot(...)`.
 - **Lightning & Registry Checks**: Added `WorldAccess.isBlockRegistered(ResourceId)`, `WorldAccess.removeBlock(BlockPos)`, `WorldAccess.spawnLightning(BlockPos, boolean)`, and `BlockBehavior.onLightningStrike(BlockEventContext)`.
 - **Hologram & Armor Rendering**: Added `RenderCommand.translucentGlowingModel(...)`, `RenderCommand.armorPiece(...)` (`Kind.ARMOR_PIECE`), and `WorldAccess.getArmorSlot(ResourceId)`.
+- **Comparator Output API**: Added `ComparatorOutputProvider`, `BlockSettings.Builder.comparatorOutput(...)`, and `WorldAccess.updateComparatorOutput(BlockPos)` for dynamic `0..15` analog redstone comparator outputs.
 
 ## [1.0.0.5]
 

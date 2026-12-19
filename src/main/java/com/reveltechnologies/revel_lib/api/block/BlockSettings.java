@@ -54,6 +54,7 @@ public final class BlockSettings {
     private final ResourceId blockEntityType;
     private final ResourceId screenId;
     private final BlockConnectionSpec connectionSpec;
+    private final ComparatorOutputProvider comparatorOutputProvider;
 
     private BlockSettings(Builder builder) {
         this.destroyTime = builder.destroyTime;
@@ -96,6 +97,7 @@ public final class BlockSettings {
         this.blockEntityType = builder.blockEntityType;
         this.screenId = builder.screenId;
         this.connectionSpec = builder.connectionSpec;
+        this.comparatorOutputProvider = builder.comparatorOutputProvider;
     }
 
     public static BlockSettings defaults() {
@@ -266,6 +268,14 @@ public final class BlockSettings {
         return connectionSpec;
     }
 
+    public ComparatorOutputProvider comparatorOutputProvider() {
+        return comparatorOutputProvider;
+    }
+
+    public boolean hasComparatorOutput() {
+        return comparatorOutputProvider != null;
+    }
+
     public static final class Builder {
         private float destroyTime = 1.5f;
         private float explosionResistance = 6.0f;
@@ -307,6 +317,7 @@ public final class BlockSettings {
         private ResourceId blockEntityType;
         private ResourceId screenId;
         private BlockConnectionSpec connectionSpec;
+        private ComparatorOutputProvider comparatorOutputProvider;
 
         public Builder strength(float destroyTime, float explosionResistance) {
             this.destroyTime = destroyTime;
@@ -597,6 +608,11 @@ public final class BlockSettings {
 
         public Builder screen(ResourceId screenId) {
             this.screenId = screenId;
+            return this;
+        }
+
+        public Builder comparatorOutput(ComparatorOutputProvider comparatorOutputProvider) {
+            this.comparatorOutputProvider = comparatorOutputProvider;
             return this;
         }
 

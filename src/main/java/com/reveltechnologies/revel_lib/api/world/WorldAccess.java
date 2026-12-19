@@ -102,6 +102,10 @@ public interface WorldAccess {
 
     void markDirty(BlockPos pos);
 
+    default void updateComparatorOutput(BlockPos pos) {
+        markDirty(pos);
+    }
+
     void syncBlockEntity(BlockPos pos);
 
     void playSound(BlockPos pos, ResourceId soundId, float volume, float pitch);

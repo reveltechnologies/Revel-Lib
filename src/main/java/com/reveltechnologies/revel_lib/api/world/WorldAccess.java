@@ -92,6 +92,9 @@ public interface WorldAccess {
     default void spawnLightning(BlockPos pos, boolean visualOnly) {
     }
 
+    default void explode(BlockPos pos, float power, boolean causesFire, boolean breaksBlocks) {
+    }
+
     default BlockStateSnapshot getBlockState(BlockPos pos) {
         return new BlockStateSnapshot(Map.of());
     }

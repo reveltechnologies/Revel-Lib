@@ -17,6 +17,7 @@ All notable changes to this project will be documented in this file.
 - **Hologram & Armor Rendering**: Added `RenderCommand.translucentGlowingModel(...)`, `RenderCommand.armorPiece(...)` (`Kind.ARMOR_PIECE`), and `WorldAccess.getArmorSlot(ResourceId)`.
 - **Comparator Output API**: Added `ComparatorOutputProvider`, `BlockSettings.Builder.comparatorOutput(...)`, and `WorldAccess.updateComparatorOutput(BlockPos)` for dynamic `0..15` analog redstone comparator outputs.
 - **Kinetic Output Compatibility**: Added `com.reveltechnologies.revel_lib.api.compat.KineticOutput` capability (`revel_lib:kinetic_output`) for optional Create SU/RPM and cogwheel integration.
+- **Fuel, Screen Opening & Scaled Icons**: Added `WorldAccess.getFuelBurnTime(ResourceId)`, `WorldAccess.openScreen(ResourceId, BlockPos)`, and `ItemIconWidget.scaled(...)` for dynamic variant UIs and fuel generators.
 
 ### Changed
 - **Unified Asset Folder Naming**: Replaced the `assets/<modid>/revel/` folder convention with vanilla-like `assets/<modid>/blocks/` (for blocks) and `assets/<modid>/items/` (for items and wearables) across `BlockbenchModelSpec`, `ItemModelSpec`, and `AutoResourceGenerator`.

@@ -119,6 +119,13 @@ public interface WorldAccess {
         return Optional.empty();
     }
 
+    default int getFuelBurnTime(ResourceId itemId) {
+        return 0;
+    }
+
+    default void openScreen(ResourceId screenId, BlockPos pos) {
+    }
+
     default Optional<EquipmentSlot> getArmorSlot(ResourceId itemId) {
         return Optional.empty();
     }

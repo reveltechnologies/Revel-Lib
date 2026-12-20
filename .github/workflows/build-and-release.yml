@@ -51,6 +51,42 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
+      - name: Read branch metadata
+        id: meta
+        env:
+          INPUT_BRANCH: ${{ matrix.branch }}
+          DEFAULT_VERSION: ${{ needs.discover.outputs.version }}
+        run: |
+          python3 - << 'EOF'
+          import os
+          import re
+
+          props = {}
+          if os.path.exists("gradle.properties"):
+              with open("gradle.properties", "r", encoding="utf-8") as f:
+                  for line in f:
+                      line = line.strip()
+                      if not line or line.startswith("#") or "=" not in line:
+                          continue
+                      key, val = line.split("=", 1)
+                      props[key.strip()] = val.strip()
+
+          raw_version = props.get("mod_version") or props.get("version") or os.environ.get("DEFAULT_VERSION", "")
+          branch_version = re.sub(r'^v', '', raw_version)
+          mod_id = props.get("mod_id") or props.get("archives_base_name") or "revel_lib"
+          branch = os.environ.get("INPUT_BRANCH", "").strip()
+          safe_branch = branch.replace("/", "-")
+
+          print(f"Branch: {branch} (safe: {safe_branch})")
+          print(f"Mod ID: {mod_id}")
+          print(f"Branch version: {branch_version}")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"mod_id={mod_id}\n")
+              out.write(f"branch_version={branch_version}\n")
+              out.write(f"safe_branch={safe_branch}\n")
+          EOF
+
       - name: Detect JDK version
         id: jdk
         run: |
@@ -76,28 +112,125 @@ jobs:
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew build
+          MOD_ID: ${{ steps.meta.outputs.mod_id }}
+          BRANCH_VERSION: ${{ steps.meta.outputs.branch_version }}
+        run: |
+          ./gradlew build
+
+          shopt -s nullglob
+          has_sources=false
+          for jar in build/libs/*-sources.jar; do
+            case "$jar" in
+              *-sources-dev.jar) ;;
+              *) has_sources=true ;;
+            esac
+          done
+
+          if [ "$has_sources" = false ]; then
+            echo "No sources JAR found after build; checking for sourcesJar task..."
+            if ./gradlew tasks --all 2>/dev/null | grep -Eq '^[[:space:]]*sourcesJar([[:space:]]|$)'; then
+              ./gradlew sourcesJar
+            fi
+          fi
+
+          has_sources=false
+          for jar in build/libs/*-sources.jar; do
+            case "$jar" in
+              *-sources-dev.jar) ;;
+              *) has_sources=true ;;
+            esac
+          done
+
+          if [ "$has_sources" = false ]; then
+            echo "Packaging sources JAR manually from src/main..."
+            SOURCES_JAR="build/libs/${MOD_ID}-${BRANCH_VERSION}-sources.jar"
+            JAR_ARGS=()
+            [ -d "src/main/java" ] && JAR_ARGS+=(-C src/main/java .)
+            [ -d "src/main/resources" ] && JAR_ARGS+=(-C src/main/resources .)
+            if [ ${#JAR_ARGS[@]} -eq 0 ]; then
+              echo "Error: Neither src/main/java nor src/main/resources exists."
+              exit 1
+            fi
+            jar cf "$SOURCES_JAR" "${JAR_ARGS[@]}"
+          fi
+
+          echo "Built JARs in build/libs/:"
+          ls -la build/libs/
 
       - name: Prepare release assets
+        env:
+          MOD_ID: ${{ steps.meta.outputs.mod_id }}
+          BRANCH_VERSION: ${{ steps.meta.outputs.branch_version }}
+          SAFE_BRANCH: ${{ steps.meta.outputs.safe_branch }}
         run: |
           mkdir -p release-assets
-          SAFE_BRANCH=$(echo "${{ matrix.branch }}" | tr '/' '-')
           shopt -s nullglob
+
           for jar in build/libs/*.jar; do
             base=$(basename "$jar" .jar)
-            cp "$jar" "release-assets/${base}-${SAFE_BRANCH}.jar"
+            case "$base" in
+              *-dev|*-dev-shadow|*-sources-dev|*-javadoc)
+                echo "Skipping non-release JAR: ${base}.jar"
+                continue
+                ;;
+            esac
+
+            if [[ "$base" == *"$BRANCH_VERSION"* ]]; then
+              asset_name="${base}-${SAFE_BRANCH}.jar"
+            elif [[ "$base" == *-sources ]]; then
+              prefix="${base%-sources}"
+              asset_name="${prefix}-${BRANCH_VERSION}-sources-${SAFE_BRANCH}.jar"
+            else
+              asset_name="${base}-${BRANCH_VERSION}-${SAFE_BRANCH}.jar"
+            fi
+
+            cp "$jar" "release-assets/${asset_name}"
           done
+
+          echo "Prepared release assets:"
           ls -la release-assets/
+
+          ASSETS=(release-assets/*.jar)
+          if [ ${#ASSETS[@]} -eq 0 ]; then
+            echo "Error: No release JARs found for ${{ matrix.branch }}"
+            exit 1
+          fi
 
       - name: Attach jars to GitHub Release v${{ needs.discover.outputs.version }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: v${{ needs.discover.outputs.version }}
+          SAFE_BRANCH: ${{ steps.meta.outputs.safe_branch }}
         run: |
+          set +e
+          RELEASE_JSON=$(gh release view "$RELEASE_TAG" --json assets 2>&1)
+          VIEW_STATUS=$?
+          set -e
+
+          if [ $VIEW_STATUS -ne 0 ]; then
+            echo "GitHub Release ${RELEASE_TAG} does not exist. Skipping release upload."
+            exit 0
+          fi
+
+          OLD_ASSETS=$(echo "$RELEASE_JSON" | jq -r --arg suffix "-${SAFE_BRANCH}.jar" --arg src_suffix "-${SAFE_BRANCH}-sources.jar" '.assets[].name | select(endswith($suffix) or endswith($src_suffix))')
+
+          if [ -n "$OLD_ASSETS" ]; then
+            while IFS= read -r asset; do
+              [ -z "$asset" ] && continue
+              echo "Deleting previous asset: ${asset}"
+              gh release delete-asset "$RELEASE_TAG" "$asset" --yes
+            done <<< "$OLD_ASSETS"
+          else
+            echo "No previous assets found matching *-${SAFE_BRANCH}.jar or *-${SAFE_BRANCH}-sources.jar."
+          fi
+
           shopt -s nullglob
           ASSETS=(release-assets/*.jar)
           if [ ${#ASSETS[@]} -eq 0 ]; then
-            echo "No jar files found to upload for ${{ matrix.branch }}"
+            echo "Error: No jar files found to upload for ${{ matrix.branch }}"
             exit 1
           fi
+
+          echo "Uploading new assets to ${RELEASE_TAG}:"
+          printf '  - %s\n' "${ASSETS[@]}"
           gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber

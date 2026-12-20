@@ -36,7 +36,9 @@ import com.reveltechnologies.revel_lib.api.resource.OreGenerationSpec;
 import com.reveltechnologies.revel_lib.api.resource.RecipeSpec;
 import com.reveltechnologies.revel_lib.api.trade.VillagerProfessionSpec;
 import com.reveltechnologies.revel_lib.api.trade.VillagerTradeSpec;
+import com.reveltechnologies.revel_lib.api.data.DataTag;
 import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
+import com.reveltechnologies.revel_lib.api.ui.ScreenSettings;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
@@ -69,17 +71,35 @@ import net.neoforged.neoforge.event.AddPackFindersEvent;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.brewing.RegisterBrewingRecipesEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.village.VillagerTradesEvent;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public class NeoForgeRegistryService implements RegistryService {
     private static final Map<String, DeferredRegister<Item>> ITEM_REGISTERS = new HashMap<>();
@@ -91,6 +111,9 @@ public class NeoForgeRegistryService implements RegistryService {
     private static final Map<String, DeferredRegister<RecipeSerializer<?>>> RECIPE_SERIALIZER_REGISTERS = new HashMap<>();
     private static final Map<String, DeferredRegister<MobEffect>> EFFECT_REGISTERS = new HashMap<>();
     private static final Map<String, DeferredRegister<Potion>> POTION_REGISTERS = new HashMap<>();
+    private static final DeferredRegister<MenuType<?>> MENU_REGISTER = DeferredRegister.create(Registries.MENU, "revel_lib");
+    private static final DeferredHolder<MenuType<?>, MenuType<RevelContainerMenu>> REVEL_MENU_TYPE =
+            MENU_REGISTER.register("screen", () -> IMenuTypeExtension.create(RevelContainerMenu::new));
 
     private static final Map<ResourceId, DeferredHolder<Block, Block>> REGISTERED_BLOCKS = new LinkedHashMap<>();
     private static final Map<ResourceId, BlockSettings> BLOCK_SETTINGS = new LinkedHashMap<>();
@@ -123,7 +146,12 @@ public class NeoForgeRegistryService implements RegistryService {
         DeferredRegister<Item> register = ITEM_REGISTERS.computeIfAbsent(
                 modId, k -> DeferredRegister.create(Registries.ITEM, k)
         );
-        DeferredHolder<Item, Item> holder = register.register(name, () -> new RevelItem(id, settings));
+        DeferredHolder<Item, Item> holder = register.register(
+                name,
+                () -> settings.wearable() != null
+                        ? new RevelArmorItem(id, settings)
+                        : new RevelItem(id, settings)
+        );
         REGISTERED_ITEMS.put(id, holder);
         if (settings.creativeTab() != null) {
             addToCreativeTab(settings.creativeTab(), CreativeTabEntry.of(id));
@@ -189,10 +217,18 @@ public class NeoForgeRegistryService implements RegistryService {
                         return icon != null ? new ItemStack(icon) : ItemStack.EMPTY;
                     })
                     .displayItems((params, output) -> {
+                        Set<String> seen = new HashSet<>();
                         for (CreativeTabEntry entry : settings.resolvedEntries()) {
+                            String key = entry.itemId() + "#" + entry.count();
+                            if (!seen.add(key)) {
+                                continue;
+                            }
                             Item item = BuiltInRegistries.ITEM.get(NeoForgeTypeConverters.toResourceLocation(entry.itemId()));
                             if (item != null) {
-                                output.accept(new ItemStack(item, entry.count()), toTabVisibility(entry.visibility()));
+                                ItemStack stack = new ItemStack(item, entry.count());
+                                if (!stack.isEmpty()) {
+                                    output.accept(stack, toTabVisibility(entry.visibility()));
+                                }
                             }
                         }
                     });
@@ -395,6 +431,45 @@ public class NeoForgeRegistryService implements RegistryService {
         RECIPE_SERIALIZER_REGISTERS.values().forEach(r -> r.register(modEventBus));
         EFFECT_REGISTERS.values().forEach(r -> r.register(modEventBus));
         POTION_REGISTERS.values().forEach(r -> r.register(modEventBus));
+        MENU_REGISTER.register(modEventBus);
+
+        com.reveltechnologies.revel_lib.api.network.NetworkService.INSTANCE.registerPacket(
+                NeoForgeNetworkService.SCREEN_ACTION_PACKET,
+                (payload, isClientbound) -> {
+                    if (isClientbound) {
+                        return;
+                    }
+                    var server = ServerLifecycleHooks.getCurrentServer();
+                    if (server == null) {
+                        return;
+                    }
+                    String screenIdStr = payload.getString("screenId", "");
+                    String dimStr = payload.getString("dimension", "minecraft:overworld");
+                    int x = payload.getInt("x", 0);
+                    int y = payload.getInt("y", 0);
+                    int z = payload.getInt("z", 0);
+                    String type = payload.getString("type", "");
+                    String actionId = payload.getString("actionId", "");
+                    ScreenHandler handler = getScreenHandler(ResourceId.parse(screenIdStr));
+                    if (handler == null) {
+                        return;
+                    }
+                    ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, NeoForgeTypeConverters.toResourceLocation(ResourceId.parse(dimStr)));
+                    ServerLevel sl = server.getLevel(key);
+                    if (sl == null) {
+                        return;
+                    }
+                    NeoForgeWorldAccess worldAccess = new NeoForgeWorldAccess(sl);
+                    com.reveltechnologies.revel_lib.api.BlockPos apiPos = new com.reveltechnologies.revel_lib.api.BlockPos(x, y, z);
+                    switch (type) {
+                        case "button" -> handler.onButtonClick(worldAccess, apiPos, actionId);
+                        case "toggle" -> handler.onToggleChanged(worldAccess, apiPos, actionId, payload.getBoolean("bool", false));
+                        case "slider" -> handler.onSliderChanged(worldAccess, apiPos, actionId, payload.getDouble("double", 0.0));
+                        case "text" -> handler.onTextChanged(worldAccess, apiPos, actionId, payload.getString("text", ""));
+                        default -> {}
+                    }
+                }
+        );
 
         modEventBus.addListener(NeoForgeRegistryService::onBuildCreativeTabContents);
         modEventBus.addListener(NeoForgeRegistryService::onAddPackFinders);
@@ -402,6 +477,88 @@ public class NeoForgeRegistryService implements RegistryService {
         NeoForge.EVENT_BUS.addListener(NeoForgeRegistryService::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(NeoForgeRegistryService::onRegisterBrewingRecipes);
         NeoForge.EVENT_BUS.addListener(NeoForgeRegistryService::onVillagerTrades);
+        NeoForge.EVENT_BUS.addListener(NeoForgeRegistryService::onRightClickBlock);
+    }
+
+    private static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (event.isCanceled()) {
+            return;
+        }
+        ItemStack stack = event.getItemStack();
+        if (stack.isEmpty()) {
+            return;
+        }
+        ResourceId heldId = NeoForgeTypeConverters.fromResourceLocation(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        for (Map.Entry<ResourceId, BlockSettings> entry : BLOCK_SETTINGS.entrySet()) {
+            BlockSettings blockSettings = entry.getValue();
+            if (!heldId.equals(blockSettings.placedByItem())) {
+                continue;
+            }
+            Level level = event.getLevel();
+            BlockPos clickedPos = event.getPos();
+            Direction face = event.getFace() != null ? event.getFace() : Direction.UP;
+            BlockPos placePos = level.getBlockState(clickedPos).canBeReplaced() ? clickedPos : clickedPos.relative(face);
+            if (!level.getBlockState(placePos).canBeReplaced()) {
+                return;
+            }
+            if (RevelBlock.isSurfaceWire(blockSettings)) {
+                BlockPos belowPos = placePos.below();
+                if (!level.getBlockState(belowPos).isFaceSturdy(level, belowPos, Direction.UP)) {
+                    return;
+                }
+            }
+            DeferredHolder<Block, Block> blockHolder = REGISTERED_BLOCKS.get(entry.getKey());
+            if (blockHolder == null) {
+                return;
+            }
+            Block block = blockHolder.get();
+            if (!level.isClientSide()) {
+                BlockState targetState = block instanceof RevelBlock rb
+                        ? rb.computeConnectionState(rb.defaultBlockState(), level, placePos)
+                        : block.defaultBlockState();
+                level.setBlock(placePos, targetState, Block.UPDATE_ALL);
+                SoundType soundType = targetState.getSoundType(level, placePos, event.getEntity());
+                level.playSound(
+                        null,
+                        placePos,
+                        soundType.getPlaceSound(),
+                        SoundSource.BLOCKS,
+                        (soundType.getVolume() + 1.0f) / 2.0f,
+                        soundType.getPitch() * 0.8f
+                );
+                Player player = event.getEntity();
+                if (player != null && !player.getAbilities().instabuild) {
+                    stack.shrink(1);
+                }
+            }
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide()));
+            return;
+        }
+    }
+
+    public static MenuType<RevelContainerMenu> getRevelMenuType() {
+        return REVEL_MENU_TYPE.get();
+    }
+
+    public static void openContainerScreen(ServerPlayer player, ResourceId screenId, BlockPos pos) {
+        ScreenHandler handler = getScreenHandler(screenId);
+        if (handler == null) {
+            return;
+        }
+        DataTag data = new DataTag();
+        handler.writeSyncData(new NeoForgeWorldAccess(player.level()), NeoForgeTypeConverters.fromBlockPos(pos), data);
+        ScreenSettings settings = handler.buildScreen(new NeoForgeWorldAccess(player.level()), NeoForgeTypeConverters.fromBlockPos(pos), data);
+        player.openMenu(
+                new SimpleMenuProvider(
+                        (containerId, playerInv, p) -> new RevelContainerMenu(containerId, playerInv, screenId, pos),
+                        Component.translatable(settings.titleKey())
+                ),
+                buf -> {
+                    buf.writeResourceLocation(NeoForgeTypeConverters.toResourceLocation(screenId));
+                    buf.writeBlockPos(pos);
+                }
+        );
     }
 
     private static void onAddPackFinders(AddPackFindersEvent event) {
@@ -521,7 +678,15 @@ public class NeoForgeRegistryService implements RegistryService {
                 continue;
             }
             ItemStack stack = new ItemStack(item, entry.count());
+            if (stack.isEmpty()) {
+                continue;
+            }
             CreativeModeTab.TabVisibility vis = toTabVisibility(entry.visibility());
+            boolean inParent = vis != CreativeModeTab.TabVisibility.SEARCH_TAB_ONLY && event.getParentEntries().contains(stack);
+            boolean inSearch = vis != CreativeModeTab.TabVisibility.PARENT_TAB_ONLY && event.getSearchEntries().contains(stack);
+            if (inParent || inSearch) {
+                continue;
+            }
             if (entry.anchorPosition() != CreativeTabEntry.AnchorPosition.NONE && entry.anchorItemId() != null) {
                 Item anchor = BuiltInRegistries.ITEM.get(NeoForgeTypeConverters.toResourceLocation(entry.anchorItemId()));
                 if (anchor != null) {

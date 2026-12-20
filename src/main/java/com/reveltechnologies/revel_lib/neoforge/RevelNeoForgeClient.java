@@ -3,7 +3,9 @@ package com.reveltechnologies.revel_lib.neoforge;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.reveltechnologies.revel_lib.api.ItemSettings;
 import com.reveltechnologies.revel_lib.api.ResourceId;
+import com.reveltechnologies.revel_lib.api.block.BlockModelSpec;
 import com.reveltechnologies.revel_lib.api.block.BlockRenderLayer;
+import com.reveltechnologies.revel_lib.api.block.BlockSettings;
 import com.reveltechnologies.revel_lib.api.blockentity.BlockEntityTypeSettings;
 import com.reveltechnologies.revel_lib.api.client.KeyMappingSpec;
 import com.reveltechnologies.revel_lib.api.event.ClientTickEvent;
@@ -15,6 +17,8 @@ import com.reveltechnologies.revel_lib.api.item.EquipmentSlot;
 import com.reveltechnologies.revel_lib.api.item.ItemModelSpec;
 import com.reveltechnologies.revel_lib.api.item.ItemResourceSpec;
 import com.reveltechnologies.revel_lib.api.item.ItemStackData;
+import com.reveltechnologies.revel_lib.api.network.NetworkService;
+import com.reveltechnologies.revel_lib.api.resource.BlockbenchModelSpec;
 import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -22,6 +26,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -32,6 +37,8 @@ import net.minecraft.world.phys.HitResult;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
@@ -52,6 +59,24 @@ public final class RevelNeoForgeClient {
     }
 
     public static void register(IEventBus modEventBus) {
+        NetworkService.INSTANCE.registerPacket(NeoForgeNetworkService.OPEN_SCREEN_PACKET, (payload, isClientbound) -> {
+            if (!isClientbound) {
+                return;
+            }
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null) {
+                return;
+            }
+            String screenIdStr = payload.getString("screenId", "");
+            if (screenIdStr.isEmpty()) {
+                return;
+            }
+            int x = payload.getInt("x", 0);
+            int y = payload.getInt("y", 0);
+            int z = payload.getInt("z", 0);
+            RevelClientBridge.openScreen(ResourceId.parse(screenIdStr), mc.level, new net.minecraft.core.BlockPos(x, y, z));
+        });
+
         RevelClientBridge.setScreenOpener((screenId, level, pos) -> {
             ScreenHandler handler = NeoForgeRegistryService.getScreenHandler(screenId);
             if (handler != null) {
@@ -79,8 +104,11 @@ public final class RevelNeoForgeClient {
 
         modEventBus.addListener(RevelNeoForgeClient::onClientSetup);
         modEventBus.addListener(RevelNeoForgeClient::onRegisterRenderers);
+        modEventBus.addListener(RevelNeoForgeClient::onRegisterAdditionalModels);
         modEventBus.addListener(RevelNeoForgeClient::onRegisterBlockColors);
         modEventBus.addListener(RevelNeoForgeClient::onRegisterKeyMappings);
+        modEventBus.addListener((RegisterMenuScreensEvent event) ->
+                event.register(NeoForgeRegistryService.getRevelMenuType(), RevelContainerScreen::new));
 
         NeoForge.EVENT_BUS.addListener(RevelNeoForgeClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(RevelNeoForgeClient::onRenderGui);
@@ -226,6 +254,25 @@ public final class RevelNeoForgeClient {
                 cy += 10;
             }
             y += height + 6;
+        }
+    }
+
+    private static void onRegisterAdditionalModels(ModelEvent.RegisterAdditional event) {
+        for (Map.Entry<ResourceId, BlockSettings> entry : NeoForgeRegistryService.getAllBlockSettings().entrySet()) {
+            ResourceId blockId = entry.getKey();
+            BlockModelSpec model = entry.getValue().model();
+            if (model == null || model.template() != BlockModelSpec.Template.BLOCKBENCH || model.blockbench() == null) {
+                continue;
+            }
+            BlockbenchModelSpec bb = model.blockbench();
+            for (BlockbenchModelSpec.PartGroup pg : bb.partGroups()) {
+                ResourceId basePartId = BlockbenchModelSpec.partModelId(blockId, pg.partName());
+                event.register(ModelResourceLocation.standalone(NeoForgeTypeConverters.toResourceLocation(basePartId)));
+                for (String stateVal : bb.stateTextures().keySet()) {
+                    ResourceId statePartId = BlockbenchModelSpec.partModelId(blockId, pg.partName(), stateVal);
+                    event.register(ModelResourceLocation.standalone(NeoForgeTypeConverters.toResourceLocation(statePartId)));
+                }
+            }
         }
     }
 

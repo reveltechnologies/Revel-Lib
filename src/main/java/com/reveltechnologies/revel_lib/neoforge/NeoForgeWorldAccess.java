@@ -370,6 +370,11 @@ public final class NeoForgeWorldAccess implements WorldAccess {
     public void openScreen(ResourceId screenId, BlockPos pos) {
         if (level.isClientSide()) {
             RevelClientBridge.openScreen(screenId, level, NeoForgeTypeConverters.toBlockPos(pos));
+        } else if (level instanceof ServerLevel sl) {
+            net.minecraft.world.entity.player.Player nearest = sl.getNearestPlayer(pos.x() + 0.5, pos.y() + 0.5, pos.z() + 0.5, 16.0, false);
+            if (nearest instanceof net.minecraft.server.level.ServerPlayer sp) {
+                NeoForgeRegistryService.openContainerScreen(sp, screenId, NeoForgeTypeConverters.toBlockPos(pos));
+            }
         }
     }
 

@@ -43,6 +43,7 @@ public final class RevelVirtualPack implements PackResources {
     private final PackType packType;
     private final Map<String, byte[]> files = new HashMap<>();
     private final Map<String, String> textureAliases = new HashMap<>();
+    private final Set<String> wearableTextureKeys = new HashSet<>();
     private final Set<String> namespaces = new HashSet<>();
 
     public RevelVirtualPack(PackType packType) {
@@ -88,13 +89,77 @@ public final class RevelVirtualPack implements PackResources {
             }
             for (Map.Entry<ResourceId, ItemSettings> entry : NeoForgeRegistryService.getAllItemSettings().entrySet()) {
                 AutoResourceGenerator.generateItemAssets(entry.getKey(), entry.getValue()).forEach(this::putText);
-                textureAliases.putAll(AutoResourceGenerator.textureAliases(entry.getValue()));
+                Map<String, String> itemAliases = AutoResourceGenerator.textureAliases(entry.getValue());
+                textureAliases.putAll(itemAliases);
+                if (entry.getValue().wearable() != null) {
+                    var wearable = entry.getValue().wearable();
+                    wearableTextureKeys.addAll(itemAliases.keySet());
+                    ResourceId baseTex = wearable.armorLayerTexture();
+                    if (baseTex != null) {
+                        String baseKey = "assets/" + baseTex.namespace() + "/textures/" + baseTex.path() + ".png";
+                        wearableTextureKeys.add(baseKey);
+                        if (wearable.isAnimated() && wearable.animationFrames() > 1) {
+                            String aliasTarget = itemAliases.getOrDefault(baseKey, "assets/" + baseTex.namespace() + "/" + baseTex.path() + ".png");
+                            byte[] stripBytes = readModResourceBytes(baseTex.namespace(), aliasTarget);
+                            if (stripBytes != null) {
+                                try {
+                                    java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new ByteArrayInputStream(stripBytes));
+                                    if (img != null) {
+                                        int frames = wearable.animationFrames();
+                                        int frameHeight = img.getHeight() / frames;
+                                        if (frameHeight > 0) {
+                                            for (int i = 0; i < frames; i++) {
+                                                java.awt.image.BufferedImage frame = img.getSubimage(0, i * frameHeight, img.getWidth(), frameHeight);
+                                                java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                                                javax.imageio.ImageIO.write(frame, "PNG", baos);
+                                                String frameKey = "assets/" + baseTex.namespace() + "/textures/" + baseTex.path() + "_frame_" + i + ".png";
+                                                files.put(frameKey, baos.toByteArray());
+                                                registerNamespace(frameKey);
+                                            }
+                                        }
+                                    }
+                                } catch (IOException ignored) {
+                                }
+                            }
+                        }
+                    }
+                    for (ResourceId stateTex : wearable.stateTextures().values()) {
+                        if (stateTex != null) {
+                            wearableTextureKeys.add("assets/" + stateTex.namespace() + "/textures/" + stateTex.path() + ".png");
+                        }
+                    }
+                }
             }
             for (FluidSettings fluidSettings : NeoForgeRegistryService.getAllFluidSettings().values()) {
                 textureAliases.putAll(AutoResourceGenerator.textureAliases(fluidSettings));
             }
+            Set<String> extraAtlasDirs = new java.util.TreeSet<>();
             for (String aliasPath : textureAliases.keySet()) {
                 registerNamespace(aliasPath);
+                int texIdx = aliasPath.indexOf("/textures/");
+                if (texIdx >= 0) {
+                    int start = texIdx + "/textures/".length();
+                    int nextSlash = aliasPath.indexOf('/', start);
+                    if (nextSlash > start) {
+                        String dir = aliasPath.substring(start, nextSlash);
+                        if (!"block".equals(dir) && !"item".equals(dir)) {
+                            extraAtlasDirs.add(dir);
+                        }
+                    }
+                }
+            }
+            if (!extraAtlasDirs.isEmpty()) {
+                StringBuilder sources = new StringBuilder();
+                boolean first = true;
+                for (String dir : extraAtlasDirs) {
+                    if (!first) {
+                        sources.append(',');
+                    }
+                    first = false;
+                    sources.append("{\"type\":\"directory\",\"source\":\"").append(dir)
+                            .append("\",\"prefix\":\"").append(dir).append("/\"}");
+                }
+                putText("assets/minecraft/atlases/blocks.json", "{\"sources\":[" + sources + "]}");
             }
         } else {
             for (Map.Entry<ResourceId, BlockSettings> entry : NeoForgeRegistryService.getAllBlockSettings().entrySet()) {
@@ -146,9 +211,22 @@ public final class RevelVirtualPack implements PackResources {
         }
     }
 
+    private static byte[] stripUtf8Bom(byte[] bytes) {
+        if (bytes != null && bytes.length >= 3
+                && (bytes[0] & 0xFF) == 0xEF
+                && (bytes[1] & 0xFF) == 0xBB
+                && (bytes[2] & 0xFF) == 0xBF) {
+            return java.util.Arrays.copyOfRange(bytes, 3, bytes.length);
+        }
+        return bytes;
+    }
+
     private static String readModResourceAsString(String namespace, String resourcePath) {
         byte[] bytes = readModResourceBytes(namespace, resourcePath);
-        return bytes != null ? new String(bytes, StandardCharsets.UTF_8) : null;
+        if (bytes == null) {
+            return null;
+        }
+        return new String(stripUtf8Bom(bytes), StandardCharsets.UTF_8);
     }
 
     private static byte[] readModResourceBytes(String namespace, String resourcePath) {
@@ -179,6 +257,23 @@ public final class RevelVirtualPack implements PackResources {
         return null;
     }
 
+    private static byte[] cropWearableStripIfNeeded(String key, byte[] bytes) {
+        if (bytes == null || bytes.length == 0 || !key.endsWith(".png")) {
+            return bytes;
+        }
+        try {
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new ByteArrayInputStream(bytes));
+            if (img != null && img.getWidth() == 64 && img.getHeight() > 32 && img.getHeight() % 32 == 0) {
+                java.awt.image.BufferedImage cropped = img.getSubimage(0, 0, 64, 32);
+                java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                javax.imageio.ImageIO.write(cropped, "PNG", baos);
+                return baos.toByteArray();
+            }
+        } catch (IOException ignored) {
+        }
+        return bytes;
+    }
+
     @Nullable
     @Override
     public IoSupplier<InputStream> getResource(PackType type, ResourceLocation location) {
@@ -194,14 +289,15 @@ public final class RevelVirtualPack implements PackResources {
         if (aliasTarget != null) {
             byte[] aliased = readModResourceBytes(location.getNamespace(), aliasTarget);
             if (aliased != null) {
-                return () -> new ByteArrayInputStream(aliased);
+                byte[] out = wearableTextureKeys.contains(key) ? cropWearableStripIfNeeded(key, aliased) : aliased;
+                return () -> new ByteArrayInputStream(out);
             }
         }
         if (key.endsWith(".png.mcmeta")) {
             String pngKey = key.substring(0, key.length() - ".mcmeta".length());
             String pngAliasTarget = textureAliases.get(pngKey);
             if (pngAliasTarget != null) {
-                byte[] mcmetaBytes = readModResourceBytes(location.getNamespace(), pngAliasTarget + ".mcmeta");
+                byte[] mcmetaBytes = stripUtf8Bom(readModResourceBytes(location.getNamespace(), pngAliasTarget + ".mcmeta"));
                 if (mcmetaBytes != null) {
                     return () -> new ByteArrayInputStream(mcmetaBytes);
                 }
@@ -215,7 +311,8 @@ public final class RevelVirtualPack implements PackResources {
         if (type != this.packType) {
             return;
         }
-        String prefix = (type == PackType.CLIENT_RESOURCES ? "assets/" : "data/") + namespace + "/" + path;
+        String normalizedPath = (path != null && !path.isEmpty() && !path.endsWith("/")) ? (path + "/") : (path == null ? "" : path);
+        String prefix = (type == PackType.CLIENT_RESOURCES ? "assets/" : "data/") + namespace + "/" + normalizedPath;
         for (Map.Entry<String, byte[]> entry : files.entrySet()) {
             String k = entry.getKey();
             if (k.startsWith(prefix)) {
@@ -233,7 +330,7 @@ public final class RevelVirtualPack implements PackResources {
                 if (aliased != null) {
                     output.accept(ResourceLocation.fromNamespaceAndPath(namespace, rel), () -> new ByteArrayInputStream(aliased));
                 }
-                byte[] mcmeta = readModResourceBytes(namespace, target + ".mcmeta");
+                byte[] mcmeta = stripUtf8Bom(readModResourceBytes(namespace, target + ".mcmeta"));
                 if (mcmeta != null) {
                     output.accept(ResourceLocation.fromNamespaceAndPath(namespace, rel + ".mcmeta"), () -> new ByteArrayInputStream(mcmeta));
                 }

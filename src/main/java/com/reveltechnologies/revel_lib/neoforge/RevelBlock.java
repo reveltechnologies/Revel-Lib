@@ -1,7 +1,9 @@
 package com.reveltechnologies.revel_lib.neoforge;
 
 import com.reveltechnologies.revel_lib.api.ResourceId;
+import com.reveltechnologies.revel_lib.api.block.BlockConnectionSpec;
 import com.reveltechnologies.revel_lib.api.block.BlockEventContext;
+import com.reveltechnologies.revel_lib.api.block.BlockModelSpec;
 import com.reveltechnologies.revel_lib.api.block.BlockSettings;
 import com.reveltechnologies.revel_lib.api.block.BlockStateProperty;
 import com.reveltechnologies.revel_lib.api.block.BlockStateSnapshot;
@@ -41,8 +43,10 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.block.state.properties.RedstoneSide;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
@@ -50,9 +54,12 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nullable;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 public class RevelBlock extends Block implements EntityBlock, SimpleWaterloggedBlock {
     private static final ThreadLocal<BlockSettings> PENDING_SETTINGS = new ThreadLocal<>();
@@ -91,6 +98,21 @@ public class RevelBlock extends Block implements EntityBlock, SimpleWaterloggedB
         }
         if (settings.waterloggable() && defaultState.hasProperty(BlockStateProperties.WATERLOGGED)) {
             defaultState = defaultState.setValue(BlockStateProperties.WATERLOGGED, false);
+        }
+        if (isSurfaceWire(settings)) {
+            if (defaultState.hasProperty(BlockStateProperties.NORTH_REDSTONE)) {
+                defaultState = defaultState.setValue(BlockStateProperties.NORTH_REDSTONE, RedstoneSide.NONE);
+                defaultState = defaultState.setValue(BlockStateProperties.EAST_REDSTONE, RedstoneSide.NONE);
+                defaultState = defaultState.setValue(BlockStateProperties.SOUTH_REDSTONE, RedstoneSide.NONE);
+                defaultState = defaultState.setValue(BlockStateProperties.WEST_REDSTONE, RedstoneSide.NONE);
+            }
+        } else if (isPaneLike(settings)) {
+            if (defaultState.hasProperty(BlockStateProperties.NORTH)) {
+                defaultState = defaultState.setValue(BlockStateProperties.NORTH, false);
+                defaultState = defaultState.setValue(BlockStateProperties.EAST, false);
+                defaultState = defaultState.setValue(BlockStateProperties.SOUTH, false);
+                defaultState = defaultState.setValue(BlockStateProperties.WEST, false);
+            }
         }
         this.registerDefaultState(defaultState);
         PENDING_SETTINGS.remove();
@@ -141,6 +163,24 @@ public class RevelBlock extends Block implements EntityBlock, SimpleWaterloggedB
         return props;
     }
 
+    public static boolean isSurfaceWire(BlockSettings s) {
+        if (s == null) {
+            return false;
+        }
+        if (s.model() != null && s.model().template() == BlockModelSpec.Template.SURFACE_WIRE) {
+            return true;
+        }
+        return s.connectionSpec() != null && s.connectionSpec().form() == BlockConnectionSpec.Form.SURFACE_WIRE;
+    }
+
+    public static boolean isPaneLike(BlockSettings s) {
+        if (s == null || s.model() == null) {
+            return false;
+        }
+        BlockModelSpec.Template t = s.model().template();
+        return t == BlockModelSpec.Template.PANE || t == BlockModelSpec.Template.FENCE;
+    }
+
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         BlockSettings pending = PENDING_SETTINGS.get();
@@ -152,6 +192,21 @@ public class RevelBlock extends Block implements EntityBlock, SimpleWaterloggedB
         }
         if (pending.waterloggable()) {
             builder.add(BlockStateProperties.WATERLOGGED);
+        }
+        if (isSurfaceWire(pending)) {
+            builder.add(
+                    BlockStateProperties.NORTH_REDSTONE,
+                    BlockStateProperties.EAST_REDSTONE,
+                    BlockStateProperties.SOUTH_REDSTONE,
+                    BlockStateProperties.WEST_REDSTONE
+            );
+        } else if (isPaneLike(pending)) {
+            builder.add(
+                    BlockStateProperties.NORTH,
+                    BlockStateProperties.EAST,
+                    BlockStateProperties.SOUTH,
+                    BlockStateProperties.WEST
+            );
         }
     }
 
@@ -172,21 +227,71 @@ public class RevelBlock extends Block implements EntityBlock, SimpleWaterloggedB
             );
             case ENUM -> {
                 Object first = apiProp.defaultValue();
-                Class<? extends Enum<?>> enumClass = (Class<? extends Enum<?>>) first.getClass();
-                yield net.minecraft.world.level.block.state.properties.EnumProperty.create(
-                        apiProp.name(),
-                        toStringRepresentableEnum(enumClass)
-                );
+                Class<?> enumClass = first.getClass();
+                if (enumClass.isAnonymousClass() && enumClass.getSuperclass() != null && enumClass.getSuperclass().isEnum()) {
+                    enumClass = enumClass.getSuperclass();
+                }
+                if (StringRepresentable.class.isAssignableFrom(enumClass)) {
+                    yield net.minecraft.world.level.block.state.properties.EnumProperty.create(
+                            apiProp.name(),
+                            (Class) enumClass
+                    );
+                }
+                yield new ApiEnumProperty(apiProp.name(), (Class) enumClass, (Collection) apiProp.allowedValues());
             }
         };
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static Class toStringRepresentableEnum(Class<? extends Enum<?>> enumClass) {
-        if (StringRepresentable.class.isAssignableFrom(enumClass)) {
-            return enumClass;
+    private static final class ApiEnumProperty<E extends Enum<E>> extends Property<E> {
+        private final List<E> values;
+        private final Map<String, E> names;
+
+        private ApiEnumProperty(String name, Class<E> valueClass, Collection<E> allowedValues) {
+            super(name, valueClass);
+            this.values = List.copyOf(allowedValues);
+            this.names = new LinkedHashMap<>();
+            for (E val : this.values) {
+                String serialized = val.name().toLowerCase(Locale.ROOT);
+                if (this.names.containsKey(serialized)) {
+                    throw new IllegalArgumentException("Multiple values have the same name '" + serialized + "'");
+                }
+                this.names.put(serialized, val);
+            }
         }
-        return Direction.class;
+
+        @Override
+        public Collection<E> getPossibleValues() {
+            return this.values;
+        }
+
+        @Override
+        public Optional<E> getValue(String name) {
+            return Optional.ofNullable(this.names.get(name));
+        }
+
+        @Override
+        public String getName(E value) {
+            return value.name().toLowerCase(Locale.ROOT);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) {
+                return true;
+            }
+            if (other instanceof ApiEnumProperty<?> prop && super.equals(other)) {
+                return this.values.equals(prop.values) && this.names.equals(prop.names);
+            }
+            return false;
+        }
+
+        @Override
+        public int generateHashCode() {
+            int i = super.generateHashCode();
+            i = 31 * i + this.values.hashCode();
+            i = 31 * i + this.names.hashCode();
+            return i;
+        }
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -206,9 +311,9 @@ public class RevelBlock extends Block implements EntityBlock, SimpleWaterloggedB
                 return state.setValue(dp, mcDir);
             }
         }
-        if (mcProp instanceof net.minecraft.world.level.block.state.properties.EnumProperty ep && value instanceof Enum<?> e) {
-            if (ep.getPossibleValues().contains(e)) {
-                return state.setValue(ep, (Comparable) e);
+        if ((mcProp instanceof net.minecraft.world.level.block.state.properties.EnumProperty || mcProp instanceof ApiEnumProperty) && value instanceof Enum<?> e) {
+            if (mcProp.getPossibleValues().contains(e)) {
+                return state.setValue((Property) mcProp, (Comparable) e);
             }
         }
         return state;
@@ -227,16 +332,46 @@ public class RevelBlock extends Block implements EntityBlock, SimpleWaterloggedB
 
     public BlockStateSnapshot toSnapshot(BlockState state) {
         Map<String, Object> values = new LinkedHashMap<>();
-        for (Map.Entry<String, BlockStateProperty<?>> entry : apiPropertyMap.entrySet()) {
-            Property<?> mcProp = propertyMap.get(entry.getKey());
-            if (mcProp == null || !state.hasProperty(mcProp)) {
-                continue;
+        if (apiPropertyMap != null && propertyMap != null) {
+            for (Map.Entry<String, BlockStateProperty<?>> entry : apiPropertyMap.entrySet()) {
+                Property<?> mcProp = propertyMap.get(entry.getKey());
+                if (mcProp == null || !state.hasProperty(mcProp)) {
+                    continue;
+                }
+                Object raw = state.getValue(mcProp);
+                if (raw instanceof Direction d) {
+                    values.put(entry.getKey(), NeoForgeTypeConverters.fromDirection(d));
+                } else {
+                    values.put(entry.getKey(), raw);
+                }
             }
-            Object raw = state.getValue(mcProp);
-            if (raw instanceof Direction d) {
-                values.put(entry.getKey(), NeoForgeTypeConverters.fromDirection(d));
+        } else {
+            BlockSettings activeSettings = this.settings != null ? this.settings : PENDING_SETTINGS.get();
+            if (activeSettings != null) {
+                for (BlockStateProperty<?> apiProp : activeSettings.stateProperties()) {
+                    Property<?> mcProp = state.getProperties().stream()
+                            .filter(p -> p.getName().equals(apiProp.name()))
+                            .findFirst()
+                            .orElse(null);
+                    if (mcProp == null) {
+                        continue;
+                    }
+                    Object raw = state.getValue(mcProp);
+                    if (raw instanceof Direction d) {
+                        values.put(apiProp.name(), NeoForgeTypeConverters.fromDirection(d));
+                    } else {
+                        values.put(apiProp.name(), raw);
+                    }
+                }
             } else {
-                values.put(entry.getKey(), raw);
+                for (Property<?> mcProp : state.getProperties()) {
+                    Object raw = state.getValue(mcProp);
+                    if (raw instanceof Direction d) {
+                        values.put(mcProp.getName(), NeoForgeTypeConverters.fromDirection(d));
+                    } else {
+                        values.put(mcProp.getName(), raw);
+                    }
+                }
             }
         }
         return new BlockStateSnapshot(values);
@@ -248,6 +383,88 @@ public class RevelBlock extends Block implements EntityBlock, SimpleWaterloggedB
 
     public BlockSettings settings() {
         return settings;
+    }
+
+    public BlockState computeConnectionState(BlockState state, LevelAccessor level, BlockPos pos) {
+        if (isSurfaceWire(settings)) {
+            BlockConnectionSpec conn = settings.connectionSpec();
+            boolean climb = conn != null && conn.climbBlocks();
+            BlockPos abovePos = pos.above();
+            boolean aboveBlocked = level.getBlockState(abovePos).isRedstoneConductor(level, abovePos);
+            state = setRedstoneSide(state, BlockStateProperties.NORTH_REDSTONE, computeWireSide(level, pos, Direction.NORTH, climb, aboveBlocked, conn));
+            state = setRedstoneSide(state, BlockStateProperties.EAST_REDSTONE, computeWireSide(level, pos, Direction.EAST, climb, aboveBlocked, conn));
+            state = setRedstoneSide(state, BlockStateProperties.SOUTH_REDSTONE, computeWireSide(level, pos, Direction.SOUTH, climb, aboveBlocked, conn));
+            state = setRedstoneSide(state, BlockStateProperties.WEST_REDSTONE, computeWireSide(level, pos, Direction.WEST, climb, aboveBlocked, conn));
+        } else if (isPaneLike(settings)) {
+            state = setBoolProp(state, BlockStateProperties.NORTH, canPaneConnect(level, pos, Direction.NORTH));
+            state = setBoolProp(state, BlockStateProperties.EAST, canPaneConnect(level, pos, Direction.EAST));
+            state = setBoolProp(state, BlockStateProperties.SOUTH, canPaneConnect(level, pos, Direction.SOUTH));
+            state = setBoolProp(state, BlockStateProperties.WEST, canPaneConnect(level, pos, Direction.WEST));
+        }
+        return state;
+    }
+
+    private static BlockState setRedstoneSide(BlockState state, EnumProperty<RedstoneSide> prop, RedstoneSide value) {
+        return state.hasProperty(prop) ? state.setValue(prop, value) : state;
+    }
+
+    private static BlockState setBoolProp(BlockState state, BooleanProperty prop, boolean value) {
+        return state.hasProperty(prop) ? state.setValue(prop, value) : state;
+    }
+
+    private boolean canPaneConnect(LevelAccessor level, BlockPos pos, Direction dir) {
+        BlockPos neighborPos = pos.relative(dir);
+        BlockState neighborState = level.getBlockState(neighborPos);
+        return neighborState.getBlock() == this || neighborState.isFaceSturdy(level, neighborPos, dir.getOpposite());
+    }
+
+    private RedstoneSide computeWireSide(
+            LevelAccessor level,
+            BlockPos pos,
+            Direction dir,
+            boolean climb,
+            boolean aboveBlocked,
+            @Nullable BlockConnectionSpec conn
+    ) {
+        BlockPos sidePos = pos.relative(dir);
+        BlockState sideState = level.getBlockState(sidePos);
+        if (matchesWireNeighbor(sideState, dir.getOpposite(), conn)) {
+            return RedstoneSide.SIDE;
+        }
+        boolean sideSolid = sideState.isRedstoneConductor(level, sidePos);
+        if (climb && sideSolid && !aboveBlocked) {
+            BlockPos upSidePos = sidePos.above();
+            if (matchesWireNeighbor(level.getBlockState(upSidePos), dir.getOpposite(), conn)) {
+                return RedstoneSide.UP;
+            }
+        }
+        if (!sideSolid) {
+            BlockPos downSidePos = sidePos.below();
+            if (matchesWireNeighbor(level.getBlockState(downSidePos), dir.getOpposite(), conn)) {
+                return RedstoneSide.SIDE;
+            }
+        }
+        return RedstoneSide.NONE;
+    }
+
+    private static boolean matchesWireNeighbor(BlockState neighborState, Direction sideOnNeighbor, @Nullable BlockConnectionSpec conn) {
+        if (neighborState.isAir()) {
+            return false;
+        }
+        ResourceId neighborId = NeoForgeTypeConverters.fromResourceLocation(BuiltInRegistries.BLOCK.getKey(neighborState.getBlock()));
+        if (conn == null) {
+            return neighborState.getBlock() instanceof RevelBlock rb && isSurfaceWire(rb.settings());
+        }
+        if (conn.sidedNeighborFilter() != null) {
+            BlockStateSnapshot snap = neighborState.getBlock() instanceof RevelBlock rb
+                    ? rb.toSnapshot(neighborState)
+                    : new BlockStateSnapshot(Map.of());
+            return conn.sidedNeighborFilter().canConnect(neighborId, snap, NeoForgeTypeConverters.fromDirection(sideOnNeighbor));
+        }
+        if (conn.neighborFilter() != null) {
+            return conn.neighborFilter().test(neighborId);
+        }
+        return neighborState.getBlock() instanceof RevelBlock rb && isSurfaceWire(rb.settings());
     }
 
     @Nullable
@@ -269,7 +486,7 @@ public class RevelBlock extends Block implements EntityBlock, SimpleWaterloggedB
                 }
             }
         }
-        return state;
+        return computeConnectionState(state, context.getLevel(), context.getClickedPos());
     }
 
     @Override
@@ -292,7 +509,8 @@ public class RevelBlock extends Block implements EntityBlock, SimpleWaterloggedB
         if (settings.waterloggable() && state.hasProperty(BlockStateProperties.WATERLOGGED) && state.getValue(BlockStateProperties.WATERLOGGED)) {
             level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
         }
-        return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
+        BlockState updated = super.updateShape(state, direction, neighborState, level, pos, neighborPos);
+        return computeConnectionState(updated, level, pos);
     }
 
     @Override
@@ -421,8 +639,8 @@ public class RevelBlock extends Block implements EntityBlock, SimpleWaterloggedB
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (settings.screenId() != null) {
-            if (level.isClientSide()) {
-                RevelClientBridge.openScreen(settings.screenId(), level, pos);
+            if (!level.isClientSide() && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                NeoForgeRegistryService.openContainerScreen(sp, settings.screenId(), pos);
             }
             return InteractionResult.sidedSuccess(level.isClientSide());
         }

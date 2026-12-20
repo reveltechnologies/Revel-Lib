@@ -52,23 +52,21 @@ public class RevelBlockEntityRenderer implements net.minecraft.client.renderer.b
         for (RenderCommand cmd : commands) {
             PartTransform t = cmd.transform();
             poseStack.pushPose();
-            poseStack.translate(t.translateX(), t.translateY(), t.translateZ());
-            poseStack.translate(t.pivotX(), t.pivotY(), t.pivotZ());
-            if (t.rotXDegrees() != 0f) {
-                poseStack.mulPose(Axis.XP.rotationDegrees(t.rotXDegrees()));
-            }
-            if (t.rotYDegrees() != 0f) {
-                poseStack.mulPose(Axis.YP.rotationDegrees(t.rotYDegrees()));
-            }
-            if (t.rotZDegrees() != 0f) {
-                poseStack.mulPose(Axis.ZP.rotationDegrees(t.rotZDegrees()));
-            }
-            poseStack.scale(t.scaleX(), t.scaleY(), t.scaleZ());
-            poseStack.translate(-t.pivotX(), -t.pivotY(), -t.pivotZ());
-
             int light = cmd.fullBright() ? LightTexture.FULL_BRIGHT : packedLight;
 
             if (cmd.kind() == RenderCommand.Kind.ITEM || cmd.kind() == RenderCommand.Kind.ARMOR_PIECE) {
+                poseStack.translate(t.translateX(), t.translateY(), t.translateZ());
+                if (t.rotXDegrees() != 0f) {
+                    poseStack.mulPose(Axis.XP.rotationDegrees(t.rotXDegrees()));
+                }
+                if (t.rotYDegrees() != 0f) {
+                    poseStack.mulPose(Axis.YP.rotationDegrees(t.rotYDegrees()));
+                }
+                if (t.rotZDegrees() != 0f) {
+                    poseStack.mulPose(Axis.ZP.rotationDegrees(t.rotZDegrees()));
+                }
+                poseStack.scale(t.scaleX(), t.scaleY(), t.scaleZ());
+
                 Item item = BuiltInRegistries.ITEM.get(NeoForgeTypeConverters.toResourceLocation(cmd.modelId()));
                 if (item != null) {
                     mc.getItemRenderer().renderStatic(
@@ -83,6 +81,20 @@ public class RevelBlockEntityRenderer implements net.minecraft.client.renderer.b
                     );
                 }
             } else {
+                poseStack.translate(t.translateX(), t.translateY(), t.translateZ());
+                poseStack.translate(t.pivotX(), t.pivotY(), t.pivotZ());
+                if (t.rotXDegrees() != 0f) {
+                    poseStack.mulPose(Axis.XP.rotationDegrees(t.rotXDegrees()));
+                }
+                if (t.rotYDegrees() != 0f) {
+                    poseStack.mulPose(Axis.YP.rotationDegrees(t.rotYDegrees()));
+                }
+                if (t.rotZDegrees() != 0f) {
+                    poseStack.mulPose(Axis.ZP.rotationDegrees(t.rotZDegrees()));
+                }
+                poseStack.scale(t.scaleX(), t.scaleY(), t.scaleZ());
+                poseStack.translate(-t.pivotX(), -t.pivotY(), -t.pivotZ());
+
                 BakedModel model = mc.getModelManager().getModel(
                         ModelResourceLocation.standalone(NeoForgeTypeConverters.toResourceLocation(cmd.modelId()))
                 );

@@ -1,0 +1,292 @@
+package com.reveltechnologies.revel_lib.neoforge;
+
+import com.reveltechnologies.revel_lib.api.BlockPos;
+import com.reveltechnologies.revel_lib.api.data.DataTag;
+import com.reveltechnologies.revel_lib.api.network.NetworkService;
+import com.reveltechnologies.revel_lib.api.ui.ButtonWidget;
+import com.reveltechnologies.revel_lib.api.ui.FluidTankWidget;
+import com.reveltechnologies.revel_lib.api.ui.ItemIconWidget;
+import com.reveltechnologies.revel_lib.api.ui.LabelWidget;
+import com.reveltechnologies.revel_lib.api.ui.PanelWidget;
+import com.reveltechnologies.revel_lib.api.ui.ProgressBarWidget;
+import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
+import com.reveltechnologies.revel_lib.api.ui.ScreenSettings;
+import com.reveltechnologies.revel_lib.api.ui.SliderWidget;
+import com.reveltechnologies.revel_lib.api.ui.SlotWidget;
+import com.reveltechnologies.revel_lib.api.ui.TextFieldWidget;
+import com.reveltechnologies.revel_lib.api.ui.ToggleWidget;
+import com.reveltechnologies.revel_lib.api.ui.UiWidget;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.HashMap;
+import java.util.Map;
+
+public class RevelContainerScreen extends AbstractContainerScreen<RevelContainerMenu> {
+    private static final ResourceLocation VANILLA_CONTAINER_TEX =
+            ResourceLocation.withDefaultNamespace("textures/gui/container/generic_54.png");
+    private final ScreenHandler handler;
+    private final NeoForgeWorldAccess world;
+    private final BlockPos apiPos;
+    private ScreenSettings current;
+    private int tickCounter;
+    private String hoveredTooltip;
+    private final Map<String, String> textCache = new HashMap<>();
+
+    public RevelContainerScreen(RevelContainerMenu menu, Inventory playerInv, Component title) {
+        super(menu, playerInv, title);
+        this.handler = menu.handler();
+        this.world = new NeoForgeWorldAccess(menu.level());
+        this.apiPos = NeoForgeTypeConverters.fromBlockPos(menu.pos());
+        this.current = rebuildSettings();
+        this.imageWidth = current.width();
+        this.imageHeight = current.height();
+        this.titleLabelX = 8;
+        this.titleLabelY = 6;
+        this.inventoryLabelX = 8;
+        this.inventoryLabelY = this.imageHeight - 94;
+    }
+
+    private ScreenSettings rebuildSettings() {
+        if (handler == null) {
+            return menu.settings();
+        }
+        DataTag data = new DataTag();
+        handler.writeSyncData(world, apiPos, data);
+        return handler.buildScreen(world, apiPos, data);
+    }
+
+    private void sendAction(String type, String actionId, String textValue, boolean boolValue, double doubleValue) {
+        DataTag tag = new DataTag();
+        tag.putString("screenId", menu.screenId().toString());
+        tag.putString("dimension", menu.level().dimension().location().toString());
+        tag.putInt("x", apiPos.x());
+        tag.putInt("y", apiPos.y());
+        tag.putInt("z", apiPos.z());
+        tag.putString("type", type);
+        tag.putString("actionId", actionId);
+        if (textValue != null) {
+            tag.putString("text", textValue);
+        }
+        tag.putBoolean("bool", boolValue);
+        tag.putDouble("double", doubleValue);
+        NetworkService.INSTANCE.sendToServer(NeoForgeNetworkService.SCREEN_ACTION_PACKET, tag);
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        rebuildInteractiveWidgets();
+    }
+
+    private void rebuildInteractiveWidgets() {
+        this.clearWidgets();
+        for (UiWidget widget : current.widgets()) {
+            if (widget instanceof ButtonWidget bw) {
+                Button btn = Button.builder(Component.literal(bw.label()), b -> {
+                    if (handler != null) {
+                        handler.onButtonClick(world, apiPos, bw.actionId());
+                    }
+                    sendAction("button", bw.actionId(), null, false, 0.0);
+                    this.current = rebuildSettings();
+                    rebuildInteractiveWidgets();
+                }).bounds(this.leftPos + bw.x(), this.topPos + bw.y(), bw.width(), bw.height()).build();
+                btn.active = bw.enabled();
+                this.addRenderableWidget(btn);
+            } else if (widget instanceof ToggleWidget tw) {
+                String label = tw.label() + ": " + (tw.checked() ? "ON" : "OFF");
+                Button btn = Button.builder(Component.literal(label), b -> {
+                    boolean next = !tw.checked();
+                    if (handler != null) {
+                        handler.onToggleChanged(world, apiPos, tw.actionId(), next);
+                    }
+                    sendAction("toggle", tw.actionId(), null, next, 0.0);
+                    this.current = rebuildSettings();
+                    rebuildInteractiveWidgets();
+                }).bounds(this.leftPos + tw.x(), this.topPos + tw.y(), tw.width(), tw.height()).build();
+                this.addRenderableWidget(btn);
+            } else if (widget instanceof TextFieldWidget tf) {
+                EditBox box = new EditBox(this.font, this.leftPos + tf.x(), this.topPos + tf.y(), tf.width(), tf.height(), Component.literal(tf.placeholder()));
+                box.setMaxLength(tf.maxLength());
+                box.setValue(textCache.getOrDefault(tf.id(), tf.value()));
+                box.setResponder(val -> {
+                    textCache.put(tf.id(), val);
+                    if (handler != null) {
+                        handler.onTextChanged(world, apiPos, tf.actionId(), val);
+                    }
+                    sendAction("text", tf.actionId(), val, false, 0.0);
+                });
+                this.addRenderableWidget(box);
+            } else if (widget instanceof SliderWidget sw) {
+                Button btn = Button.builder(Component.literal(sw.label()), b -> {
+                    double next = sw.value() + (sw.max() - sw.min()) * 0.1;
+                    if (next > sw.max()) {
+                        next = sw.min();
+                    }
+                    if (handler != null) {
+                        handler.onSliderChanged(world, apiPos, sw.actionId(), next);
+                    }
+                    sendAction("slider", sw.actionId(), null, false, next);
+                    this.current = rebuildSettings();
+                    rebuildInteractiveWidgets();
+                }).bounds(this.leftPos + sw.x(), this.topPos + sw.y(), sw.width(), sw.height()).build();
+                this.addRenderableWidget(btn);
+            }
+        }
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        tickCounter++;
+        if (tickCounter >= Math.max(1, current.syncIntervalTicks())) {
+            tickCounter = 0;
+            this.current = rebuildSettings();
+            if (!(this.getFocused() instanceof EditBox)) {
+                rebuildInteractiveWidgets();
+            }
+        }
+    }
+
+    private static void drawSlotFrame(GuiGraphics graphics, int x, int y) {
+        graphics.blit(VANILLA_CONTAINER_TEX, x - 1, y - 1, 7, 17, 18, 18);
+    }
+
+    private static void drawVanillaPanel(GuiGraphics graphics, int left, int top, int width, int height) {
+        int c = 7;
+        int innerW = Math.max(0, width - c * 2);
+        int innerH = Math.max(0, height - c * 2);
+        // Interior fill
+        graphics.fill(left + c, top + c, left + width - c, top + height - c, 0xFFC6C6C6);
+        // Corners (7x7) from vanilla generic_54.png (176x222 active area)
+        graphics.blit(VANILLA_CONTAINER_TEX, left, top, 0, 0, c, c);
+        graphics.blit(VANILLA_CONTAINER_TEX, left + width - c, top, 169, 0, c, c);
+        graphics.blit(VANILLA_CONTAINER_TEX, left, top + height - c, 0, 215, c, c);
+        graphics.blit(VANILLA_CONTAINER_TEX, left + width - c, top + height - c, 169, 215, c, c);
+        // Stretched edges
+        if (innerW > 0) {
+            graphics.blit(VANILLA_CONTAINER_TEX, left + c, top, innerW, c, c, 0, 162, c, 256, 256);
+            graphics.blit(VANILLA_CONTAINER_TEX, left + c, top + height - c, innerW, c, c, 215, 162, c, 256, 256);
+        }
+        if (innerH > 0) {
+            graphics.blit(VANILLA_CONTAINER_TEX, left, top + c, c, innerH, 0, c, c, 208, 256, 256);
+            graphics.blit(VANILLA_CONTAINER_TEX, left + width - c, top + c, c, innerH, 169, c, c, 208, 256, 256);
+        }
+    }
+
+    @Override
+    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+        int left = this.leftPos;
+        int top = this.topPos;
+
+        if (current.backgroundTexture() != null) {
+            graphics.blit(
+                    NeoForgeTypeConverters.toResourceLocation(current.backgroundTexture()),
+                    left, top, 0, 0, this.imageWidth, this.imageHeight
+            );
+        } else {
+            drawVanillaPanel(graphics, left, top, this.imageWidth, this.imageHeight);
+        }
+
+        if (current.showPlayerInventory()) {
+            if (this.imageWidth == 176 && current.backgroundTexture() == null) {
+                graphics.blit(VANILLA_CONTAINER_TEX, left, top + this.imageHeight - 96, 0, 126, 176, 96);
+            } else {
+                for (int row = 0; row < 3; row++) {
+                    for (int col = 0; col < 9; col++) {
+                        drawSlotFrame(graphics, left + 8 + col * 18, top + 84 + row * 18);
+                    }
+                }
+                for (int col = 0; col < 9; col++) {
+                    drawSlotFrame(graphics, left + 8 + col * 18, top + 142);
+                }
+            }
+        }
+
+        hoveredTooltip = null;
+        for (UiWidget widget : current.widgets()) {
+            int wx = left + widget.x();
+            int wy = top + widget.y();
+            if (widget instanceof PanelWidget pw) {
+                graphics.fill(wx, wy, wx + pw.width(), wy + pw.height(), 0xFF000000 | pw.borderColorRgb());
+                graphics.fill(wx + 1, wy + 1, wx + pw.width() - 1, wy + pw.height() - 1, 0xFF000000 | pw.backgroundColorRgb());
+            } else if (widget instanceof ProgressBarWidget pb) {
+                graphics.fill(wx, wy, wx + pb.width(), wy + pb.height(), 0xFF000000 | pb.backgroundColorRgb());
+                if (pb.vertical()) {
+                    int fillH = Math.round(pb.height() * pb.progress());
+                    graphics.fill(wx, wy + pb.height() - fillH, wx + pb.width(), wy + pb.height(), 0xFF000000 | pb.fillColorRgb());
+                } else {
+                    int fillW = Math.round(pb.width() * pb.progress());
+                    graphics.fill(wx, wy, wx + fillW, wy + pb.height(), 0xFF000000 | pb.fillColorRgb());
+                }
+                if (pb.tooltip() != null && !pb.tooltip().isEmpty() && mouseX >= wx && mouseX <= wx + pb.width() && mouseY >= wy && mouseY <= wy + pb.height()) {
+                    hoveredTooltip = pb.tooltip();
+                }
+            } else if (widget instanceof FluidTankWidget fw) {
+                graphics.fill(wx, wy, wx + fw.width(), wy + fw.height(), 0xFF333333);
+                graphics.fill(wx + 1, wy + 1, wx + fw.width() - 1, wy + fw.height() - 1, 0xFF181818);
+                int innerH = Math.max(0, fw.height() - 2);
+                int fillH = Math.round(innerH * fw.fillRatio());
+                if (fillH > 0) {
+                    graphics.fill(wx + 1, wy + 1 + (innerH - fillH), wx + fw.width() - 1, wy + fw.height() - 1, 0xFF000000 | fw.tintColorRgb());
+                }
+                if (mouseX >= wx && mouseX <= wx + fw.width() && mouseY >= wy && mouseY <= wy + fw.height()) {
+                    hoveredTooltip = fw.amountMb() + " / " + fw.capacityMb() + " mB";
+                }
+            } else if (widget instanceof SlotWidget) {
+                drawSlotFrame(graphics, wx, wy);
+            } else if (widget instanceof LabelWidget lw) {
+                int drawX = lw.centered() ? wx - this.font.width(lw.text()) / 2 : wx;
+                graphics.drawString(this.font, lw.text(), drawX, wy, lw.colorRgb(), lw.shadow());
+            } else if (widget instanceof ItemIconWidget iw) {
+                Item item = BuiltInRegistries.ITEM.get(NeoForgeTypeConverters.toResourceLocation(iw.itemId()));
+                if (item != null) {
+                    float scale = iw.scale();
+                    if (Math.abs(scale - 1.0f) > 0.01f) {
+                        graphics.pose().pushPose();
+                        graphics.pose().translate(wx, wy, 0);
+                        graphics.pose().scale(scale, scale, 1.0f);
+                        graphics.renderItem(new ItemStack(item), 0, 0);
+                        graphics.pose().popPose();
+                    } else {
+                        graphics.renderItem(new ItemStack(item), wx, wy);
+                    }
+                }
+                int boxSize = Math.max(16, Math.round(16 * iw.scale()));
+                if (iw.tooltip() != null && mouseX >= wx && mouseX <= wx + boxSize && mouseY >= wy && mouseY <= wy + boxSize) {
+                    hoveredTooltip = iw.tooltip();
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+        graphics.drawString(this.font, Component.translatable(current.titleKey()), this.titleLabelX, this.titleLabelY, 0x404040, false);
+        if (current.showPlayerInventory()) {
+            graphics.drawString(this.font, this.playerInventoryTitle, this.inventoryLabelX, this.inventoryLabelY, 0x404040, false);
+        }
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        this.renderTooltip(graphics, mouseX, mouseY);
+        if (hoveredTooltip != null && this.hoveredSlot == null) {
+            graphics.renderTooltip(this.font, Component.literal(hoveredTooltip), mouseX, mouseY);
+        }
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

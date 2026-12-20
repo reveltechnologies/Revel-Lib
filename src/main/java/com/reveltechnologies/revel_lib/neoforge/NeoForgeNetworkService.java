@@ -28,6 +28,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class NeoForgeNetworkService implements NetworkService {
     public static final ResourceLocation CHANNEL_ID = ResourceLocation.fromNamespaceAndPath("revel_lib", "main");
+    public static final ResourceId OPEN_SCREEN_PACKET = ResourceId.of("revel_lib", "open_screen");
+    public static final ResourceId SCREEN_ACTION_PACKET = ResourceId.of("revel_lib", "screen_action");
     private static final Map<ResourceId, PacketHandler> HANDLERS = new ConcurrentHashMap<>();
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {

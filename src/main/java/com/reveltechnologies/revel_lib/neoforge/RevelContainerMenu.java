@@ -1,0 +1,263 @@
+package com.reveltechnologies.revel_lib.neoforge;
+
+import com.reveltechnologies.revel_lib.api.ResourceId;
+import com.reveltechnologies.revel_lib.api.data.DataTag;
+import com.reveltechnologies.revel_lib.api.inventory.ItemInventory;
+import com.reveltechnologies.revel_lib.api.item.ItemStackData;
+import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
+import com.reveltechnologies.revel_lib.api.ui.ScreenSettings;
+import com.reveltechnologies.revel_lib.api.ui.SlotWidget;
+import com.reveltechnologies.revel_lib.api.ui.UiWidget;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+public class RevelContainerMenu extends AbstractContainerMenu {
+    private final ResourceId screenId;
+    private final BlockPos pos;
+    private final Level level;
+    private final ScreenHandler handler;
+    private final ScreenSettings initialSettings;
+    private final int machineSlotCount;
+    private int syncTickCounter;
+
+    public RevelContainerMenu(int containerId, Inventory playerInv, RegistryFriendlyByteBuf buf) {
+        this(containerId, playerInv, NeoForgeTypeConverters.fromResourceLocation(buf.readResourceLocation()), buf.readBlockPos());
+    }
+
+    public RevelContainerMenu(int containerId, Inventory playerInv, ResourceId screenId, BlockPos pos) {
+        super(NeoForgeRegistryService.getRevelMenuType(), containerId);
+        this.screenId = screenId;
+        this.pos = pos;
+        this.level = playerInv.player.level();
+        this.handler = NeoForgeRegistryService.getScreenHandler(screenId);
+
+        NeoForgeWorldAccess worldAccess = new NeoForgeWorldAccess(level);
+        com.reveltechnologies.revel_lib.api.BlockPos apiPos = NeoForgeTypeConverters.fromBlockPos(pos);
+        if (handler != null) {
+            DataTag data = new DataTag();
+            handler.writeSyncData(worldAccess, apiPos, data);
+            this.initialSettings = handler.buildScreen(worldAccess, apiPos, data);
+        } else {
+            this.initialSettings = ScreenSettings.builder("screen.revel_lib.empty").build();
+        }
+
+        BlockEntity be = level.getBlockEntity(pos);
+        ItemInventory apiInv = (be instanceof RevelBlockEntity rbe && rbe.getInstance() instanceof ItemInventory inv) ? inv : null;
+        Container container = apiInv != null
+                ? new RevelInventoryContainer(apiInv, level, pos, be)
+                : new SimpleContainer(0);
+
+        int count = 0;
+        for (UiWidget widget : initialSettings.widgets()) {
+            if (widget instanceof SlotWidget sw) {
+                if (apiInv == null || sw.slotIndex() < 0 || sw.slotIndex() >= apiInv.getSlotCount()) {
+                    continue;
+                }
+                final ItemInventory invRef = apiInv;
+                final SlotWidget swRef = sw;
+                this.addSlot(new Slot(container, sw.slotIndex(), sw.x(), sw.y()) {
+                    @Override
+                    public boolean mayPlace(ItemStack stack) {
+                        if (!swRef.allowInsert()) {
+                            return false;
+                        }
+                        ResourceId itemId = NeoForgeTypeConverters.fromResourceLocation(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+                        return invRef.canInsert(swRef.slotIndex(), itemId);
+                    }
+
+                    @Override
+                    public boolean mayPickup(Player player) {
+                        return swRef.allowExtract();
+                    }
+
+                    @Override
+                    public int getMaxStackSize() {
+                        return invRef.getMaxStackSize(swRef.slotIndex());
+                    }
+                });
+                count++;
+            }
+        }
+        this.machineSlotCount = count;
+
+        if (initialSettings.showPlayerInventory()) {
+            for (int row = 0; row < 3; row++) {
+                for (int col = 0; col < 9; col++) {
+                    this.addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
+                }
+            }
+            for (int col = 0; col < 9; col++) {
+                this.addSlot(new Slot(playerInv, col, 8 + col * 18, 142));
+            }
+        }
+    }
+
+    public ResourceId screenId() {
+        return screenId;
+    }
+
+    public BlockPos pos() {
+        return pos;
+    }
+
+    public Level level() {
+        return level;
+    }
+
+    public ScreenHandler handler() {
+        return handler;
+    }
+
+    public ScreenSettings settings() {
+        return initialSettings;
+    }
+
+    public int machineSlotCount() {
+        return machineSlotCount;
+    }
+
+    @Override
+    public ItemStack quickMoveStack(Player player, int index) {
+        ItemStack result = ItemStack.EMPTY;
+        Slot slot = this.slots.get(index);
+        if (slot != null && slot.hasItem()) {
+            ItemStack stackInSlot = slot.getItem();
+            result = stackInSlot.copy();
+            int totalSlots = this.slots.size();
+            if (index < machineSlotCount) {
+                if (totalSlots > machineSlotCount && !this.moveItemStackTo(stackInSlot, machineSlotCount, totalSlots, true)) {
+                    return ItemStack.EMPTY;
+                }
+            } else if (machineSlotCount > 0) {
+                if (!this.moveItemStackTo(stackInSlot, 0, machineSlotCount, false)) {
+                    return ItemStack.EMPTY;
+                }
+            } else {
+                return ItemStack.EMPTY;
+            }
+            if (stackInSlot.isEmpty()) {
+                slot.setByPlayer(ItemStack.EMPTY);
+            } else {
+                slot.setChanged();
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        if (!level.isClientSide()) {
+            syncTickCounter++;
+            int interval = Math.max(1, initialSettings.syncIntervalTicks());
+            if (syncTickCounter >= interval) {
+                syncTickCounter = 0;
+                BlockState state = level.getBlockState(pos);
+                level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+            }
+        }
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+    }
+
+    private static final class RevelInventoryContainer implements Container {
+        private final ItemInventory inv;
+        private final Level level;
+        private final BlockPos pos;
+        private final BlockEntity be;
+
+        private RevelInventoryContainer(ItemInventory inv, Level level, BlockPos pos, BlockEntity be) {
+            this.inv = inv;
+            this.level = level;
+            this.pos = pos;
+            this.be = be;
+        }
+
+        @Override
+        public int getContainerSize() {
+            return inv.getSlotCount();
+        }
+
+        @Override
+        public boolean isEmpty() {
+            for (int i = 0; i < inv.getSlotCount(); i++) {
+                if (!inv.getStack(i).isEmpty()) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        @Override
+        public ItemStack getItem(int slot) {
+            if (slot < 0 || slot >= inv.getSlotCount()) {
+                return ItemStack.EMPTY;
+            }
+            return NeoForgeTypeConverters.toItemStack(inv.getStack(slot));
+        }
+
+        @Override
+        public ItemStack removeItem(int slot, int amount) {
+            ItemStack current = getItem(slot);
+            if (current.isEmpty() || amount <= 0) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack split = current.split(amount);
+            setItem(slot, current);
+            return split;
+        }
+
+        @Override
+        public ItemStack removeItemNoUpdate(int slot) {
+            ItemStack current = getItem(slot);
+            inv.setStack(slot, ItemStackData.EMPTY);
+            return current;
+        }
+
+        @Override
+        public void setItem(int slot, ItemStack stack) {
+            if (slot < 0 || slot >= inv.getSlotCount()) {
+                return;
+            }
+            inv.setStack(slot, NeoForgeTypeConverters.fromItemStack(stack));
+            setChanged();
+        }
+
+        @Override
+        public void setChanged() {
+            be.setChanged();
+            if (!level.isClientSide()) {
+                BlockState state = level.getBlockState(pos);
+                level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+            }
+        }
+
+        @Override
+        public boolean stillValid(Player player) {
+            return player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+        }
+
+        @Override
+        public void clearContent() {
+            for (int i = 0; i < inv.getSlotCount(); i++) {
+                inv.setStack(i, ItemStackData.EMPTY);
+            }
+            setChanged();
+        }
+    }
+}

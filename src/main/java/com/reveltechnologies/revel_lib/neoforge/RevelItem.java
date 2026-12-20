@@ -120,6 +120,22 @@ public class RevelItem extends Item implements Equipable {
     }
 
     @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        if (!slotChanged && ItemStack.isSameItem(oldStack, newStack)) {
+            return false;
+        }
+        return super.shouldCauseReequipAnimation(oldStack, newStack, slotChanged);
+    }
+
+    @Override
+    public boolean shouldCauseBlockBreakReset(ItemStack oldStack, ItemStack newStack) {
+        if (ItemStack.isSameItem(oldStack, newStack)) {
+            return false;
+        }
+        return super.shouldCauseBlockBreakReset(oldStack, newStack);
+    }
+
+    @Override
     public boolean isBarVisible(ItemStack stack) {
         ItemResourceSpec res = settings.resource();
         if (res != null && res.maxCapacity() > 0L) {
@@ -296,9 +312,16 @@ public class RevelItem extends Item implements Equipable {
         ItemTickContext ctx = new ItemTickContext(
                 new NeoForgeWorldAccess(level),
                 NeoForgeTypeConverters.fromItemStack(stack),
-                updated -> player.getInventory().setItem(slotId, NeoForgeTypeConverters.toItemStack(updated)),
-                held,
-                level.isClientSide()
+                updated -> {
+                    ItemStack next = NeoForgeTypeConverters.toItemStack(updated);
+                    if (inOffHand) {
+                        player.setItemInHand(InteractionHand.OFF_HAND, next);
+                    } else {
+                        player.getInventory().setItem(slotId, next);
+                    }
+                },
+                level.isClientSide(),
+                held
         );
         settings.behavior().onInventoryTick(ctx);
     }

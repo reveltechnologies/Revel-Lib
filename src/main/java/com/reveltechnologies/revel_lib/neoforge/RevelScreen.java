@@ -34,6 +34,7 @@ public class RevelScreen extends Screen {
     private final BlockPos pos;
     private ScreenSettings current;
     private int tickCounter;
+    private String hoveredTooltip;
     private final Map<String, String> textCache = new HashMap<>();
 
     public RevelScreen(ScreenHandler handler, Level level, net.minecraft.core.BlockPos mcPos) {
@@ -115,8 +116,8 @@ public class RevelScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(graphics, mouseX, mouseY, partialTick);
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(graphics, mouseX, mouseY, partialTick);
         int left = (this.width - current.width()) / 2;
         int top = (this.height - current.height()) / 2;
 
@@ -132,7 +133,7 @@ public class RevelScreen extends Screen {
 
         graphics.drawString(this.font, Component.translatable(current.titleKey()), left + 8, top + 6, 0x404040, false);
 
-        String hoveredTooltip = null;
+        hoveredTooltip = null;
         for (UiWidget widget : current.widgets()) {
             int wx = left + widget.x();
             int wy = top + widget.y();
@@ -188,7 +189,10 @@ public class RevelScreen extends Screen {
                 }
             }
         }
+    }
 
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
 
         if (hoveredTooltip != null) {

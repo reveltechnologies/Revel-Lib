@@ -33,6 +33,12 @@ import java.util.Map;
 public class RevelContainerScreen extends AbstractContainerScreen<RevelContainerMenu> {
     private static final ResourceLocation VANILLA_CONTAINER_TEX =
             ResourceLocation.withDefaultNamespace("textures/gui/container/generic_54.png");
+    private static final ResourceLocation VANILLA_FURNACE_TEX =
+            ResourceLocation.withDefaultNamespace("textures/gui/container/furnace.png");
+    private static final ResourceLocation BURN_PROGRESS_SPRITE =
+            ResourceLocation.withDefaultNamespace("container/furnace/burn_progress");
+    private static final ResourceLocation LIT_PROGRESS_SPRITE =
+            ResourceLocation.withDefaultNamespace("container/furnace/lit_progress");
     private final ScreenHandler handler;
     private final NeoForgeWorldAccess world;
     private final BlockPos apiPos;
@@ -219,13 +225,30 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                 graphics.fill(wx, wy, wx + pw.width(), wy + pw.height(), 0xFF000000 | pw.borderColorRgb());
                 graphics.fill(wx + 1, wy + 1, wx + pw.width() - 1, wy + pw.height() - 1, 0xFF000000 | pw.backgroundColorRgb());
             } else if (widget instanceof ProgressBarWidget pb) {
-                graphics.fill(wx, wy, wx + pb.width(), wy + pb.height(), 0xFF000000 | pb.backgroundColorRgb());
-                if (pb.vertical()) {
-                    int fillH = Math.round(pb.height() * pb.progress());
-                    graphics.fill(wx, wy + pb.height() - fillH, wx + pb.width(), wy + pb.height(), 0xFF000000 | pb.fillColorRgb());
+                if ("cook_bar".equals(pb.id()) || (!pb.vertical() && pb.width() == 24 && pb.height() == 17)) {
+                    graphics.blit(VANILLA_FURNACE_TEX, wx, wy, 79, 34, 24, 17);
+                    int fillW = Math.round(24 * Math.max(0.0f, Math.min(1.0f, pb.progress())));
+                    if (fillW > 0) {
+                        graphics.blitSprite(BURN_PROGRESS_SPRITE, 24, 16, 0, 0, wx, wy, fillW, 16);
+                    }
+                } else if ("burn_bar".equals(pb.id()) || (pb.width() == 14 && pb.height() == 14)) {
+                    graphics.blit(VANILLA_FURNACE_TEX, wx, wy, 56, 36, 14, 14);
+                    int fillH = Math.round(14 * Math.max(0.0f, Math.min(1.0f, pb.progress())));
+                    if (fillH > 0) {
+                        graphics.blitSprite(LIT_PROGRESS_SPRITE, 14, 14, 0, 14 - fillH, wx, wy + 14 - fillH, 14, fillH);
+                    }
                 } else {
-                    int fillW = Math.round(pb.width() * pb.progress());
-                    graphics.fill(wx, wy, wx + fillW, wy + pb.height(), 0xFF000000 | pb.fillColorRgb());
+                    graphics.fill(wx - 1, wy - 1, wx + pb.width() + 1, wy + pb.height() + 1, 0xFF373737);
+                    graphics.fill(wx, wy, wx + pb.width() + 1, wy + pb.height() + 1, 0xFFFFFFFF);
+                    graphics.fill(wx, wy, wx + pb.width(), wy + pb.height(), 0xFF555555);
+                    float ratio = Math.max(0.0f, Math.min(1.0f, pb.progress()));
+                    if (pb.vertical()) {
+                        int fillH = Math.round(pb.height() * ratio);
+                        graphics.fill(wx, wy + pb.height() - fillH, wx + pb.width(), wy + pb.height(), 0xFF000000 | pb.fillColorRgb());
+                    } else {
+                        int fillW = Math.round(pb.width() * ratio);
+                        graphics.fill(wx, wy, wx + fillW, wy + pb.height(), 0xFF000000 | pb.fillColorRgb());
+                    }
                 }
                 if (pb.tooltip() != null && !pb.tooltip().isEmpty() && mouseX >= wx && mouseX <= wx + pb.width() && mouseY >= wy && mouseY <= wy + pb.height()) {
                     hoveredTooltip = pb.tooltip();
@@ -241,8 +264,12 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                 if (mouseX >= wx && mouseX <= wx + fw.width() && mouseY >= wy && mouseY <= wy + fw.height()) {
                     hoveredTooltip = fw.amountMb() + " / " + fw.capacityMb() + " mB";
                 }
-            } else if (widget instanceof SlotWidget) {
-                drawSlotFrame(graphics, wx, wy);
+            } else if (widget instanceof SlotWidget sw) {
+                if (!sw.allowInsert() && sw.allowExtract()) {
+                    graphics.blit(VANILLA_FURNACE_TEX, wx - 5, wy - 5, 111, 30, 26, 26);
+                } else {
+                    drawSlotFrame(graphics, wx, wy);
+                }
             } else if (widget instanceof LabelWidget lw) {
                 int drawX = lw.centered() ? wx - this.font.width(lw.text()) / 2 : wx;
                 graphics.drawString(this.font, lw.text(), drawX, wy, lw.colorRgb(), lw.shadow());
@@ -270,9 +297,13 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.drawString(this.font, Component.translatable(current.titleKey()), this.titleLabelX, this.titleLabelY, 0x404040, false);
+        Component titleComp = Component.translatable(current.titleKey());
         if (current.showPlayerInventory()) {
+            int titleX = (this.imageWidth - this.font.width(titleComp)) / 2;
+            graphics.drawString(this.font, titleComp, titleX, this.titleLabelY, 0x404040, false);
             graphics.drawString(this.font, this.playerInventoryTitle, this.inventoryLabelX, this.inventoryLabelY, 0x404040, false);
+        } else {
+            graphics.drawString(this.font, titleComp, this.titleLabelX, this.titleLabelY, 0x404040, false);
         }
     }
 

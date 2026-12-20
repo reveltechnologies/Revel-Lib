@@ -14,6 +14,7 @@ import com.reveltechnologies.revel_lib.api.hud.HudLookContext;
 import com.reveltechnologies.revel_lib.api.hud.HudOverlayProvider;
 import com.reveltechnologies.revel_lib.api.hud.HudOverlaySpec;
 import com.reveltechnologies.revel_lib.api.item.EquipmentSlot;
+import com.reveltechnologies.revel_lib.api.item.HeldBeamSpec;
 import com.reveltechnologies.revel_lib.api.item.ItemModelSpec;
 import com.reveltechnologies.revel_lib.api.item.ItemResourceSpec;
 import com.reveltechnologies.revel_lib.api.item.ItemStackData;
@@ -42,7 +43,25 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
 import java.util.LinkedHashMap;
@@ -112,6 +131,7 @@ public final class RevelNeoForgeClient {
 
         NeoForge.EVENT_BUS.addListener(RevelNeoForgeClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(RevelNeoForgeClient::onRenderGui);
+        NeoForge.EVENT_BUS.addListener(RevelNeoForgeClient::onRenderLevelStage);
     }
 
     @SuppressWarnings("deprecation")
@@ -257,6 +277,199 @@ public final class RevelNeoForgeClient {
         }
     }
 
+    private static void onRenderLevelStage(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) {
+            return;
+        }
+        float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
+        Vec3 camPos = event.getCamera().getPosition();
+        PoseStack poseStack = event.getPoseStack();
+        MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
+        boolean drewBeam = false;
+        boolean drewProjection = false;
+
+        for (Player player : mc.level.players()) {
+            for (InteractionHand hand : InteractionHand.values()) {
+                ItemStack stack = player.getItemInHand(hand);
+                if (stack.isEmpty() || !(stack.getItem() instanceof RevelItem ri)) {
+                    continue;
+                }
+                HeldBeamSpec beam = ri.settings().heldBeam();
+                if (beam == null) {
+                    continue;
+                }
+                if (!beam.visibleToAllPlayers() && player != mc.player) {
+                    continue;
+                }
+                ItemStackData data = NeoForgeTypeConverters.fromItemStack(stack);
+                if (!data.data().getBoolean(beam.activeDataKey(), false)) {
+                    continue;
+                }
+                String reqKey = beam.requiredPositiveResourceKey();
+                if (reqKey != null && !reqKey.isEmpty()) {
+                    long defaultCap = ri.settings().resource() != null ? ri.settings().resource().maxCapacity() : 0L;
+                    if (data.data().getLong(reqKey, defaultCap) <= 0L) {
+                        continue;
+                    }
+                }
+
+                Vec3 eyePos = player.getEyePosition(partialTick);
+                Vec3 look = player.getViewVector(partialTick).normalize();
+                double maxDist = Math.max(0.5, beam.maxDistance());
+                Vec3 rayEnd = eyePos.add(look.scale(maxDist));
+
+                BlockHitResult blockHit = mc.level.clip(new ClipContext(
+                        eyePos, rayEnd, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player
+                ));
+                Vec3 hitPos = blockHit.getType() != HitResult.Type.MISS ? blockHit.getLocation() : rayEnd;
+                double hitDistSq = eyePos.distanceToSqr(hitPos);
+                boolean hitSomething = blockHit.getType() != HitResult.Type.MISS;
+
+                if (beam.stopAtEntities()) {
+                    AABB searchBox = player.getBoundingBox().expandTowards(look.scale(maxDist)).inflate(1.0);
+                    EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(
+                            player, eyePos, hitPos, searchBox,
+                            e -> !e.isSpectator() && e.isPickable(),
+                            hitDistSq
+                    );
+                    if (entityHit != null) {
+                        hitPos = entityHit.getLocation();
+                        hitSomething = true;
+                    }
+                }
+
+                Vec3 start = computeHandBeamOrigin(mc, player, hand, camPos, look, partialTick, event.getCamera());
+                Vec3 delta = hitPos.subtract(start);
+                Vec3 beamDir = delta.lengthSqr() > 1e-6 ? delta.normalize() : look;
+                Vec3 worldUp = Math.abs(beamDir.y) > 0.98 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+                Vec3 beamRight = beamDir.cross(worldUp).normalize();
+                Vec3 beamUp = beamRight.cross(beamDir).normalize();
+
+                float r = ((beam.colorRgb() >> 16) & 0xFF) / 255.0f;
+                float g = ((beam.colorRgb() >> 8) & 0xFF) / 255.0f;
+                float b = (beam.colorRgb() & 0xFF) / 255.0f;
+                float halfW = Math.max(0.005f, beam.thickness() * 0.5f);
+
+                VertexConsumer vc = bufferSource.getBuffer(RenderType.lightning());
+                poseStack.pushPose();
+                poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
+                Matrix4f mat = poseStack.last().pose();
+
+                drawBeamRibbon(vc, mat, start, hitPos, beamRight.scale(halfW), r, g, b, 0.72f);
+                drawBeamRibbon(vc, mat, start, hitPos, beamUp.scale(halfW), r, g, b, 0.72f);
+                drawBeamRibbon(vc, mat, start, hitPos, beamRight.scale(halfW * 0.45f), 1.0f, 1.0f, 1.0f, 0.95f);
+                drawBeamRibbon(vc, mat, start, hitPos, beamUp.scale(halfW * 0.45f), 1.0f, 1.0f, 1.0f, 0.95f);
+
+                if (hitSomething && beam.impactFlareSize() > 0.0f) {
+                    Vec3 dirToStart = start.subtract(hitPos).normalize();
+                    Vec3 flareCenter = hitPos.add(dirToStart.scale(0.025));
+                    float fs = beam.impactFlareSize() * 0.5f;
+                    Vec3 fRight = new Vec3(event.getCamera().getLeftVector()).scale(-fs);
+                    Vec3 fUp = new Vec3(event.getCamera().getUpVector()).scale(fs);
+                    drawFlareQuad(vc, mat, flareCenter, fRight, fUp, r, g, b, 0.85f);
+                    drawFlareQuad(vc, mat, flareCenter, fRight.scale(0.5), fUp.scale(0.5), 1.0f, 1.0f, 1.0f, 1.0f);
+                }
+                drewBeam = true;
+
+                if (beam.projectionMode() == HeldBeamSpec.ProjectionMode.OTHER_HAND_BLOCK
+                        && blockHit.getType() == HitResult.Type.BLOCK) {
+                    InteractionHand otherHand = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+                    ItemStack otherStack = player.getItemInHand(otherHand);
+                    if (!otherStack.isEmpty() && otherStack.getItem() instanceof BlockItem bi) {
+                        net.minecraft.core.BlockPos projPos = blockHit.getBlockPos().relative(blockHit.getDirection());
+                        net.minecraft.world.level.block.state.BlockState projState = bi.getBlock().defaultBlockState();
+                        BakedModel projModel = mc.getBlockRenderer().getBlockModel(projState);
+                        poseStack.pushPose();
+                        poseStack.translate(projPos.getX() + 0.001, projPos.getY() + 0.001, projPos.getZ() + 0.001);
+                        poseStack.scale(0.998f, 0.998f, 0.998f);
+                        mc.getBlockRenderer().getModelRenderer().renderModel(
+                                poseStack.last(),
+                                bufferSource.getBuffer(RenderType.translucent()),
+                                projState,
+                                projModel,
+                                r * 0.5f + 0.5f,
+                                g * 0.5f + 0.5f,
+                                b * 0.5f + 0.5f,
+                                LightTexture.FULL_BRIGHT,
+                                OverlayTexture.NO_OVERLAY
+                        );
+                        poseStack.popPose();
+                        drewProjection = true;
+                    }
+                }
+
+                poseStack.popPose();
+            }
+        }
+
+        if (drewBeam) {
+            bufferSource.endBatch(RenderType.lightning());
+        }
+        if (drewProjection) {
+            bufferSource.endBatch(RenderType.translucent());
+        }
+    }
+
+    private static Vec3 computeHandBeamOrigin(
+            Minecraft mc,
+            Player player,
+            InteractionHand hand,
+            Vec3 camPos,
+            Vec3 look,
+            float partialTick,
+            net.minecraft.client.Camera camera
+    ) {
+        boolean isRightHand = (hand == InteractionHand.MAIN_HAND)
+                ? (player.getMainArm() == HumanoidArm.RIGHT)
+                : (player.getMainArm() == HumanoidArm.LEFT);
+        double sideSign = isRightHand ? 1.0 : -1.0;
+
+        if (player == mc.player && mc.options.getCameraType().isFirstPerson()) {
+            double fovScale = 960.0 / (double) mc.options.fov().get().intValue();
+            Vec3 nearVec = camera.getNearPlane().getPointOnPlane((float) (sideSign * 0.525), -0.1F).scale(fovScale);
+            float swing = player.getAttackAnim(partialTick);
+            float swingSin = Mth.sin(Mth.sqrt(swing) * (float) Math.PI);
+            nearVec = nearVec.yRot(swingSin * 0.5F);
+            nearVec = nearVec.xRot(-swingSin * 0.7F);
+            return camPos.add(nearVec);
+        }
+
+        float bodyYawRad = Mth.lerp(partialTick, player.yBodyRotO, player.yBodyRot) * ((float) Math.PI / 180.0F);
+        double sin = Mth.sin(bodyYawRad);
+        double cos = Mth.cos(bodyYawRad);
+        float scale = player.getScale();
+        double sideOffset = sideSign * 0.35 * scale;
+        double forwardOffset = 0.45 * scale;
+        float crouchOffset = player.isCrouching() ? -0.1875F : 0.0F;
+        double baseX = Mth.lerp(partialTick, player.xo, player.getX());
+        double baseY = Mth.lerp(partialTick, player.yo, player.getY()) + player.getEyeHeight() - 0.45 * scale + crouchOffset;
+        double baseZ = Mth.lerp(partialTick, player.zo, player.getZ());
+        Vec3 handPos = new Vec3(
+                baseX - cos * sideOffset - sin * forwardOffset,
+                baseY,
+                baseZ - sin * sideOffset + cos * forwardOffset
+        );
+        return handPos.add(look.scale(0.35 * scale));
+    }
+
+    private static void drawBeamRibbon(VertexConsumer vc, Matrix4f mat, Vec3 a, Vec3 b, Vec3 side, float r, float g, float bl, float al) {
+        vc.addVertex(mat, (float) (a.x - side.x), (float) (a.y - side.y), (float) (a.z - side.z)).setColor(r, g, bl, al);
+        vc.addVertex(mat, (float) (a.x + side.x), (float) (a.y + side.y), (float) (a.z + side.z)).setColor(r, g, bl, al);
+        vc.addVertex(mat, (float) (b.x + side.x), (float) (b.y + side.y), (float) (b.z + side.z)).setColor(r, g, bl, al);
+        vc.addVertex(mat, (float) (b.x - side.x), (float) (b.y - side.y), (float) (b.z - side.z)).setColor(r, g, bl, al);
+    }
+
+    private static void drawFlareQuad(VertexConsumer vc, Matrix4f mat, Vec3 center, Vec3 right, Vec3 up, float r, float g, float bl, float al) {
+        vc.addVertex(mat, (float) (center.x - right.x - up.x), (float) (center.y - right.y - up.y), (float) (center.z - right.z - up.z)).setColor(r, g, bl, al);
+        vc.addVertex(mat, (float) (center.x + right.x - up.x), (float) (center.y + right.y - up.y), (float) (center.z + right.z - up.z)).setColor(r, g, bl, al);
+        vc.addVertex(mat, (float) (center.x + right.x + up.x), (float) (center.y + right.y + up.y), (float) (center.z + right.z + up.z)).setColor(r, g, bl, al);
+        vc.addVertex(mat, (float) (center.x - right.x + up.x), (float) (center.y - right.y + up.y), (float) (center.z - right.z + up.z)).setColor(r, g, bl, al);
+    }
+
     private static void onRegisterAdditionalModels(ModelEvent.RegisterAdditional event) {
         for (Map.Entry<ResourceId, BlockSettings> entry : NeoForgeRegistryService.getAllBlockSettings().entrySet()) {
             ResourceId blockId = entry.getKey();
@@ -282,7 +495,7 @@ public final class RevelNeoForgeClient {
             if (settings.renderer() != null) {
                 BlockEntityType<RevelBlockEntity> type = NeoForgeRegistryService.getBlockEntityType(entry.getKey());
                 if (type != null) {
-                    event.registerBlockEntityRenderer(type, ctx -> new RevelBlockEntityRenderer(settings.renderer()));
+                    event.registerBlockEntityRenderer(type, ctx -> new RevelBlockEntityRenderer(ctx, settings.renderer()));
                 }
             }
         }

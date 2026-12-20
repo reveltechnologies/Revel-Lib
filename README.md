@@ -15,8 +15,6 @@
   <a href="https://github.com/reveltechnologies/Revel-Lib/blob/common-api/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-FFE117?labelColor=252426" alt="License: GPL-3.0-or-later" /></a>
 </p>
 
----
-
 ## Overview
 
 **Revel Lib** is a cross-loader Minecraft library mod that lets mods share one unified codebase across **Forge**, **NeoForge**, and **Fabric** without repeating loader-specific work.

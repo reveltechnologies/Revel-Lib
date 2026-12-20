@@ -31,7 +31,7 @@ Revel Lib is a **library mod** and does not add standalone gameplay items or blo
 Revel Lib lets you build a complete Minecraft mod from start to finish in a single shared codebase:
 
 1. **Write Once in a Shared Project**: Keep your mod's core logic in one place without writing separate code for Forge, NeoForge, or Fabric.
-2. **Create Content & Assets Easily**: Add custom blocks, items, creative tabs, sounds, and particles, then drop your Blockbench models and textures into one folder while Revel Lib handles generating resources and loot tables automatically.
+2. **Create Content & Assets Easily**: Add custom blocks, items, creative tabs, sounds, and particles, then drop your models and textures into one folder while Revel Lib handles generating resources and loot tables automatically.
 3. **Build Rich Mechanics & Interfaces**: Create machines with saved data and custom animations, connect blocks with wires or pipes, interact with the world, and build custom menus and screens that stay synced in multiplayer.
 4. **Ship Across Loaders**: Release the same mod smoothly on **Forge**, **NeoForge**, and **Fabric** while Revel Lib bridges the differences between them underneath.
 

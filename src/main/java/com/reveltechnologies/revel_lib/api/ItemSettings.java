@@ -25,6 +25,7 @@ public final class ItemSettings {
     private final UseAnimation useAnimation;
     private final int enchantmentValue;
     private final long maxEnergy;
+    private final long craftEnergyCost;
     private final WearableSettings wearable;
     private final LaserBeamSpec laserBeam;
     private final Boolean glintOverride;
@@ -56,6 +57,7 @@ public final class ItemSettings {
         this.useAnimation = builder.useAnimation;
         this.enchantmentValue = builder.enchantmentValue;
         this.maxEnergy = builder.maxEnergy;
+        this.craftEnergyCost = builder.craftEnergyCost;
         this.wearable = builder.wearable;
         this.laserBeam = builder.laserBeam;
         this.glintOverride = builder.glintOverride;
@@ -122,6 +124,10 @@ public final class ItemSettings {
 
     public long maxEnergy() {
         return maxEnergy;
+    }
+
+    public long craftEnergyCost() {
+        return craftEnergyCost;
     }
 
     public WearableSettings wearable() {
@@ -192,6 +198,7 @@ public final class ItemSettings {
         private UseAnimation useAnimation = UseAnimation.NONE;
         private int enchantmentValue = 0;
         private long maxEnergy = 0L;
+        private long craftEnergyCost = 0L;
         private WearableSettings wearable;
         private LaserBeamSpec laserBeam;
         private Boolean glintOverride;
@@ -284,6 +291,18 @@ public final class ItemSettings {
                 throw new IllegalArgumentException("maxEnergy must be >= 0");
             }
             this.maxEnergy = maxEnergy;
+            return this;
+        }
+
+        /**
+         * Declares the energy drained from this rechargeable item when used in a crafting recipe
+         * so it remains in the crafting grid instead of being consumed.
+         */
+        public Builder craftEnergyCost(long craftEnergyCost) {
+            if (craftEnergyCost < 0L) {
+                throw new IllegalArgumentException("craftEnergyCost must be >= 0");
+            }
+            this.craftEnergyCost = craftEnergyCost;
             return this;
         }
 

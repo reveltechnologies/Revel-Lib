@@ -16,7 +16,8 @@ import java.util.Objects;
 public final class RecipeSpec {
     public enum Type {
         SHAPELESS,
-        SHAPED
+        SHAPED,
+        DYNAMIC
     }
 
     public record Ingredient(ResourceId id, boolean isTag) {
@@ -41,6 +42,7 @@ public final class RecipeSpec {
     private final List<Ingredient> ingredients;
     private final List<String> pattern;
     private final Map<Character, Ingredient> key;
+    private final DynamicRecipeHandler dynamicHandler;
 
     private RecipeSpec(
             ResourceId id,
@@ -50,11 +52,18 @@ public final class RecipeSpec {
             String group,
             List<Ingredient> ingredients,
             List<String> pattern,
-            Map<Character, Ingredient> key
+            Map<Character, Ingredient> key,
+            DynamicRecipeHandler dynamicHandler
     ) {
         this.id = Objects.requireNonNull(id, "id");
         this.type = Objects.requireNonNull(type, "type");
-        this.resultItem = Objects.requireNonNull(resultItem, "resultItem");
+        if (type == Type.DYNAMIC) {
+            this.resultItem = resultItem;
+            this.dynamicHandler = Objects.requireNonNull(dynamicHandler, "dynamicHandler");
+        } else {
+            this.resultItem = Objects.requireNonNull(resultItem, "resultItem");
+            this.dynamicHandler = dynamicHandler;
+        }
         if (resultCount < 1) {
             throw new IllegalArgumentException("resultCount must be >= 1");
         }
@@ -84,7 +93,7 @@ public final class RecipeSpec {
             List<Ingredient> ingredients
     ) {
         Objects.requireNonNull(ingredients, "ingredients");
-        return new RecipeSpec(id, Type.SHAPELESS, resultItem, resultCount, null, ingredients, List.of(), Map.of());
+        return new RecipeSpec(id, Type.SHAPELESS, resultItem, resultCount, null, ingredients, List.of(), Map.of(), null);
     }
 
     public static RecipeSpec shapeless(
@@ -114,7 +123,7 @@ public final class RecipeSpec {
     ) {
         Objects.requireNonNull(pattern, "pattern");
         Objects.requireNonNull(key, "key");
-        return new RecipeSpec(id, Type.SHAPED, resultItem, resultCount, null, List.of(), pattern, key);
+        return new RecipeSpec(id, Type.SHAPED, resultItem, resultCount, null, List.of(), pattern, key, null);
     }
 
     public static RecipeSpec shaped(
@@ -126,8 +135,12 @@ public final class RecipeSpec {
         return shaped(id, resultItem, 1, pattern, key);
     }
 
+    public static RecipeSpec dynamic(ResourceId id, DynamicRecipeHandler handler) {
+        return new RecipeSpec(id, Type.DYNAMIC, null, 1, null, List.of(), List.of(), Map.of(), handler);
+    }
+
     public RecipeSpec withGroup(String group) {
-        return new RecipeSpec(id, type, resultItem, resultCount, group, ingredients, pattern, key);
+        return new RecipeSpec(id, type, resultItem, resultCount, group, ingredients, pattern, key, dynamicHandler);
     }
 
     public ResourceId id() {
@@ -160,5 +173,9 @@ public final class RecipeSpec {
 
     public Map<Character, Ingredient> key() {
         return key;
+    }
+
+    public DynamicRecipeHandler dynamicHandler() {
+        return dynamicHandler;
     }
 }

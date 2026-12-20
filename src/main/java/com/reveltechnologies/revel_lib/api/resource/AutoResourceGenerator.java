@@ -486,6 +486,19 @@ public final class AutoResourceGenerator {
     public static Map<String, String> generateRecipeData(RecipeSpec recipe) {
         Objects.requireNonNull(recipe, "recipe");
 
+        String ns = recipe.id().namespace();
+        String path = recipe.id().path();
+        if (recipe.type() == RecipeSpec.Type.DYNAMIC) {
+            Map<String, Object> dynamicObj = new LinkedHashMap<>();
+            dynamicObj.put("type", recipe.id().toString());
+            dynamicObj.put("category", "misc");
+            String dynamicJson = MiniJson.stringify(dynamicObj);
+            Map<String, String> out = new LinkedHashMap<>();
+            out.put("data/" + ns + "/recipes/" + path + ".json", dynamicJson);
+            out.put("data/" + ns + "/recipe/" + path + ".json", dynamicJson);
+            return out;
+        }
+
         Map<String, Object> base = new LinkedHashMap<>();
         switch (recipe.type()) {
             case SHAPELESS -> {
@@ -511,6 +524,7 @@ public final class AutoResourceGenerator {
                 }
                 base.put("key", key);
             }
+            case DYNAMIC -> throw new IllegalStateException("Handled above");
         }
 
         Map<String, Object> legacy = new LinkedHashMap<>(base);
@@ -525,8 +539,6 @@ public final class AutoResourceGenerator {
         modernResult.put("count", recipe.resultCount());
         modern.put("result", modernResult);
 
-        String ns = recipe.id().namespace();
-        String path = recipe.id().path();
         Map<String, String> out = new LinkedHashMap<>();
         out.put("data/" + ns + "/recipes/" + path + ".json", MiniJson.stringify(legacy));
         out.put("data/" + ns + "/recipe/" + path + ".json", MiniJson.stringify(modern));

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/reveltechnologies/Revel-Lib/common-api/docs/images/revel_lib_banner.png" alt="Revel Lib" width="460" />
+  <a name="revel-lib-banner"><img src="https://raw.githubusercontent.com/reveltechnologies/Revel-Lib/common-api/docs/images/revel_lib_banner.png" alt="Revel Lib" width="460" /></a>
 </p>
 
 <p align="center">
@@ -11,6 +11,7 @@
   <a href="https://www.curseforge.com/minecraft/mc-mods/revel-lib"><img src="https://img.shields.io/curseforge/dt/1877211?label=CurseForge&color=FFE117&labelColor=252426&logo=curseforge&logoColor=FFE117" alt="CurseForge Downloads" /></a>
   <a href="https://github.com/reveltechnologies/Revel-Lib/wiki"><img src="https://img.shields.io/badge/Docs-Wiki-FFE117?labelColor=252426" alt="Documentation Wiki" /></a>
   <a href="https://github.com/reveltechnologies/Revel-Lib/issues"><img src="https://img.shields.io/github/issues/reveltechnologies/Revel-Lib?label=Issues&color=FFE117&labelColor=252426" alt="GitHub Issues" /></a>
+  <a href="https://discord.gg/WE4vFTRwcV"><img src="https://img.shields.io/discord/1496883883243733156?label=Discord&color=FFE117&labelColor=252426&logo=discord&logoColor=FFE117" alt="Discord" /></a>
   <a href="https://github.com/reveltechnologies/Revel-Lib/blob/common-api/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-FFE117?labelColor=252426" alt="License: GPL-3.0-or-later" /></a>
 </p>
 
@@ -46,6 +47,7 @@ Follow the [Getting Started guide](https://github.com/reveltechnologies/Revel-Li
 - **Wiki (Docs):** [GitHub Wiki](https://github.com/reveltechnologies/Revel-Lib/wiki)
 - **Source:** [GitHub Repository](https://github.com/reveltechnologies/Revel-Lib)
 - **Issues:** [GitHub Issues](https://github.com/reveltechnologies/Revel-Lib/issues)
+- **Discord:** [Join our Discord](https://discord.gg/WE4vFTRwcV)
 
 ## License
 

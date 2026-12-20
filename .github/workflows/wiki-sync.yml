@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'docs/**'
+      - '!docs/images/**'
   workflow_dispatch:
 
 concurrency:
@@ -46,7 +47,7 @@ jobs:
       - name: Sync and Push
         if: steps.check-wiki.outputs.has_wiki == 'true'
         run: |
-          rsync -av --delete --exclude '.git' main-repo/docs/ wiki-repo/
+          rsync -av --delete --exclude '.git' --exclude 'images/' main-repo/docs/ wiki-repo/
 
           cd wiki-repo
           git config --local user.email "action@github.com"

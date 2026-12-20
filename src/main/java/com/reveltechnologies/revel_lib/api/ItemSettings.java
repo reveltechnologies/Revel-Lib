@@ -4,6 +4,7 @@ import com.reveltechnologies.revel_lib.api.item.FoodProperties;
 import com.reveltechnologies.revel_lib.api.item.ItemBehavior;
 import com.reveltechnologies.revel_lib.api.item.ItemModelSpec;
 import com.reveltechnologies.revel_lib.api.item.ItemRarity;
+import com.reveltechnologies.revel_lib.api.item.ItemTooltipProvider;
 import com.reveltechnologies.revel_lib.api.item.LaserBeamSpec;
 import com.reveltechnologies.revel_lib.api.item.UseAnimation;
 import com.reveltechnologies.revel_lib.api.item.WearableSettings;
@@ -30,6 +31,7 @@ public final class ItemSettings {
     private final LaserBeamSpec laserBeam;
     private final Boolean glintOverride;
     private final List<String> tooltipKeys;
+    private final ItemTooltipProvider tooltipProvider;
     private final List<ResourceId> itemTags;
     private final ResourceId creativeTab;
     private final ItemModelSpec model;
@@ -62,6 +64,7 @@ public final class ItemSettings {
         this.laserBeam = builder.laserBeam;
         this.glintOverride = builder.glintOverride;
         this.tooltipKeys = List.copyOf(builder.tooltipKeys);
+        this.tooltipProvider = builder.tooltipProvider;
         this.itemTags = List.copyOf(builder.itemTags);
         this.creativeTab = builder.creativeTab;
         this.model = builder.model;
@@ -146,6 +149,10 @@ public final class ItemSettings {
         return tooltipKeys;
     }
 
+    public ItemTooltipProvider tooltipProvider() {
+        return tooltipProvider;
+    }
+
     public List<ResourceId> itemTags() {
         return itemTags;
     }
@@ -203,6 +210,7 @@ public final class ItemSettings {
         private LaserBeamSpec laserBeam;
         private Boolean glintOverride;
         private final List<String> tooltipKeys = new ArrayList<>();
+        private ItemTooltipProvider tooltipProvider;
         private final List<ResourceId> itemTags = new ArrayList<>();
         private ResourceId creativeTab;
         private ItemModelSpec model;
@@ -334,6 +342,11 @@ public final class ItemSettings {
             if (keys != null) {
                 keys.forEach(this::addTooltipKey);
             }
+            return this;
+        }
+
+        public Builder tooltipProvider(ItemTooltipProvider tooltipProvider) {
+            this.tooltipProvider = tooltipProvider;
             return this;
         }
 

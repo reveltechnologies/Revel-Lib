@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.0.7]
+
+### Added
+- **Dynamic Segmented Item Tooltips**: Added `ItemTooltipLine` (with `energyBar(stored, capacity, barWidth)` and `energyReadout(stored, capacity)` helpers), `ItemTooltipProvider`, and `ItemSettings.Builder.tooltipProvider(...)` for rendering live color-coded `[||||||||||||||||||||||||||||||]` energy bars and numeric readouts on rechargeable items.
+
 ## [1.0.0.6]
 
 ### Added

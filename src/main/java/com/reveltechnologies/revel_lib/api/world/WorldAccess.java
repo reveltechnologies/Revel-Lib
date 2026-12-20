@@ -9,6 +9,7 @@ import com.reveltechnologies.revel_lib.api.block.BlockStateSnapshot;
 import com.reveltechnologies.revel_lib.api.blockentity.BlockEntityInstance;
 import com.reveltechnologies.revel_lib.api.item.EquipmentSlot;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -128,5 +129,16 @@ public interface WorldAccess {
 
     default Optional<EquipmentSlot> getArmorSlot(ResourceId itemId) {
         return Optional.empty();
+    }
+
+    default List<EntitySnapshot> findLivingEntities(Vec3 min, Vec3 max) {
+        return List.of();
+    }
+
+    default boolean damageEntity(int entityId, ResourceId damageType, float amount, int flashColorRgb) {
+        return false;
+    }
+
+    default void spawnElectricArc(Vec3 from, Vec3 to, int colorRgb, float width, int durationTicks) {
     }
 }

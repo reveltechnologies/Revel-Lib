@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 - **Dynamic Segmented Item Tooltips**: Added `ItemTooltipLine` (with `energyBar(stored, capacity, barWidth)` and `energyReadout(stored, capacity)` helpers), `ItemTooltipProvider`, and `ItemSettings.Builder.tooltipProvider(...)` for rendering live color-coded `[||||||||||||||||||||||||||||||]` energy bars and numeric readouts on rechargeable items.
 - **Waterlogging & Neighbor Connection Flags**: Added `waterloggable(boolean)` / `waterloggable()` and `connectableByNeighbors(boolean)` on `BlockSettings.Builder` (allowing non-solid/holographic blocks to support waterlogging and prevent other blocks like fences, walls, and panes from attaching to them).
 - **Directional Redstone Output**: Added `RedstoneOutputProvider` and `BlockSettings.Builder.redstoneOutput(...)` for blocks that emit sided redstone signals (`0..15`).
+- **Electric Damage, Arcs & Entity Queries**: Added `Vec3.subtract(Vec3)`, `EntitySnapshot`, `WorldAccess.findLivingEntities(min, max)`, `WorldAccess.damageEntity(entityId, damageType, amount, flashColorRgb)` (supporting custom electric-blue hurt flashes), and `WorldAccess.spawnElectricArc(from, to, colorRgb, width, durationTicks)`.
 
 ## [1.0.0.6]
 

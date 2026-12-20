@@ -2,15 +2,20 @@ name: Sync Releases with CHANGELOG.md
 
 on:
   push:
-    paths:
-      - 'CHANGELOG.md'
+    branches:
+      - '**'
   workflow_dispatch:
+
+concurrency:
+  group: sync-releases
+  cancel-in-progress: false
 
 permissions:
   contents: write
 
 jobs:
   sync-releases:
+    if: github.event_name == 'workflow_dispatch' || (github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch)
     runs-on: ubuntu-latest
 
     steps:
@@ -22,51 +27,156 @@ jobs:
       - name: Sync GitHub Releases from CHANGELOG.md
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
           REPO_URL: https://github.com/${{ github.repository }}
         run: |
-          mapfile -t VERSIONS < <(grep -E '^## \[[^]]+\]' CHANGELOG.md | sed -E 's/^## \[([^]]+)\].*/\1/')
+          if [ ! -f "CHANGELOG.md" ]; then
+            echo "CHANGELOG.md not found. Exiting."
+            exit 0
+          fi
 
-          for i in "${!VERSIONS[@]}"; do
-            VERSION="${VERSIONS[$i]}"
-            NEXT_INDEX=$((i + 1))
-            PREV_VERSION=""
-            if [ "$NEXT_INDEX" -lt "${#VERSIONS[@]}" ]; then
-              PREV_VERSION="${VERSIONS[$NEXT_INDEX]}"
-            fi
+          python3 - << 'EOF'
+          import json
+          import os
+          import re
+          import subprocess
 
-            NOTES=$(awk -v ver="$VERSION" '
-              $0 ~ "^## \\[" ver "\\]" { found=1; next }
-              found && /^## \[/ { exit }
-              found { print }
-            ' CHANGELOG.md)
+          repo = os.environ.get("REPO")
+          repo_url = os.environ.get("REPO_URL")
 
-            {
-              echo "$NOTES"
-              echo ""
-              if [ -n "$PREV_VERSION" ]; then
-                echo "**Full Changelog**: ${REPO_URL}/compare/v${PREV_VERSION}...v${VERSION}"
-                echo ""
-              fi
-              echo "---"
-              echo "### Links"
-              echo "- **Package (v${VERSION}):** https://github.com/reveltechnologies/Revel-Lib/packages/3471382?version=${VERSION}"
-              echo "- **Wiki (Docs):** https://github.com/reveltechnologies/Revel-Lib/wiki"
-              echo "- **Source:** https://github.com/reveltechnologies/Revel-Lib"
-              echo "- **Issues:** https://github.com/reveltechnologies/Revel-Lib/issues"
-              echo "- **Modrinth:** https://modrinth.com/mod/revel-lib"
-              echo "- **CurseForge:** https://www.curseforge.com/minecraft/mc-mods/revel-lib"
-            } > release_notes.md
+          with open("CHANGELOG.md", "r", encoding="utf-8") as f:
+              content = f.read()
 
-            if gh release view "v${VERSION}" >/dev/null 2>&1; then
-              echo "Updating release v${VERSION}..."
-              gh release edit "v${VERSION}" \
-                --title "v${VERSION}" \
-                --notes-file release_notes.md
-            else
-              echo "Creating release v${VERSION}..."
-              gh release create "v${VERSION}" \
-                --title "v${VERSION}" \
-                --notes-file release_notes.md \
-                --target "${{ github.ref_name }}"
-            fi
-          done
+          pattern = r'^##\s+\[([^\]]+)\][^\n]*'
+          matches = list(re.finditer(pattern, content, flags=re.MULTILINE))
+
+          if not matches:
+              print("No version sections found in CHANGELOG.md.")
+              exit(0)
+
+          sections = []
+          for i, match in enumerate(matches):
+              ver = match.group(1)
+              start_pos = match.end()
+              end_pos = matches[i + 1].start() if i + 1 < len(matches) else len(content)
+              body = content[start_pos:end_pos].strip()
+              sections.append((ver, body))
+
+          # Fetch all existing releases from GitHub (paginated, with full metadata)
+          res = subprocess.run(
+              [
+                  "gh", "api", "--paginate",
+                  f"repos/{repo}/releases?per_page=100",
+                  "--jq", ".[] | {tag_name, name, body}"
+              ],
+              check=True,
+              capture_output=True,
+              text=True
+          )
+          existing_releases = [
+              json.loads(line)
+              for line in res.stdout.splitlines()
+              if line.strip()
+          ]
+          existing_tags = {r["tag_name"]: r for r in existing_releases if r.get("tag_name")}
+
+          def normalize_text(text):
+              return (text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+
+          head_sha = subprocess.run(
+              ["git", "rev-parse", "HEAD"],
+              check=True,
+              capture_output=True,
+              text=True
+          ).stdout.strip()
+
+          created_count = 0
+          updated_count = 0
+          retagged_count = 0
+          skipped_count = 0
+
+          for i, (ver, body) in enumerate(sections):
+              tag = f"v{ver}"
+              prev_ver = sections[i + 1][0] if i + 1 < len(sections) else None
+
+              notes_parts = [body]
+              if prev_ver:
+                  notes_parts.append(f"**Full Changelog**: {repo_url}/compare/v{prev_ver}...v{ver}")
+              notes_parts.append(
+                  "---\n"
+                  "### Links\n"
+                  f"- **Package (v{ver}):** https://github.com/reveltechnologies/Revel-Lib/packages/3471382?version={ver}\n"
+                  "- **Wiki (Docs):** https://github.com/reveltechnologies/Revel-Lib/wiki\n"
+                  "- **Source:** https://github.com/reveltechnologies/Revel-Lib\n"
+                  "- **Issues:** https://github.com/reveltechnologies/Revel-Lib/issues\n"
+                  "- **Modrinth:** https://modrinth.com/mod/revel-lib\n"
+                  "- **CurseForge:** https://www.curseforge.com/minecraft/mc-mods/revel-lib"
+              )
+              release_notes = "\n\n".join(notes_parts)
+
+              if tag in existing_tags:
+                  existing = existing_tags[tag]
+                  changed_fields = []
+                  if (existing.get("name") or "").strip() != tag:
+                      changed_fields.append("title")
+                  if normalize_text(existing.get("body")) != normalize_text(release_notes):
+                      changed_fields.append("notes")
+
+                  tag_moved = False
+                  if i == 0:
+                      tag_res = subprocess.run(
+                          ["git", "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}"],
+                          capture_output=True,
+                          text=True
+                      )
+                      current_tag_sha = tag_res.stdout.strip() if tag_res.returncode == 0 else None
+                      if current_tag_sha != head_sha:
+                          print(f"Moving latest release tag {tag} to {head_sha[:7]} (was {current_tag_sha[:7] if current_tag_sha else 'unknown'})")
+                          try:
+                              subprocess.run(["git", "tag", "-f", tag, head_sha], check=True)
+                              subprocess.run(["git", "push", "--force", "origin", f"refs/tags/{tag}"], check=True)
+                              tag_moved = True
+                              retagged_count += 1
+                          except subprocess.CalledProcessError as e:
+                              print(f"Warning: could not move tag {tag} (may be restricted by tag protection rules): {e}")
+
+                  if not changed_fields:
+                      if not tag_moved:
+                          skipped_count += 1
+                      continue
+
+                  notes_file = f"/tmp/release_notes_{ver}.txt"
+                  with open(notes_file, "w", encoding="utf-8") as nf:
+                      nf.write(release_notes)
+
+                  print(f"Updating existing release {tag} (changed: {', '.join(changed_fields)})")
+                  subprocess.run(
+                      [
+                          "gh", "release", "edit", tag,
+                          "--repo", repo,
+                          "--title", tag,
+                          "--notes-file", notes_file
+                      ],
+                      check=True
+                  )
+                  updated_count += 1
+              else:
+                  notes_file = f"/tmp/release_notes_{ver}.txt"
+                  with open(notes_file, "w", encoding="utf-8") as nf:
+                      nf.write(release_notes)
+
+                  print(f"Creating release {tag}...")
+                  subprocess.run(
+                      [
+                          "gh", "release", "create", tag,
+                          "--repo", repo,
+                          "--title", tag,
+                          "--notes-file", notes_file,
+                          "--target", head_sha
+                      ],
+                      check=True
+                  )
+                  created_count += 1
+
+          print(f"Release sync summary: {created_count} created, {updated_count} updated, {retagged_count} retagged, {skipped_count} unchanged (skipped).")
+          EOF

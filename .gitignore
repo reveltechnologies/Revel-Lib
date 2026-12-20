@@ -13,15 +13,15 @@ replay_pid*.log
 *.hprof
 
 # Minecraft / Forge / NeoForge
-run/
-runs/
-logs/
-crash-reports/
-saves/
-mods/
-config/
-resourcepacks/
-shaderpacks/
+/run/
+/runs/
+/logs/
+/crash-reports/
+/saves/
+/mods/
+/config/
+/resourcepacks/
+/shaderpacks/
 
 # IDEs
 .idea/

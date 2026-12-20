@@ -1,4 +1,4 @@
-package com.reveltechnologies.revel_lib.api.resource;
+﻿package com.reveltechnologies.revel_lib.api.resource;
 
 import com.reveltechnologies.revel_lib.api.ItemSettings;
 import com.reveltechnologies.revel_lib.api.ResourceId;
@@ -76,7 +76,6 @@ public final class AutoResourceGenerator {
                 Map<String, Object> raw = MiniJson.parseObject(rawBlockbenchJson);
                 String textureRef = bb.textureId().toString();
 
-                // 1. Static block model (baseGroup if set, otherwise all elements)
                 Set<Integer> baseIndices = bb.baseGroup() != null
                         ? resolveGroupElementIndices(raw, bb.baseGroup())
                         : null;
@@ -92,7 +91,6 @@ public final class AutoResourceGenerator {
                     out.put("assets/" + ns + "/models/block/" + path + ".json", MiniJson.stringify(baseModel));
                 }
 
-                // 2. Named dynamic part sub-models for BlockEntityRenderer
                 for (BlockbenchModelSpec.PartGroup part : bb.partGroups()) {
                     Set<Integer> partIndices = resolveGroupElementIndices(raw, part.groupName());
                     Map<String, Object> partModel = buildModelSubset(raw, textureRef, partIndices, part.stripRotations(), false);
@@ -109,7 +107,6 @@ public final class AutoResourceGenerator {
                     }
                 }
 
-                // 3. Blockstate JSON
                 if (bb.autoBlockState()) {
                     if (bb.stateTextureProperty() != null && !bb.stateTextures().isEmpty()) {
                         out.put("assets/" + ns + "/blockstates/" + path + ".json",
@@ -120,7 +117,6 @@ public final class AutoResourceGenerator {
                     }
                 }
 
-                // 4. Item model JSON (all elements combined + Blockbench display transforms, 1.20.1-safe angles)
                 if (bb.autoItemModel() && settings.registerBlockItem()) {
                     Map<String, Object> itemModel = buildModelSubset(raw, textureRef, null, false, true);
                     out.put("assets/" + ns + "/models/item/" + path + ".json", MiniJson.stringify(itemModel));
@@ -915,7 +911,6 @@ public final class AutoResourceGenerator {
             model.put("texture_size", raw.get("texture_size"));
         }
 
-        // Rewrite all texture keys from Blockbench export to point to our unified texture
         Map<String, Object> textures = new LinkedHashMap<>();
         if (raw.get("textures") instanceof Map<?, ?> rawTex) {
             for (Object key : rawTex.keySet()) {
@@ -926,7 +921,6 @@ public final class AutoResourceGenerator {
         textures.putIfAbsent("particle", unifiedTextureRef);
         model.put("textures", textures);
 
-        // Filter & sanitize elements
         List<Object> outElements = new ArrayList<>();
         if (raw.get("elements") instanceof List<?> rawElements) {
             for (int i = 0; i < rawElements.size(); i++) {
@@ -967,7 +961,6 @@ public final class AutoResourceGenerator {
             if (angleObj instanceof Number n) {
                 double angle = n.doubleValue();
                 if (!isStandardMinecraftAngle(angle)) {
-                    // Strip non-22.5° angles (e.g. -12.5°) so 1.20.1 model loading never crashes
                     copy.remove("rotation");
                 }
             }

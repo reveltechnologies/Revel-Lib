@@ -24,6 +24,7 @@ public final class BlockSettings {
     private final ToIntFunction<BlockStateSnapshot> tintProvider;
     private final BlockTintProvider blockTintProvider;
     private final BiPredicate<BlockStateSnapshot, Direction> redstoneConnectSides;
+    private final RedstoneOutputProvider redstoneOutputProvider;
     private final float friction;
     private final float speedFactor;
     private final float jumpFactor;
@@ -33,6 +34,8 @@ public final class BlockSettings {
     private final boolean ignitedByLava;
     private final boolean randomTicks;
     private final boolean attractsLightning;
+    private final boolean waterloggable;
+    private final boolean connectableByNeighbors;
     private final boolean dynamicShape;
     private final Integer mapColorRgb;
     private final PushReaction pushReaction;
@@ -68,6 +71,7 @@ public final class BlockSettings {
         this.tintProvider = builder.tintProvider;
         this.blockTintProvider = builder.blockTintProvider;
         this.redstoneConnectSides = builder.redstoneConnectSides;
+        this.redstoneOutputProvider = builder.redstoneOutputProvider;
         this.friction = builder.friction;
         this.speedFactor = builder.speedFactor;
         this.jumpFactor = builder.jumpFactor;
@@ -77,6 +81,8 @@ public final class BlockSettings {
         this.ignitedByLava = builder.ignitedByLava;
         this.randomTicks = builder.randomTicks;
         this.attractsLightning = builder.attractsLightning;
+        this.waterloggable = builder.waterloggable;
+        this.connectableByNeighbors = builder.connectableByNeighbors;
         this.dynamicShape = builder.dynamicShape;
         this.mapColorRgb = builder.mapColorRgb;
         this.pushReaction = builder.pushReaction;
@@ -148,6 +154,14 @@ public final class BlockSettings {
 
     public BiPredicate<BlockStateSnapshot, Direction> redstoneConnectSides() {
         return redstoneConnectSides;
+    }
+
+    public RedstoneOutputProvider redstoneOutputProvider() {
+        return redstoneOutputProvider;
+    }
+
+    public boolean hasRedstoneOutput() {
+        return redstoneOutputProvider != null;
     }
 
     public float friction() {
@@ -282,6 +296,14 @@ public final class BlockSettings {
         return attractsLightning;
     }
 
+    public boolean waterloggable() {
+        return waterloggable;
+    }
+
+    public boolean connectableByNeighbors() {
+        return connectableByNeighbors;
+    }
+
     public static final class Builder {
         private float destroyTime = 1.5f;
         private float explosionResistance = 6.0f;
@@ -293,6 +315,7 @@ public final class BlockSettings {
         private ToIntFunction<BlockStateSnapshot> tintProvider;
         private BlockTintProvider blockTintProvider;
         private BiPredicate<BlockStateSnapshot, Direction> redstoneConnectSides;
+        private RedstoneOutputProvider redstoneOutputProvider;
         private float friction = 0.6f;
         private float speedFactor = 1.0f;
         private float jumpFactor = 1.0f;
@@ -302,6 +325,8 @@ public final class BlockSettings {
         private boolean ignitedByLava = false;
         private boolean randomTicks = false;
         private boolean attractsLightning = false;
+        private boolean waterloggable = false;
+        private boolean connectableByNeighbors = true;
         private boolean dynamicShape = false;
         private Integer mapColorRgb;
         private PushReaction pushReaction = PushReaction.NORMAL;
@@ -394,6 +419,11 @@ public final class BlockSettings {
 
         public Builder redstoneConnectSides(BiPredicate<BlockStateSnapshot, Direction> redstoneConnectSides) {
             this.redstoneConnectSides = redstoneConnectSides;
+            return this;
+        }
+
+        public Builder redstoneOutput(RedstoneOutputProvider redstoneOutputProvider) {
+            this.redstoneOutputProvider = redstoneOutputProvider;
             return this;
         }
 
@@ -644,6 +674,20 @@ public final class BlockSettings {
 
         public Builder attractsLightning() {
             return attractsLightning(true);
+        }
+
+        public Builder waterloggable(boolean waterloggable) {
+            this.waterloggable = waterloggable;
+            return this;
+        }
+
+        public Builder waterloggable() {
+            return waterloggable(true);
+        }
+
+        public Builder connectableByNeighbors(boolean connectableByNeighbors) {
+            this.connectableByNeighbors = connectableByNeighbors;
+            return this;
         }
 
         public Builder connection(BlockConnectionSpec connectionSpec) {

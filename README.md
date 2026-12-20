@@ -7,21 +7,11 @@
 </p>
 
 <p align="center">
-  <a href="https://modrinth.com/mod/revel-lib">
-    <img src="https://img.shields.io/modrinth/dt/revel-lib?label=Modrinth&color=FFE117&labelColor=252426&logo=modrinth&logoColor=FFE117" alt="Modrinth Downloads" />
-  </a>
-  <a href="https://www.curseforge.com/minecraft/mc-mods/revel-lib">
-    <img src="https://img.shields.io/curseforge/dt/1877211?label=CurseForge&color=FFE117&labelColor=252426&logo=curseforge&logoColor=FFE117" alt="CurseForge Downloads" />
-  </a>
-  <a href="https://github.com/reveltechnologies/Revel-Lib/wiki">
-    <img src="https://img.shields.io/badge/Docs-Wiki-FFE117?labelColor=252426" alt="Documentation Wiki" />
-  </a>
-  <a href="https://github.com/reveltechnologies/Revel-Lib/issues">
-    <img src="https://img.shields.io/github/issues/reveltechnologies/Revel-Lib?label=Issues&color=FFE117&labelColor=252426" alt="GitHub Issues" />
-  </a>
-  <a href="https://github.com/reveltechnologies/Revel-Lib/blob/common-api/LICENSE">
-    <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-FFE117?labelColor=252426" alt="License: GPL-3.0-or-later" />
-  </a>
+  <a href="https://modrinth.com/mod/revel-lib"><img src="https://img.shields.io/modrinth/dt/revel-lib?label=Modrinth&color=FFE117&labelColor=252426&logo=modrinth&logoColor=FFE117" alt="Modrinth Downloads" /></a>
+  <a href="https://www.curseforge.com/minecraft/mc-mods/revel-lib"><img src="https://img.shields.io/curseforge/dt/1877211?label=CurseForge&color=FFE117&labelColor=252426&logo=curseforge&logoColor=FFE117" alt="CurseForge Downloads" /></a>
+  <a href="https://github.com/reveltechnologies/Revel-Lib/wiki"><img src="https://img.shields.io/badge/Docs-Wiki-FFE117?labelColor=252426" alt="Documentation Wiki" /></a>
+  <a href="https://github.com/reveltechnologies/Revel-Lib/issues"><img src="https://img.shields.io/github/issues/reveltechnologies/Revel-Lib?label=Issues&color=FFE117&labelColor=252426" alt="GitHub Issues" /></a>
+  <a href="https://github.com/reveltechnologies/Revel-Lib/blob/common-api/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-FFE117?labelColor=252426" alt="License: GPL-3.0-or-later" /></a>
 </p>
 
 ---

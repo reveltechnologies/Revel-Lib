@@ -479,6 +479,54 @@ public final class AutoResourceGenerator {
     }
 
     /**
+     * Synthesizes dual-version Minecraft 1.20.1 ({@code tags/items/}) and 1.21.1
+     * ({@code tags/item/}) JSON files for a single {@link ItemTagSpec}, including nested and
+     * optional ({@code required: false}) tag/item entries.
+     */
+    public static Map<String, String> generateItemTagData(ItemTagSpec spec) {
+        return generateItemTagData(List.of(Objects.requireNonNull(spec, "spec")));
+    }
+
+    /**
+     * Synthesizes dual-version item tag JSONs for a batch of {@link ItemTagSpec}s, merging
+     * entries that target the same tag ID.
+     */
+    public static Map<String, String> generateItemTagData(List<ItemTagSpec> specs) {
+        Objects.requireNonNull(specs, "specs");
+        Map<ResourceId, Set<ItemTagSpec.Entry>> grouped = new LinkedHashMap<>();
+        for (ItemTagSpec spec : specs) {
+            Objects.requireNonNull(spec, "spec");
+            grouped.computeIfAbsent(spec.tagId(), ignored -> new LinkedHashSet<>()).addAll(spec.entries());
+        }
+
+        Map<String, String> out = new LinkedHashMap<>();
+        for (Map.Entry<ResourceId, Set<ItemTagSpec.Entry>> entry : grouped.entrySet()) {
+            List<Object> values = new ArrayList<>();
+            for (ItemTagSpec.Entry e : entry.getValue()) {
+                String ref = (e.isTag() ? "#" : "") + e.id().toString();
+                if (e.required()) {
+                    values.add(ref);
+                } else {
+                    Map<String, Object> opt = new LinkedHashMap<>();
+                    opt.put("id", ref);
+                    opt.put("required", false);
+                    values.add(opt);
+                }
+            }
+            Map<String, Object> tagJson = new LinkedHashMap<>();
+            tagJson.put("replace", false);
+            tagJson.put("values", values);
+            String json = MiniJson.stringify(tagJson);
+
+            String ns = entry.getKey().namespace();
+            String path = entry.getKey().path();
+            out.put("data/" + ns + "/tags/items/" + path + ".json", json);
+            out.put("data/" + ns + "/tags/item/" + path + ".json", json);
+        }
+        return out;
+    }
+
+    /**
      * Synthesizes dual-version Minecraft 1.20.1 ({@code data/<ns>/recipes/<path>.json}, result
      * key {@code "item"}) and 1.21.1 ({@code data/<ns>/recipe/<path>.json}, result key
      * {@code "id"}) JSON files for a single {@link RecipeSpec}.
@@ -525,6 +573,26 @@ public final class AutoResourceGenerator {
                 base.put("key", key);
             }
             case DYNAMIC -> throw new IllegalStateException("Handled above");
+            case SMELTING, BLASTING -> {
+                base.put("type", recipe.type() == RecipeSpec.Type.SMELTING ? "minecraft:smelting" : "minecraft:blasting");
+                if (recipe.group() != null && !recipe.group().isBlank()) {
+                    base.put("group", recipe.group());
+                }
+                base.put("ingredient", ingredientToJson(recipe.cookingIngredient()));
+                base.put("experience", recipe.experience());
+                base.put("cookingtime", recipe.cookingTime());
+
+                Map<String, Object> legacyCook = new LinkedHashMap<>(base);
+                legacyCook.put("result", recipe.resultItem().toString());
+
+                Map<String, Object> modernCook = new LinkedHashMap<>(base);
+                modernCook.put("result", Map.of("id", recipe.resultItem().toString()));
+
+                Map<String, String> out = new LinkedHashMap<>();
+                out.put("data/" + ns + "/recipes/" + path + ".json", MiniJson.stringify(legacyCook));
+                out.put("data/" + ns + "/recipe/" + path + ".json", MiniJson.stringify(modernCook));
+                return out;
+            }
         }
 
         Map<String, Object> legacy = new LinkedHashMap<>(base);
@@ -553,6 +621,79 @@ public final class AutoResourceGenerator {
         Map<String, String> out = new LinkedHashMap<>();
         for (RecipeSpec recipe : recipes) {
             out.putAll(generateRecipeData(recipe));
+        }
+        return out;
+    }
+
+    /**
+     * Synthesizes configured feature, placed feature, and Forge/NeoForge biome modifier JSONs for
+     * an {@link OreGenerationSpec}.
+     */
+    public static Map<String, String> generateOreWorldgenData(OreGenerationSpec spec) {
+        Objects.requireNonNull(spec, "spec");
+        String ns = spec.id().namespace();
+        String path = spec.id().path();
+        String featureId = spec.id().toString();
+
+        List<Map<String, Object>> targets = new ArrayList<>();
+        targets.add(Map.of(
+                "target", Map.of("predicate_type", "minecraft:tag_match", "tag", "minecraft:stone_ore_replaceables"),
+                "state", Map.of("Name", spec.stoneOreBlock().toString())
+        ));
+        if (spec.deepslateOreBlock() != null) {
+            targets.add(Map.of(
+                    "target", Map.of("predicate_type", "minecraft:tag_match", "tag", "minecraft:deepslate_ore_replaceables"),
+                    "state", Map.of("Name", spec.deepslateOreBlock().toString())
+            ));
+        }
+
+        Map<String, Object> configured = new LinkedHashMap<>();
+        configured.put("type", "minecraft:ore");
+        configured.put("config", Map.of(
+                "size", spec.veinSize(),
+                "discard_chance_on_air_exposure", 0.0,
+                "targets", targets
+        ));
+
+        Map<String, Object> height = new LinkedHashMap<>();
+        height.put("type", spec.triangleDistribution() ? "minecraft:trapezoid" : "minecraft:uniform");
+        height.put("min_inclusive", Map.of("absolute", spec.minY()));
+        height.put("max_inclusive", Map.of("absolute", spec.maxY()));
+
+        Map<String, Object> placed = new LinkedHashMap<>();
+        placed.put("feature", featureId);
+        placed.put("placement", List.of(
+                Map.of("type", "minecraft:count", "count", spec.veinsPerChunk()),
+                Map.of("type", "minecraft:in_square"),
+                Map.of("type", "minecraft:height_range", "height", height),
+                Map.of("type", "minecraft:biome")
+        ));
+
+        Map<String, Object> forgeMod = new LinkedHashMap<>();
+        forgeMod.put("type", "forge:add_features");
+        forgeMod.put("biomes", spec.biomeTag());
+        forgeMod.put("features", featureId);
+        forgeMod.put("step", "underground_ores");
+
+        Map<String, Object> neoForgeMod = new LinkedHashMap<>();
+        neoForgeMod.put("type", "neoforge:add_features");
+        neoForgeMod.put("biomes", spec.biomeTag());
+        neoForgeMod.put("features", featureId);
+        neoForgeMod.put("step", "underground_ores");
+
+        Map<String, String> out = new LinkedHashMap<>();
+        out.put("data/" + ns + "/worldgen/configured_feature/" + path + ".json", MiniJson.stringify(configured));
+        out.put("data/" + ns + "/worldgen/placed_feature/" + path + ".json", MiniJson.stringify(placed));
+        out.put("data/" + ns + "/forge/biome_modifier/" + path + ".json", MiniJson.stringify(forgeMod));
+        out.put("data/" + ns + "/neoforge/biome_modifier/" + path + ".json", MiniJson.stringify(neoForgeMod));
+        return out;
+    }
+
+    public static Map<String, String> generateOreWorldgenData(List<OreGenerationSpec> specs) {
+        Objects.requireNonNull(specs, "specs");
+        Map<String, String> out = new LinkedHashMap<>();
+        for (OreGenerationSpec spec : specs) {
+            out.putAll(generateOreWorldgenData(spec));
         }
         return out;
     }

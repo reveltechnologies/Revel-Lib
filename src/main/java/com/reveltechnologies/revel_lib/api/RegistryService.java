@@ -2,11 +2,14 @@ package com.reveltechnologies.revel_lib.api;
 
 import com.reveltechnologies.revel_lib.api.block.BlockSettings;
 import com.reveltechnologies.revel_lib.api.blockentity.BlockEntityTypeSettings;
+import com.reveltechnologies.revel_lib.api.compat.RecipeViewerInfoSpec;
 import com.reveltechnologies.revel_lib.api.hud.HudOverlayProvider;
 import com.reveltechnologies.revel_lib.api.item.CreativeTabEntry;
 import com.reveltechnologies.revel_lib.api.item.CreativeTabSettings;
 import com.reveltechnologies.revel_lib.api.media.ParticleSettings;
 import com.reveltechnologies.revel_lib.api.media.SoundEventSettings;
+import com.reveltechnologies.revel_lib.api.resource.ItemTagSpec;
+import com.reveltechnologies.revel_lib.api.resource.OreGenerationSpec;
 import com.reveltechnologies.revel_lib.api.resource.RecipeSpec;
 import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
 
@@ -102,5 +105,17 @@ public interface RegistryService {
 
     default void registerRecipe(RecipeSpec recipe) {
         throw new UnsupportedOperationException("registerRecipe is not implemented by this platform adapter yet.");
+    }
+
+    default void registerOreGeneration(OreGenerationSpec spec) {
+        throw new UnsupportedOperationException("registerOreGeneration is not implemented by this platform adapter yet.");
+    }
+
+    default void registerItemTag(ItemTagSpec spec) {
+        throw new UnsupportedOperationException("registerItemTag is not implemented by this platform adapter yet.");
+    }
+
+    default void registerRecipeViewerInfo(RecipeViewerInfoSpec spec) {
+        throw new UnsupportedOperationException("registerRecipeViewerInfo is not implemented by this platform adapter yet.");
     }
 }

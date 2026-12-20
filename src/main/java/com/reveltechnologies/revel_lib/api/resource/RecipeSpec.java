@@ -17,7 +17,9 @@ public final class RecipeSpec {
     public enum Type {
         SHAPELESS,
         SHAPED,
-        DYNAMIC
+        DYNAMIC,
+        SMELTING,
+        BLASTING
     }
 
     public record Ingredient(ResourceId id, boolean isTag) {
@@ -43,6 +45,9 @@ public final class RecipeSpec {
     private final List<String> pattern;
     private final Map<Character, Ingredient> key;
     private final DynamicRecipeHandler dynamicHandler;
+    private final Ingredient cookingIngredient;
+    private final float experience;
+    private final int cookingTime;
 
     private RecipeSpec(
             ResourceId id,
@@ -53,7 +58,10 @@ public final class RecipeSpec {
             List<Ingredient> ingredients,
             List<String> pattern,
             Map<Character, Ingredient> key,
-            DynamicRecipeHandler dynamicHandler
+            DynamicRecipeHandler dynamicHandler,
+            Ingredient cookingIngredient,
+            float experience,
+            int cookingTime
     ) {
         this.id = Objects.requireNonNull(id, "id");
         this.type = Objects.requireNonNull(type, "type");
@@ -72,6 +80,9 @@ public final class RecipeSpec {
         this.ingredients = List.copyOf(ingredients);
         this.pattern = List.copyOf(pattern);
         this.key = Collections.unmodifiableMap(new LinkedHashMap<>(key));
+        this.cookingIngredient = cookingIngredient;
+        this.experience = experience;
+        this.cookingTime = cookingTime;
 
         if (type == Type.SHAPELESS && this.ingredients.isEmpty()) {
             throw new IllegalArgumentException("Shapeless recipe must have at least one ingredient");
@@ -84,6 +95,12 @@ public final class RecipeSpec {
                 throw new IllegalArgumentException("Shaped recipe must have a non-empty key map");
             }
         }
+        if (type == Type.SMELTING || type == Type.BLASTING) {
+            Objects.requireNonNull(this.cookingIngredient, "cookingIngredient");
+            if (this.cookingTime < 1) {
+                throw new IllegalArgumentException("cookingTime must be >= 1");
+            }
+        }
     }
 
     public static RecipeSpec shapeless(
@@ -93,7 +110,7 @@ public final class RecipeSpec {
             List<Ingredient> ingredients
     ) {
         Objects.requireNonNull(ingredients, "ingredients");
-        return new RecipeSpec(id, Type.SHAPELESS, resultItem, resultCount, null, ingredients, List.of(), Map.of(), null);
+        return new RecipeSpec(id, Type.SHAPELESS, resultItem, resultCount, null, ingredients, List.of(), Map.of(), null, null, 0f, 0);
     }
 
     public static RecipeSpec shapeless(
@@ -123,7 +140,7 @@ public final class RecipeSpec {
     ) {
         Objects.requireNonNull(pattern, "pattern");
         Objects.requireNonNull(key, "key");
-        return new RecipeSpec(id, Type.SHAPED, resultItem, resultCount, null, List.of(), pattern, key, null);
+        return new RecipeSpec(id, Type.SHAPED, resultItem, resultCount, null, List.of(), pattern, key, null, null, 0f, 0);
     }
 
     public static RecipeSpec shaped(
@@ -136,11 +153,39 @@ public final class RecipeSpec {
     }
 
     public static RecipeSpec dynamic(ResourceId id, DynamicRecipeHandler handler) {
-        return new RecipeSpec(id, Type.DYNAMIC, null, 1, null, List.of(), List.of(), Map.of(), handler);
+        return new RecipeSpec(id, Type.DYNAMIC, null, 1, null, List.of(), List.of(), Map.of(), handler, null, 0f, 0);
+    }
+
+    public static RecipeSpec smelting(
+            ResourceId id,
+            Ingredient input,
+            ResourceId resultItem,
+            float experience,
+            int cookingTime
+    ) {
+        return new RecipeSpec(id, Type.SMELTING, resultItem, 1, null, List.of(), List.of(), Map.of(), null, input, experience, cookingTime);
+    }
+
+    public static RecipeSpec smelting(ResourceId id, Ingredient input, ResourceId resultItem, float experience) {
+        return smelting(id, input, resultItem, experience, 200);
+    }
+
+    public static RecipeSpec blasting(
+            ResourceId id,
+            Ingredient input,
+            ResourceId resultItem,
+            float experience,
+            int cookingTime
+    ) {
+        return new RecipeSpec(id, Type.BLASTING, resultItem, 1, null, List.of(), List.of(), Map.of(), null, input, experience, cookingTime);
+    }
+
+    public static RecipeSpec blasting(ResourceId id, Ingredient input, ResourceId resultItem, float experience) {
+        return blasting(id, input, resultItem, experience, 100);
     }
 
     public RecipeSpec withGroup(String group) {
-        return new RecipeSpec(id, type, resultItem, resultCount, group, ingredients, pattern, key, dynamicHandler);
+        return new RecipeSpec(id, type, resultItem, resultCount, group, ingredients, pattern, key, dynamicHandler, cookingIngredient, experience, cookingTime);
     }
 
     public ResourceId id() {
@@ -177,5 +222,17 @@ public final class RecipeSpec {
 
     public DynamicRecipeHandler dynamicHandler() {
         return dynamicHandler;
+    }
+
+    public Ingredient cookingIngredient() {
+        return cookingIngredient;
+    }
+
+    public float experience() {
+        return experience;
+    }
+
+    public int cookingTime() {
+        return cookingTime;
     }
 }

@@ -1,10 +1,16 @@
 package com.reveltechnologies.revel_lib.api.data;
 
+import com.reveltechnologies.revel_lib.api.BlockPos;
+import com.reveltechnologies.revel_lib.api.ResourceId;
+
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 public final class DataTag {
     private final Map<String, Object> values = new LinkedHashMap<>();
@@ -94,6 +100,126 @@ public final class DataTag {
     public DataTag getTag(String key) {
         Object v = values.get(key);
         return v instanceof DataTag t ? t : new DataTag();
+    }
+
+    public void putUuid(String key, UUID value) {
+        values.put(Objects.requireNonNull(key, "key"), Objects.requireNonNull(value, "value").toString());
+    }
+
+    public UUID getUuid(String key) {
+        Object v = values.get(key);
+        if (v instanceof UUID u) {
+            return u;
+        }
+        if (v instanceof String s && !s.isBlank()) {
+            try {
+                return UUID.fromString(s);
+            } catch (IllegalArgumentException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    public void putBlockPos(String key, BlockPos pos) {
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(pos, "pos");
+        DataTag tag = new DataTag();
+        tag.putInt("x", pos.x());
+        tag.putInt("y", pos.y());
+        tag.putInt("z", pos.z());
+        values.put(key, tag);
+    }
+
+    public BlockPos getBlockPos(String key) {
+        Object v = values.get(key);
+        if (v instanceof DataTag t && t.contains("x") && t.contains("y") && t.contains("z")) {
+            return new BlockPos(t.getInt("x"), t.getInt("y"), t.getInt("z"));
+        }
+        return null;
+    }
+
+    public void putResourceId(String key, ResourceId id) {
+        values.put(Objects.requireNonNull(key, "key"), Objects.requireNonNull(id, "id").toString());
+    }
+
+    public ResourceId getResourceId(String key) {
+        Object v = values.get(key);
+        if (v instanceof ResourceId id) {
+            return id;
+        }
+        if (v instanceof String s && !s.isBlank()) {
+            return ResourceId.parse(s);
+        }
+        return null;
+    }
+
+    public void putStringList(String key, List<String> list) {
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(list, "list");
+        values.put(key, new ArrayList<>(list));
+    }
+
+    public List<String> getStringList(String key) {
+        Object v = values.get(key);
+        if (v instanceof List<?> list) {
+            List<String> out = new ArrayList<>(list.size());
+            for (Object item : list) {
+                if (item instanceof String s) {
+                    out.add(s);
+                }
+            }
+            return Collections.unmodifiableList(out);
+        }
+        return List.of();
+    }
+
+    public void putTagList(String key, List<DataTag> list) {
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(list, "list");
+        List<DataTag> copies = new ArrayList<>(list.size());
+        for (DataTag tag : list) {
+            copies.add(Objects.requireNonNull(tag, "tag").copy());
+        }
+        values.put(key, copies);
+    }
+
+    public List<DataTag> getTagList(String key) {
+        Object v = values.get(key);
+        if (v instanceof List<?> list) {
+            List<DataTag> out = new ArrayList<>(list.size());
+            for (Object item : list) {
+                if (item instanceof DataTag t) {
+                    out.add(t);
+                }
+            }
+            return Collections.unmodifiableList(out);
+        }
+        return List.of();
+    }
+
+    public DataTag copy() {
+        DataTag clone = new DataTag();
+        for (Map.Entry<String, Object> entry : values.entrySet()) {
+            String k = entry.getKey();
+            Object v = entry.getValue();
+            if (v instanceof DataTag t) {
+                clone.values.put(k, t.copy());
+            } else if (v instanceof List<?> list) {
+                List<Object> copiedList = new ArrayList<>(list.size());
+                for (Object item : list) {
+                    if (item instanceof DataTag dt) {
+                        copiedList.add(dt.copy());
+                    } else {
+                        copiedList.add(item);
+                    }
+                }
+                clone.values.put(k, copiedList);
+            } else {
+                clone.values.put(k, v);
+            }
+        }
+        return clone;
     }
 
     public boolean contains(String key) {

@@ -5,6 +5,11 @@ import com.reveltechnologies.revel_lib.api.ResourceId;
 import com.reveltechnologies.revel_lib.api.block.BlockModelSpec;
 import com.reveltechnologies.revel_lib.api.block.BlockSettings;
 import com.reveltechnologies.revel_lib.api.block.BlockStateProperty;
+import com.reveltechnologies.revel_lib.api.block.MiningTier;
+import com.reveltechnologies.revel_lib.api.block.MiningTool;
+import com.reveltechnologies.revel_lib.api.enchantment.EnchantmentSettings;
+import com.reveltechnologies.revel_lib.api.fluid.FluidSettings;
+import com.reveltechnologies.revel_lib.api.item.EquipmentSlot;
 import com.reveltechnologies.revel_lib.api.item.ItemModelSpec;
 import com.reveltechnologies.revel_lib.api.item.WearableSettings;
 
@@ -331,6 +336,13 @@ public final class AutoResourceGenerator {
         }
         return aliases;
     }
+    public static Map<String, String> textureAliases(FluidSettings settings) {
+        Map<String, String> aliases = new LinkedHashMap<>();
+        addUnifiedTextureAlias(aliases, settings.stillTexture());
+        addUnifiedTextureAlias(aliases, settings.flowingTexture());
+        return aliases;
+    }
+
     public static Map<String, String> generateBlockData(ResourceId blockId, BlockSettings settings) {
         Objects.requireNonNull(blockId, "blockId");
         Objects.requireNonNull(settings, "settings");
@@ -341,9 +353,15 @@ public final class AutoResourceGenerator {
             return out;
         }
 
-        String json = generateLootTableJson(blockId, loot);
         String ns = blockId.namespace();
         String path = blockId.path();
+        if (loot.mode() == BlockLootSpec.Mode.DROP_ORE) {
+            out.put("data/" + ns + "/loot_tables/blocks/" + path + ".json", generateOreLootTableJson(blockId, loot, false));
+            out.put("data/" + ns + "/loot_table/blocks/" + path + ".json", generateOreLootTableJson(blockId, loot, true));
+            return out;
+        }
+
+        String json = generateLootTableJson(blockId, loot);
         out.put("data/" + ns + "/loot_tables/blocks/" + path + ".json", json);
         out.put("data/" + ns + "/loot_table/blocks/" + path + ".json", json);
         return out;
@@ -436,6 +454,160 @@ public final class AutoResourceGenerator {
         }
         return out;
     }
+    public static Map<String, String> generateBlockTagData(BlockTagSpec spec) {
+        return generateBlockTagData(List.of(Objects.requireNonNull(spec, "spec")));
+    }
+
+    public static Map<String, String> generateBlockTagData(List<BlockTagSpec> specs) {
+        Objects.requireNonNull(specs, "specs");
+        Map<String, String> out = new LinkedHashMap<>();
+        for (BlockTagSpec spec : specs) {
+            String ns = spec.tagId().namespace();
+            String path = spec.tagId().path();
+            Map<String, Object> root = new LinkedHashMap<>();
+            root.put("replace", spec.replace());
+            List<Object> values = new ArrayList<>();
+            for (BlockTagSpec.Entry entry : spec.entries()) {
+                if (entry.required()) {
+                    values.add(entry.id());
+                } else {
+                    Map<String, Object> opt = new LinkedHashMap<>();
+                    opt.put("id", entry.id());
+                    opt.put("required", false);
+                    values.add(opt);
+                }
+            }
+            root.put("values", values);
+            String json = MiniJson.stringify(root);
+            out.put("data/" + ns + "/tags/blocks/" + path + ".json", json);
+            out.put("data/" + ns + "/tags/block/" + path + ".json", json);
+        }
+        return out;
+    }
+
+    public static Map<String, String> generateBlockTagData(Map<ResourceId, BlockSettings> blocks) {
+        Objects.requireNonNull(blocks, "blocks");
+        Map<ResourceId, List<ResourceId>> grouped = new LinkedHashMap<>();
+        for (Map.Entry<ResourceId, BlockSettings> entry : blocks.entrySet()) {
+            ResourceId blockId = entry.getKey();
+            BlockSettings settings = entry.getValue();
+            for (ResourceId tagId : settings.blockTags()) {
+                grouped.computeIfAbsent(tagId, ignored -> new ArrayList<>()).add(blockId);
+            }
+            ResourceId toolTag = miningToolTag(settings.miningTool());
+            if (toolTag != null) {
+                grouped.computeIfAbsent(toolTag, ignored -> new ArrayList<>()).add(blockId);
+            }
+            ResourceId tierTag = miningTierTag(settings.miningTier());
+            if (tierTag != null) {
+                grouped.computeIfAbsent(tierTag, ignored -> new ArrayList<>()).add(blockId);
+            }
+        }
+        List<BlockTagSpec> specs = new ArrayList<>();
+        for (Map.Entry<ResourceId, List<ResourceId>> entry : grouped.entrySet()) {
+            BlockTagSpec.Builder builder = BlockTagSpec.builder(entry.getKey());
+            for (ResourceId id : entry.getValue()) {
+                builder.addBlock(id);
+            }
+            specs.add(builder.build());
+        }
+        return generateBlockTagData(specs);
+    }
+
+    public static Map<String, String> generateAdvancementData(AdvancementSpec spec) {
+        return generateAdvancementData(List.of(Objects.requireNonNull(spec, "spec")));
+    }
+
+    public static Map<String, String> generateAdvancementData(List<AdvancementSpec> specs) {
+        Objects.requireNonNull(specs, "specs");
+        Map<String, String> out = new LinkedHashMap<>();
+        for (AdvancementSpec spec : specs) {
+            String ns = spec.id().namespace();
+            String path = spec.id().path();
+
+            Map<String, Object> display = new LinkedHashMap<>();
+            display.put("icon", Map.of("id", spec.iconItem().toString()));
+            display.put("title", Map.of("translate", spec.titleKey()));
+            display.put("description", Map.of("translate", spec.descriptionKey()));
+            display.put("frame", spec.frame().name().toLowerCase(Locale.ROOT));
+            display.put("show_toast", spec.showToast());
+            display.put("announce_to_chat", spec.announceToChat());
+            display.put("hidden", spec.hidden());
+            if (spec.backgroundTexture() != null) {
+                display.put("background", spec.backgroundTexture().toString());
+            }
+
+            Map<String, Object> legacyDisplay = new LinkedHashMap<>(display);
+            legacyDisplay.put("icon", Map.of("item", spec.iconItem().toString()));
+
+            Map<String, Object> criteria = new LinkedHashMap<>();
+            if (spec.triggerInventoryItems().isEmpty()) {
+                criteria.put("tick", Map.of("trigger", "minecraft:tick"));
+            } else {
+                for (int i = 0; i < spec.triggerInventoryItems().size(); i++) {
+                    ResourceId itemId = spec.triggerInventoryItems().get(i);
+                    Map<String, Object> invTrigger = new LinkedHashMap<>();
+                    invTrigger.put("trigger", "minecraft:inventory_changed");
+                    invTrigger.put("conditions", Map.of("items", List.of(Map.of("items", List.of(itemId.toString())))));
+                    criteria.put("has_item_" + i, invTrigger);
+                }
+            }
+
+            Map<String, Object> modern = new LinkedHashMap<>();
+            if (spec.parent() != null) {
+                modern.put("parent", spec.parent().toString());
+            }
+            modern.put("display", display);
+            modern.put("criteria", criteria);
+
+            Map<String, Object> legacy = new LinkedHashMap<>();
+            if (spec.parent() != null) {
+                legacy.put("parent", spec.parent().toString());
+            }
+            legacy.put("display", legacyDisplay);
+            legacy.put("criteria", criteria);
+
+            if (spec.rewardRecipe() != null || spec.rewardExperience() > 0) {
+                Map<String, Object> rewards = new LinkedHashMap<>();
+                if (spec.rewardRecipe() != null) {
+                    rewards.put("recipes", List.of(spec.rewardRecipe().toString()));
+                }
+                if (spec.rewardExperience() > 0) {
+                    rewards.put("experience", spec.rewardExperience());
+                }
+                modern.put("rewards", rewards);
+                legacy.put("rewards", rewards);
+            }
+
+            out.put("data/" + ns + "/advancements/" + path + ".json", MiniJson.stringify(legacy));
+            out.put("data/" + ns + "/advancement/" + path + ".json", MiniJson.stringify(modern));
+        }
+        return out;
+    }
+
+    public static Map<String, String> generateEnchantmentData(ResourceId id, EnchantmentSettings settings) {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(settings, "settings");
+        Map<String, Object> root = new LinkedHashMap<>();
+        root.put("description", Map.of("translate", "enchantment." + id.namespace() + "." + id.path()));
+        if (settings.supportedItemTag() != null) {
+            root.put("supported_items", "#" + settings.supportedItemTag());
+        } else {
+            root.put("supported_items", "#minecraft:enchantable/durability");
+        }
+        root.put("weight", settings.weight());
+        root.put("max_level", settings.maxLevel());
+        root.put("min_cost", Map.of("base", settings.minCostBase(), "per_level_above_first", settings.minCostPerLevel()));
+        root.put("max_cost", Map.of("base", settings.maxCostBase(), "per_level_above_first", settings.maxCostPerLevel()));
+        root.put("anvil_cost", settings.anvilCost());
+        List<String> slotNames = new ArrayList<>();
+        for (EquipmentSlot slot : settings.slots()) {
+            slotNames.add(slot.name().toLowerCase(Locale.ROOT));
+        }
+        root.put("slots", slotNames);
+        return Map.of("data/" + id.namespace() + "/enchantment/" + id.path() + ".json", MiniJson.stringify(root));
+    }
+
     public static Map<String, String> generateRecipeData(RecipeSpec recipe) {
         Objects.requireNonNull(recipe, "recipe");
 
@@ -478,8 +650,15 @@ public final class AutoResourceGenerator {
                 base.put("key", key);
             }
             case DYNAMIC -> throw new IllegalStateException("Handled above");
-            case SMELTING, BLASTING -> {
-                base.put("type", recipe.type() == RecipeSpec.Type.SMELTING ? "minecraft:smelting" : "minecraft:blasting");
+            case SMELTING, BLASTING, SMOKING, CAMPFIRE_COOKING -> {
+                String mcType = switch (recipe.type()) {
+                    case SMELTING -> "minecraft:smelting";
+                    case BLASTING -> "minecraft:blasting";
+                    case SMOKING -> "minecraft:smoking";
+                    case CAMPFIRE_COOKING -> "minecraft:campfire_cooking";
+                    default -> throw new IllegalStateException("Unexpected cooking type: " + recipe.type());
+                };
+                base.put("type", mcType);
                 if (recipe.group() != null && !recipe.group().isBlank()) {
                     base.put("group", recipe.group());
                 }
@@ -496,6 +675,42 @@ public final class AutoResourceGenerator {
                 Map<String, String> out = new LinkedHashMap<>();
                 out.put("data/" + ns + "/recipes/" + path + ".json", MiniJson.stringify(legacyCook));
                 out.put("data/" + ns + "/recipe/" + path + ".json", MiniJson.stringify(modernCook));
+                return out;
+            }
+            case STONECUTTING -> {
+                base.put("type", "minecraft:stonecutting");
+                if (recipe.group() != null && !recipe.group().isBlank()) {
+                    base.put("group", recipe.group());
+                }
+                base.put("ingredient", ingredientToJson(recipe.cookingIngredient()));
+
+                Map<String, Object> legacyCut = new LinkedHashMap<>(base);
+                legacyCut.put("result", recipe.resultItem().toString());
+                legacyCut.put("count", recipe.resultCount());
+
+                Map<String, Object> modernCut = new LinkedHashMap<>(base);
+                modernCut.put("result", Map.of("id", recipe.resultItem().toString(), "count", recipe.resultCount()));
+
+                Map<String, String> out = new LinkedHashMap<>();
+                out.put("data/" + ns + "/recipes/" + path + ".json", MiniJson.stringify(legacyCut));
+                out.put("data/" + ns + "/recipe/" + path + ".json", MiniJson.stringify(modernCut));
+                return out;
+            }
+            case SMITHING_TRANSFORM -> {
+                base.put("type", "minecraft:smithing_transform");
+                base.put("template", ingredientToJson(recipe.smithingTemplate()));
+                base.put("base", ingredientToJson(recipe.smithingBase()));
+                base.put("addition", ingredientToJson(recipe.smithingAddition()));
+
+                Map<String, Object> legacySmith = new LinkedHashMap<>(base);
+                legacySmith.put("result", Map.of("item", recipe.resultItem().toString()));
+
+                Map<String, Object> modernSmith = new LinkedHashMap<>(base);
+                modernSmith.put("result", Map.of("id", recipe.resultItem().toString()));
+
+                Map<String, String> out = new LinkedHashMap<>();
+                out.put("data/" + ns + "/recipes/" + path + ".json", MiniJson.stringify(legacySmith));
+                out.put("data/" + ns + "/recipe/" + path + ".json", MiniJson.stringify(modernSmith));
                 return out;
             }
         }
@@ -937,5 +1152,92 @@ public final class AutoResourceGenerator {
 
         root.put("pools", List.of(pool));
         return MiniJson.stringify(root);
+    }
+
+    private static String generateOreLootTableJson(ResourceId blockId, BlockLootSpec loot, boolean modern) {
+        Map<String, Object> root = new LinkedHashMap<>();
+        root.put("type", "minecraft:block");
+
+        Map<String, Object> silkTouchPredicate = new LinkedHashMap<>();
+        if (modern) {
+            silkTouchPredicate.put("enchantments", "minecraft:silk_touch");
+            silkTouchPredicate.put("levels", Map.of("min", 1));
+        } else {
+            silkTouchPredicate.put("enchantment", "minecraft:silk_touch");
+            silkTouchPredicate.put("levels", Map.of("min", 1));
+        }
+
+        Map<String, Object> silkCond = new LinkedHashMap<>();
+        silkCond.put("condition", "minecraft:match_tool");
+        silkCond.put("predicate", Map.of(
+                modern ? "predicates" : "enchantments",
+                modern ? Map.of("minecraft:enchantments", List.of(silkTouchPredicate)) : List.of(silkTouchPredicate)
+        ));
+
+        Map<String, Object> silkEntry = new LinkedHashMap<>();
+        silkEntry.put("type", "minecraft:item");
+        silkEntry.put("name", blockId.toString());
+        silkEntry.put("conditions", List.of(silkCond));
+
+        Map<String, Object> dropEntry = new LinkedHashMap<>();
+        dropEntry.put("type", "minecraft:item");
+        dropEntry.put("name", loot.itemId().toString());
+
+        List<Map<String, Object>> fns = new ArrayList<>();
+        if (loot.minCount() != 1 || loot.maxCount() != 1) {
+            Map<String, Object> countFn = new LinkedHashMap<>();
+            countFn.put("function", "minecraft:set_count");
+            countFn.put("add", false);
+            countFn.put("count", loot.minCount() == loot.maxCount()
+                    ? loot.minCount()
+                    : Map.of("type", "minecraft:uniform", "min", loot.minCount(), "max", loot.maxCount()));
+            fns.add(countFn);
+        }
+        if (loot.fortune()) {
+            Map<String, Object> fortuneFn = new LinkedHashMap<>();
+            fortuneFn.put("function", "minecraft:apply_bonus");
+            fortuneFn.put("enchantment", "minecraft:fortune");
+            fortuneFn.put("formula", "minecraft:ore_drops");
+            fns.add(fortuneFn);
+        }
+        fns.add(Map.of("function", "minecraft:explosion_decay"));
+        dropEntry.put("functions", fns);
+
+        Map<String, Object> alternatives = new LinkedHashMap<>();
+        alternatives.put("type", "minecraft:alternatives");
+        alternatives.put("children", List.of(silkEntry, dropEntry));
+
+        Map<String, Object> pool = new LinkedHashMap<>();
+        pool.put("rolls", 1.0);
+        pool.put("bonus_rolls", 0.0);
+        pool.put("entries", List.of(alternatives));
+
+        root.put("pools", List.of(pool));
+        return MiniJson.stringify(root);
+    }
+
+    private static ResourceId miningToolTag(MiningTool tool) {
+        if (tool == null) {
+            return null;
+        }
+        return switch (tool) {
+            case PICKAXE -> ResourceId.minecraft("mineable/pickaxe");
+            case AXE -> ResourceId.minecraft("mineable/axe");
+            case SHOVEL -> ResourceId.minecraft("mineable/shovel");
+            case HOE -> ResourceId.minecraft("mineable/hoe");
+            case NONE, SWORD, SHEARS -> null;
+        };
+    }
+
+    private static ResourceId miningTierTag(MiningTier tier) {
+        if (tier == null) {
+            return null;
+        }
+        return switch (tier) {
+            case STONE -> ResourceId.minecraft("needs_stone_tool");
+            case IRON -> ResourceId.minecraft("needs_iron_tool");
+            case DIAMOND, NETHERITE -> ResourceId.minecraft("needs_diamond_tool");
+            case NONE, WOOD -> null;
+        };
     }
 }

@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.1.0]
+
+### Added
+- **Platform & Player APIs**: Added `PlatformInfo` (`ServiceLoader` singleton for loader name, Minecraft version, mod checks, dev/client flags, config/game paths) and `PlayerAccess`.
+- **Event Bus** (`com.reveltechnologies.revel_lib.api.event`): Added `EventBus` (with in-memory default), `EventResult`, `CancellableEvent`, `EventSubscription`, `ServerLifecycleEvent`, `ServerTickEvent`, `WorldTickEvent`, `ChunkLoadEvent`, `PlayerEvent`, `BlockInteractEvent`, `BlockBreakEvent`, `BlockPlaceEvent`, `LivingDamageEvent`, `LivingDeathEvent`, `EntitySpawnEvent`, `LootTableModifyEvent`, and `ClientTickEvent`.
+- **Config API** (`com.reveltechnologies.revel_lib.api.config`): Added `ConfigSide`, `ConfigValue`, `ConfigSpec` (push/pop sections, comments, boolean/int/long/double/string/list/enum entries), and `ConfigService`.
+- **Commands API** (`com.reveltechnologies.revel_lib.api.command`): Added `CommandArgType`, `CommandContext`, and fluent `CommandSpec` builder.
+- **Entities API** (`com.reveltechnologies.revel_lib.api.entity`): Added `EntityCategory`, `EntityAttributes`, `EntityGoalSpec`, `EntitySpawnRule`, `EntityContext`, `EntityBehavior`, and `EntitySettings`.
+- **Effects & Potions API** (`com.reveltechnologies.revel_lib.api.effect`): Added `EffectCategory`, `AttributeModifierSpec`, `StatusEffectBehavior`, `StatusEffectSettings`, and `PotionSettings`.
+- **Fluids API** (`com.reveltechnologies.revel_lib.api.fluid`): Added `FluidStackData`, `FluidStorage` (`revel_lib:fluid_storage`), and `FluidSettings`.
+- **Enchantments API** (`com.reveltechnologies.revel_lib.api.enchantment`): Added `EnchantmentTarget`, `EnchantmentBehavior`, and `EnchantmentSettings` (plus 1.21.1 JSON generation in `AutoResourceGenerator`).
+- **Client API** (`com.reveltechnologies.revel_lib.api.client`): Added `KeyCodes`, `KeyMappingSpec`, and `ClientService`.
+- **Villager Trades API** (`com.reveltechnologies.revel_lib.api.trade`): Added `VillagerTradeSpec` and `VillagerProfessionSpec`.
+- **Tools & Item Attributes**: Added `ToolTierSpec`, `ToolType`, `ToolSettings`, and `ItemAttributeModifier` plus `ItemSettings.Builder.tool(...)` / `addAttributeModifier(...)` and `ItemBehavior` hooks (`onAttackEntity`, `onMineBlock`, `onInteractEntity`, `onReleaseUsing`).
+- **Expanded UI Widgets**: Added `TextFieldWidget`, `ToggleWidget`, `SliderWidget`, and `FluidTankWidget`, updated `UiWidget` permits, and added `ScreenHandler.onTextChanged` / `onToggleChanged` / `onSliderChanged`.
+- **Block Tags, Advancements & Ore Loot**: Added `BlockTagSpec`, `AdvancementSpec`, `BlockLootSpec.Mode.DROP_ORE` (Silk Touch + Fortune), and `BlockSettings` helpers (`flammability`, `compostChance`, `strippedBlock`, `oxidizesTo`, `waxedBlock`, `addTag`, `dropsOre`).
+- **More Recipe Types**: Extended `RecipeSpec` and `AutoResourceGenerator` with `SMOKING`, `CAMPFIRE_COOKING`, `STONECUTTING`, and `SMITHING_TRANSFORM`.
+- **Expanded Core APIs**: Added `DataTag` UUID/BlockPos/ResourceId/list/deep `copy()` helpers, `NetworkService` player/dimension/nearby send helpers, `WorldAccess` dimension/biome/drop/entity/player/effect/velocity/saved-data/scheduled-tick helpers, `BlockBehavior` neighbor/entity/explosion/projectile hooks, and `RegistryService` registration methods for all new systems.
+
 ## [1.0.0.8]
 
 ### Added

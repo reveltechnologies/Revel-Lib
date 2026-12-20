@@ -23,4 +23,16 @@ public interface BlockBehavior {
 
     default void onWorldEvent(ResourceId eventId, BlockEventContext context) {
     }
+
+    default void onNeighborChanged(BlockEventContext context) {
+    }
+
+    default void onEntityInside(BlockEventContext context) {
+    }
+
+    default void onExploded(BlockEventContext context) {
+    }
+
+    default void onProjectileHit(BlockEventContext context) {
+    }
 }

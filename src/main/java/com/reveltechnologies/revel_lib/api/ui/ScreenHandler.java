@@ -12,4 +12,13 @@ public interface ScreenHandler {
 
     default void onButtonClick(WorldAccess world, BlockPos pos, String actionId) {
     }
+
+    default void onTextChanged(WorldAccess world, BlockPos pos, String actionId, String value) {
+    }
+
+    default void onToggleChanged(WorldAccess world, BlockPos pos, String actionId, boolean checked) {
+    }
+
+    default void onSliderChanged(WorldAccess world, BlockPos pos, String actionId, double value) {
+    }
 }

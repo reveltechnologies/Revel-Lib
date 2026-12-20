@@ -7,13 +7,17 @@ import com.reveltechnologies.revel_lib.api.Vec3;
 import com.reveltechnologies.revel_lib.api.block.BlockStateProperty;
 import com.reveltechnologies.revel_lib.api.block.BlockStateSnapshot;
 import com.reveltechnologies.revel_lib.api.blockentity.BlockEntityInstance;
+import com.reveltechnologies.revel_lib.api.data.DataTag;
 import com.reveltechnologies.revel_lib.api.item.EquipmentSlot;
+import com.reveltechnologies.revel_lib.api.item.ItemStackData;
+import com.reveltechnologies.revel_lib.api.item.StatusEffectSpec;
 import com.reveltechnologies.revel_lib.api.media.BeamEffectSpec;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Predicate;
 
 public interface WorldAccess {
@@ -141,5 +145,53 @@ public interface WorldAccess {
     }
 
     default void spawnBeamEffect(Vec3 from, Vec3 to, BeamEffectSpec spec) {
+    }
+
+    default ResourceId dimensionId() {
+        return ResourceId.minecraft("overworld");
+    }
+
+    default ResourceId biomeId(BlockPos pos) {
+        return ResourceId.minecraft("plains");
+    }
+
+    default boolean isLoaded(BlockPos pos) {
+        return true;
+    }
+
+    default void dropItem(Vec3 position, ItemStackData stack) {
+    }
+
+    default Optional<EntitySnapshot> spawnEntity(ResourceId entityType, Vec3 position, DataTag nbt) {
+        return Optional.empty();
+    }
+
+    default Optional<PlayerAccess> getNearestPlayer(Vec3 position, double maxDistance) {
+        return Optional.empty();
+    }
+
+    default List<PlayerAccess> findPlayers(Vec3 min, Vec3 max) {
+        return List.of();
+    }
+
+    default Optional<PlayerAccess> getPlayerByUuid(UUID uuid) {
+        return Optional.empty();
+    }
+
+    default boolean applyStatusEffect(int entityId, StatusEffectSpec effect) {
+        return false;
+    }
+
+    default void setEntityVelocity(int entityId, Vec3 velocity) {
+    }
+
+    default DataTag getWorldData(ResourceId id) {
+        return new DataTag();
+    }
+
+    default void saveWorldData(ResourceId id, DataTag data) {
+    }
+
+    default void scheduleTick(BlockPos pos, int delayTicks, Runnable task) {
     }
 }

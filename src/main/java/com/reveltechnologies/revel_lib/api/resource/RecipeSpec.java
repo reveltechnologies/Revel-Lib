@@ -13,7 +13,11 @@ public final class RecipeSpec {
         SHAPED,
         DYNAMIC,
         SMELTING,
-        BLASTING
+        BLASTING,
+        SMOKING,
+        CAMPFIRE_COOKING,
+        STONECUTTING,
+        SMITHING_TRANSFORM
     }
 
     public record Ingredient(ResourceId id, boolean isTag) {
@@ -42,6 +46,9 @@ public final class RecipeSpec {
     private final Ingredient cookingIngredient;
     private final float experience;
     private final int cookingTime;
+    private final Ingredient smithingTemplate;
+    private final Ingredient smithingBase;
+    private final Ingredient smithingAddition;
 
     private RecipeSpec(
             ResourceId id,
@@ -56,6 +63,26 @@ public final class RecipeSpec {
             Ingredient cookingIngredient,
             float experience,
             int cookingTime
+    ) {
+        this(id, type, resultItem, resultCount, group, ingredients, pattern, key, dynamicHandler, cookingIngredient, experience, cookingTime, null, null, null);
+    }
+
+    private RecipeSpec(
+            ResourceId id,
+            Type type,
+            ResourceId resultItem,
+            int resultCount,
+            String group,
+            List<Ingredient> ingredients,
+            List<String> pattern,
+            Map<Character, Ingredient> key,
+            DynamicRecipeHandler dynamicHandler,
+            Ingredient cookingIngredient,
+            float experience,
+            int cookingTime,
+            Ingredient smithingTemplate,
+            Ingredient smithingBase,
+            Ingredient smithingAddition
     ) {
         this.id = Objects.requireNonNull(id, "id");
         this.type = Objects.requireNonNull(type, "type");
@@ -77,6 +104,9 @@ public final class RecipeSpec {
         this.cookingIngredient = cookingIngredient;
         this.experience = experience;
         this.cookingTime = cookingTime;
+        this.smithingTemplate = smithingTemplate;
+        this.smithingBase = smithingBase;
+        this.smithingAddition = smithingAddition;
 
         if (type == Type.SHAPELESS && this.ingredients.isEmpty()) {
             throw new IllegalArgumentException("Shapeless recipe must have at least one ingredient");
@@ -89,11 +119,19 @@ public final class RecipeSpec {
                 throw new IllegalArgumentException("Shaped recipe must have a non-empty key map");
             }
         }
-        if (type == Type.SMELTING || type == Type.BLASTING) {
+        if (type == Type.SMELTING || type == Type.BLASTING || type == Type.SMOKING || type == Type.CAMPFIRE_COOKING) {
             Objects.requireNonNull(this.cookingIngredient, "cookingIngredient");
             if (this.cookingTime < 1) {
                 throw new IllegalArgumentException("cookingTime must be >= 1");
             }
+        }
+        if (type == Type.STONECUTTING) {
+            Objects.requireNonNull(this.cookingIngredient, "cookingIngredient");
+        }
+        if (type == Type.SMITHING_TRANSFORM) {
+            Objects.requireNonNull(this.smithingTemplate, "smithingTemplate");
+            Objects.requireNonNull(this.smithingBase, "smithingBase");
+            Objects.requireNonNull(this.smithingAddition, "smithingAddition");
         }
     }
 
@@ -178,8 +216,36 @@ public final class RecipeSpec {
         return blasting(id, input, resultItem, experience, 100);
     }
 
+    public static RecipeSpec smoking(ResourceId id, Ingredient input, ResourceId resultItem, float experience, int cookingTime) {
+        return new RecipeSpec(id, Type.SMOKING, resultItem, 1, null, List.of(), List.of(), Map.of(), null, input, experience, cookingTime);
+    }
+
+    public static RecipeSpec smoking(ResourceId id, Ingredient input, ResourceId resultItem, float experience) {
+        return smoking(id, input, resultItem, experience, 100);
+    }
+
+    public static RecipeSpec campfireCooking(ResourceId id, Ingredient input, ResourceId resultItem, float experience, int cookingTime) {
+        return new RecipeSpec(id, Type.CAMPFIRE_COOKING, resultItem, 1, null, List.of(), List.of(), Map.of(), null, input, experience, cookingTime);
+    }
+
+    public static RecipeSpec campfireCooking(ResourceId id, Ingredient input, ResourceId resultItem, float experience) {
+        return campfireCooking(id, input, resultItem, experience, 600);
+    }
+
+    public static RecipeSpec stonecutting(ResourceId id, Ingredient input, ResourceId resultItem, int resultCount) {
+        return new RecipeSpec(id, Type.STONECUTTING, resultItem, resultCount, null, List.of(), List.of(), Map.of(), null, input, 0f, 0);
+    }
+
+    public static RecipeSpec stonecutting(ResourceId id, Ingredient input, ResourceId resultItem) {
+        return stonecutting(id, input, resultItem, 1);
+    }
+
+    public static RecipeSpec smithingTransform(ResourceId id, Ingredient template, Ingredient base, Ingredient addition, ResourceId resultItem) {
+        return new RecipeSpec(id, Type.SMITHING_TRANSFORM, resultItem, 1, null, List.of(), List.of(), Map.of(), null, null, 0f, 0, template, base, addition);
+    }
+
     public RecipeSpec withGroup(String group) {
-        return new RecipeSpec(id, type, resultItem, resultCount, group, ingredients, pattern, key, dynamicHandler, cookingIngredient, experience, cookingTime);
+        return new RecipeSpec(id, type, resultItem, resultCount, group, ingredients, pattern, key, dynamicHandler, cookingIngredient, experience, cookingTime, smithingTemplate, smithingBase, smithingAddition);
     }
 
     public ResourceId id() {
@@ -228,5 +294,17 @@ public final class RecipeSpec {
 
     public int cookingTime() {
         return cookingTime;
+    }
+
+    public Ingredient smithingTemplate() {
+        return smithingTemplate;
+    }
+
+    public Ingredient smithingBase() {
+        return smithingBase;
+    }
+
+    public Ingredient smithingAddition() {
+        return smithingAddition;
     }
 }

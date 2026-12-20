@@ -2,15 +2,28 @@ package com.reveltechnologies.revel_lib.api;
 
 import com.reveltechnologies.revel_lib.api.block.BlockSettings;
 import com.reveltechnologies.revel_lib.api.blockentity.BlockEntityTypeSettings;
+import com.reveltechnologies.revel_lib.api.client.KeyMappingSpec;
+import com.reveltechnologies.revel_lib.api.command.CommandSpec;
 import com.reveltechnologies.revel_lib.api.compat.RecipeViewerInfoSpec;
+import com.reveltechnologies.revel_lib.api.config.ConfigService;
+import com.reveltechnologies.revel_lib.api.config.ConfigSpec;
+import com.reveltechnologies.revel_lib.api.effect.PotionSettings;
+import com.reveltechnologies.revel_lib.api.effect.StatusEffectSettings;
+import com.reveltechnologies.revel_lib.api.enchantment.EnchantmentSettings;
+import com.reveltechnologies.revel_lib.api.entity.EntitySettings;
+import com.reveltechnologies.revel_lib.api.fluid.FluidSettings;
 import com.reveltechnologies.revel_lib.api.hud.HudOverlayProvider;
 import com.reveltechnologies.revel_lib.api.item.CreativeTabEntry;
 import com.reveltechnologies.revel_lib.api.item.CreativeTabSettings;
 import com.reveltechnologies.revel_lib.api.media.ParticleSettings;
 import com.reveltechnologies.revel_lib.api.media.SoundEventSettings;
+import com.reveltechnologies.revel_lib.api.resource.AdvancementSpec;
+import com.reveltechnologies.revel_lib.api.resource.BlockTagSpec;
 import com.reveltechnologies.revel_lib.api.resource.ItemTagSpec;
 import com.reveltechnologies.revel_lib.api.resource.OreGenerationSpec;
 import com.reveltechnologies.revel_lib.api.resource.RecipeSpec;
+import com.reveltechnologies.revel_lib.api.trade.VillagerProfessionSpec;
+import com.reveltechnologies.revel_lib.api.trade.VillagerTradeSpec;
 import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
 
 import java.util.List;
@@ -117,5 +130,78 @@ public interface RegistryService {
 
     default void registerRecipeViewerInfo(RecipeViewerInfoSpec spec) {
         throw new UnsupportedOperationException("registerRecipeViewerInfo is not implemented by this platform adapter yet.");
+    }
+
+    default void registerConfig(String modId, ConfigSpec spec) {
+        ConfigService.INSTANCE.register(modId, spec);
+    }
+
+    default void registerCommand(CommandSpec command) {
+        throw new UnsupportedOperationException("registerCommand is not implemented by this platform adapter yet.");
+    }
+
+    default void registerEntity(String modId, String name, EntitySettings settings) {
+        throw new UnsupportedOperationException("registerEntity is not implemented by this platform adapter yet.");
+    }
+
+    default ResourceId registerEntity(ResourceId id, EntitySettings settings) {
+        registerEntity(id.namespace(), id.path(), settings);
+        return id;
+    }
+
+    default void registerStatusEffect(String modId, String name, StatusEffectSettings settings) {
+        throw new UnsupportedOperationException("registerStatusEffect is not implemented by this platform adapter yet.");
+    }
+
+    default ResourceId registerStatusEffect(ResourceId id, StatusEffectSettings settings) {
+        registerStatusEffect(id.namespace(), id.path(), settings);
+        return id;
+    }
+
+    default void registerPotion(String modId, String name, PotionSettings settings) {
+        throw new UnsupportedOperationException("registerPotion is not implemented by this platform adapter yet.");
+    }
+
+    default ResourceId registerPotion(ResourceId id, PotionSettings settings) {
+        registerPotion(id.namespace(), id.path(), settings);
+        return id;
+    }
+
+    default void registerFluid(String modId, String name, FluidSettings settings) {
+        throw new UnsupportedOperationException("registerFluid is not implemented by this platform adapter yet.");
+    }
+
+    default ResourceId registerFluid(ResourceId id, FluidSettings settings) {
+        registerFluid(id.namespace(), id.path(), settings);
+        return id;
+    }
+
+    default void registerEnchantment(String modId, String name, EnchantmentSettings settings) {
+        throw new UnsupportedOperationException("registerEnchantment is not implemented by this platform adapter yet.");
+    }
+
+    default ResourceId registerEnchantment(ResourceId id, EnchantmentSettings settings) {
+        registerEnchantment(id.namespace(), id.path(), settings);
+        return id;
+    }
+
+    default void registerKeyMapping(KeyMappingSpec keyMapping) {
+        throw new UnsupportedOperationException("registerKeyMapping is not implemented by this platform adapter yet.");
+    }
+
+    default void registerVillagerTrade(VillagerTradeSpec trade) {
+        throw new UnsupportedOperationException("registerVillagerTrade is not implemented by this platform adapter yet.");
+    }
+
+    default void registerVillagerProfession(VillagerProfessionSpec profession) {
+        throw new UnsupportedOperationException("registerVillagerProfession is not implemented by this platform adapter yet.");
+    }
+
+    default void registerBlockTag(BlockTagSpec spec) {
+        throw new UnsupportedOperationException("registerBlockTag is not implemented by this platform adapter yet.");
+    }
+
+    default void registerAdvancement(AdvancementSpec spec) {
+        throw new UnsupportedOperationException("registerAdvancement is not implemented by this platform adapter yet.");
     }
 }

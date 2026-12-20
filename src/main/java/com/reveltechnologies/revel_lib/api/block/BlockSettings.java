@@ -37,6 +37,13 @@ public final class BlockSettings {
     private final boolean waterloggable;
     private final boolean connectableByNeighbors;
     private final boolean dynamicShape;
+    private final int flammability;
+    private final int fireSpread;
+    private final float compostChance;
+    private final ResourceId strippedBlock;
+    private final ResourceId oxidizesTo;
+    private final ResourceId waxedBlock;
+    private final List<ResourceId> blockTags;
     private final Integer mapColorRgb;
     private final PushReaction pushReaction;
     private final BlockSoundGroup soundGroup;
@@ -84,6 +91,13 @@ public final class BlockSettings {
         this.waterloggable = builder.waterloggable;
         this.connectableByNeighbors = builder.connectableByNeighbors;
         this.dynamicShape = builder.dynamicShape;
+        this.flammability = builder.flammability;
+        this.fireSpread = builder.fireSpread;
+        this.compostChance = builder.compostChance;
+        this.strippedBlock = builder.strippedBlock;
+        this.oxidizesTo = builder.oxidizesTo;
+        this.waxedBlock = builder.waxedBlock;
+        this.blockTags = List.copyOf(builder.blockTags);
         this.mapColorRgb = builder.mapColorRgb;
         this.pushReaction = builder.pushReaction;
         this.soundGroup = builder.soundGroup;
@@ -304,6 +318,34 @@ public final class BlockSettings {
         return connectableByNeighbors;
     }
 
+    public int flammability() {
+        return flammability;
+    }
+
+    public int fireSpread() {
+        return fireSpread;
+    }
+
+    public float compostChance() {
+        return compostChance;
+    }
+
+    public ResourceId strippedBlock() {
+        return strippedBlock;
+    }
+
+    public ResourceId oxidizesTo() {
+        return oxidizesTo;
+    }
+
+    public ResourceId waxedBlock() {
+        return waxedBlock;
+    }
+
+    public List<ResourceId> blockTags() {
+        return blockTags;
+    }
+
     public static final class Builder {
         private float destroyTime = 1.5f;
         private float explosionResistance = 6.0f;
@@ -328,6 +370,13 @@ public final class BlockSettings {
         private boolean waterloggable = false;
         private boolean connectableByNeighbors = true;
         private boolean dynamicShape = false;
+        private int flammability = 0;
+        private int fireSpread = 0;
+        private float compostChance = 0.0f;
+        private ResourceId strippedBlock;
+        private ResourceId oxidizesTo;
+        private ResourceId waxedBlock;
+        private final List<ResourceId> blockTags = new ArrayList<>();
         private Integer mapColorRgb;
         private PushReaction pushReaction = PushReaction.NORMAL;
         private BlockSoundGroup soundGroup = BlockSoundGroup.STONE;
@@ -588,6 +637,14 @@ public final class BlockSettings {
             return loot(BlockLootSpec.none());
         }
 
+        public Builder dropsOre(ResourceId itemId) {
+            return loot(BlockLootSpec.dropOre(itemId));
+        }
+
+        public Builder dropsOre(ResourceId itemId, int minCount, int maxCount, boolean fortune) {
+            return loot(BlockLootSpec.dropOre(itemId, minCount, maxCount, fortune));
+        }
+
         public Builder breakParticleTexture(ResourceId texture) {
             this.breakParticleTexture = texture;
             return this;
@@ -685,6 +742,59 @@ public final class BlockSettings {
 
         public Builder connectableByNeighbors(boolean connectableByNeighbors) {
             this.connectableByNeighbors = connectableByNeighbors;
+            return this;
+        }
+
+        public Builder flammability(int flammability, int fireSpread) {
+            if (flammability < 0 || fireSpread < 0) {
+                throw new IllegalArgumentException("flammability and fireSpread must be >= 0");
+            }
+            this.flammability = flammability;
+            this.fireSpread = fireSpread;
+            return this;
+        }
+
+        public Builder compostChance(float compostChance) {
+            if (compostChance < 0.0f || compostChance > 1.0f) {
+                throw new IllegalArgumentException("compostChance must be in [0, 1]");
+            }
+            this.compostChance = compostChance;
+            return this;
+        }
+
+        public Builder strippedBlock(ResourceId strippedBlock) {
+            this.strippedBlock = strippedBlock;
+            return this;
+        }
+
+        public Builder oxidizesTo(ResourceId oxidizesTo) {
+            this.oxidizesTo = oxidizesTo;
+            return this;
+        }
+
+        public Builder waxedBlock(ResourceId waxedBlock) {
+            this.waxedBlock = waxedBlock;
+            return this;
+        }
+
+        public Builder addTag(ResourceId tagId) {
+            this.blockTags.add(Objects.requireNonNull(tagId, "tagId"));
+            return this;
+        }
+
+        public Builder addTags(ResourceId... tagIds) {
+            Objects.requireNonNull(tagIds, "tagIds");
+            for (ResourceId tagId : tagIds) {
+                addTag(tagId);
+            }
+            return this;
+        }
+
+        public Builder blockTags(List<ResourceId> tags) {
+            this.blockTags.clear();
+            if (tags != null) {
+                tags.forEach(this::addTag);
+            }
             return this;
         }
 

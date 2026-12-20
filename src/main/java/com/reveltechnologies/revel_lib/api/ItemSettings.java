@@ -1,12 +1,16 @@
 package com.reveltechnologies.revel_lib.api;
 
+import com.reveltechnologies.revel_lib.api.effect.AttributeModifierSpec;
+import com.reveltechnologies.revel_lib.api.item.EquipmentSlot;
 import com.reveltechnologies.revel_lib.api.item.FoodProperties;
 import com.reveltechnologies.revel_lib.api.item.HeldBeamSpec;
+import com.reveltechnologies.revel_lib.api.item.ItemAttributeModifier;
 import com.reveltechnologies.revel_lib.api.item.ItemBehavior;
 import com.reveltechnologies.revel_lib.api.item.ItemModelSpec;
 import com.reveltechnologies.revel_lib.api.item.ItemRarity;
 import com.reveltechnologies.revel_lib.api.item.ItemResourceSpec;
 import com.reveltechnologies.revel_lib.api.item.ItemTooltipProvider;
+import com.reveltechnologies.revel_lib.api.item.ToolSettings;
 import com.reveltechnologies.revel_lib.api.item.UseAnimation;
 import com.reveltechnologies.revel_lib.api.item.WearableSettings;
 import com.reveltechnologies.revel_lib.api.media.ParticleSpawnSpec;
@@ -27,6 +31,8 @@ public final class ItemSettings {
     private final UseAnimation useAnimation;
     private final int enchantmentValue;
     private final ItemResourceSpec resource;
+    private final ToolSettings tool;
+    private final List<ItemAttributeModifier> attributeModifiers;
     private final WearableSettings wearable;
     private final HeldBeamSpec heldBeam;
     private final Boolean glintOverride;
@@ -59,6 +65,8 @@ public final class ItemSettings {
         this.useAnimation = builder.useAnimation;
         this.enchantmentValue = builder.enchantmentValue;
         this.resource = builder.resource;
+        this.tool = builder.tool;
+        this.attributeModifiers = List.copyOf(builder.attributeModifiers);
         this.wearable = builder.wearable;
         this.heldBeam = builder.heldBeam;
         this.glintOverride = builder.glintOverride;
@@ -126,6 +134,14 @@ public final class ItemSettings {
 
     public ItemResourceSpec resource() {
         return resource;
+    }
+
+    public ToolSettings tool() {
+        return tool;
+    }
+
+    public List<ItemAttributeModifier> attributeModifiers() {
+        return attributeModifiers;
     }
 
     public WearableSettings wearable() {
@@ -200,6 +216,8 @@ public final class ItemSettings {
         private UseAnimation useAnimation = UseAnimation.NONE;
         private int enchantmentValue = 0;
         private ItemResourceSpec resource;
+        private ToolSettings tool;
+        private final List<ItemAttributeModifier> attributeModifiers = new ArrayList<>();
         private WearableSettings wearable;
         private HeldBeamSpec heldBeam;
         private Boolean glintOverride;
@@ -290,6 +308,22 @@ public final class ItemSettings {
 
         public Builder resource(ItemResourceSpec resource) {
             this.resource = resource;
+            return this;
+        }
+
+        public Builder tool(ToolSettings tool) {
+            this.tool = tool;
+            if (tool != null) {
+                this.maxStackSize = 1;
+                if (this.maxDamage == 0) {
+                    this.maxDamage = tool.tier().uses();
+                }
+            }
+            return this;
+        }
+
+        public Builder addAttributeModifier(EquipmentSlot slot, AttributeModifierSpec modifier) {
+            this.attributeModifiers.add(new ItemAttributeModifier(slot, modifier));
             return this;
         }
 

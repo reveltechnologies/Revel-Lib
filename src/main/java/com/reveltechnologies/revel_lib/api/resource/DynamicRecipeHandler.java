@@ -8,17 +8,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-
-/**
- * Handler for dynamic crafting recipes whose output and remaining items depend on the actual
- * {@link ItemStackData} contents and metadata in the crafting grid.
- */
 public interface DynamicRecipeHandler {
-    /**
-     * Display-only example recipe surfaced to recipe viewers such as JEI, REI, and EMI so dynamic
-     * recipes render with concrete input/output stacks (including metadata such as battery charge)
-     * and an optional indicator translation key.
-     */
     record DisplayExample(ResourceId id, List<ItemStackData> inputs, ItemStackData output, String indicatorKey) {
         public DisplayExample {
             Objects.requireNonNull(id, "id");

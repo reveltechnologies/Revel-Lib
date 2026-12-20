@@ -4,11 +4,6 @@ import com.reveltechnologies.revel_lib.api.world.WorldAccess;
 
 import java.util.Objects;
 import java.util.function.Consumer;
-
-/**
- * Context passed to {@link ItemBehavior#onInventoryTick(ItemTickContext)} once per tick for
- * an item in a player's inventory.
- */
 public record ItemTickContext(
         WorldAccess world,
         ItemStackData stack,

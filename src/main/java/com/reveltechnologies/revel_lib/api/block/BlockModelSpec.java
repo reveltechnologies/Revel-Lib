@@ -150,19 +150,9 @@ public final class BlockModelSpec {
     public static BlockModelSpec cross(ResourceId texture) {
         return new BlockModelSpec(Template.CROSS, null, null, Map.of("cross", Objects.requireNonNull(texture, "texture")));
     }
-
-    /**
-     * Synthesizes a full redstone-style multipart blockstate and wire models automatically,
-     * tintable via {@link BlockSettings.Builder#tintProvider}.
-     */
     public static BlockModelSpec surfaceWire() {
         return new BlockModelSpec(Template.SURFACE_WIRE, null, null, Map.of());
     }
-
-    /**
-     * Synthesizes block, part, blockstate, and item models directly from a single unified
-     * Blockbench JSON + PNG pair (e.g. {@code assets/<ns>/blocks/<name>.(json|png)}).
-     */
     public static BlockModelSpec blockbench(BlockbenchModelSpec spec) {
         return new BlockModelSpec(Template.BLOCKBENCH, null, Objects.requireNonNull(spec, "spec"), Map.of());
     }
@@ -179,11 +169,6 @@ public final class BlockModelSpec {
                 Objects.requireNonNull(textures, "textures")
         );
     }
-
-    /**
-     * Returns a copy of this spec with a single-texture override for the given block state value
-     * (e.g. {@code .withStateTexture("lit", "false", offTex).withStateTexture("lit", "true", onTex)}).
-     */
     public BlockModelSpec withStateTexture(String propertyName, String propertyValue, ResourceId singleTexture) {
         Objects.requireNonNull(singleTexture, "singleTexture");
         String key = switch (this.template) {
@@ -195,10 +180,6 @@ public final class BlockModelSpec {
         };
         return withStateTextures(propertyName, propertyValue, Map.of(key, singleTexture));
     }
-
-    /**
-     * Returns a copy of this spec with a texture map override for the given block state value.
-     */
     public BlockModelSpec withStateTextures(String propertyName, String propertyValue, Map<String, ResourceId> textureMap) {
         Objects.requireNonNull(propertyName, "propertyName");
         Objects.requireNonNull(propertyValue, "propertyValue");

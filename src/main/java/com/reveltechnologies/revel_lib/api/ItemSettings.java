@@ -1,11 +1,12 @@
 package com.reveltechnologies.revel_lib.api;
 
 import com.reveltechnologies.revel_lib.api.item.FoodProperties;
+import com.reveltechnologies.revel_lib.api.item.HeldBeamSpec;
 import com.reveltechnologies.revel_lib.api.item.ItemBehavior;
 import com.reveltechnologies.revel_lib.api.item.ItemModelSpec;
 import com.reveltechnologies.revel_lib.api.item.ItemRarity;
+import com.reveltechnologies.revel_lib.api.item.ItemResourceSpec;
 import com.reveltechnologies.revel_lib.api.item.ItemTooltipProvider;
-import com.reveltechnologies.revel_lib.api.item.LaserBeamSpec;
 import com.reveltechnologies.revel_lib.api.item.UseAnimation;
 import com.reveltechnologies.revel_lib.api.item.WearableSettings;
 import com.reveltechnologies.revel_lib.api.media.ParticleSpawnSpec;
@@ -25,10 +26,9 @@ public final class ItemSettings {
     private final int useDurationTicks;
     private final UseAnimation useAnimation;
     private final int enchantmentValue;
-    private final long maxEnergy;
-    private final long craftEnergyCost;
+    private final ItemResourceSpec resource;
     private final WearableSettings wearable;
-    private final LaserBeamSpec laserBeam;
+    private final HeldBeamSpec heldBeam;
     private final Boolean glintOverride;
     private final List<String> tooltipKeys;
     private final ItemTooltipProvider tooltipProvider;
@@ -58,10 +58,9 @@ public final class ItemSettings {
         this.useDurationTicks = builder.useDurationTicks;
         this.useAnimation = builder.useAnimation;
         this.enchantmentValue = builder.enchantmentValue;
-        this.maxEnergy = builder.maxEnergy;
-        this.craftEnergyCost = builder.craftEnergyCost;
+        this.resource = builder.resource;
         this.wearable = builder.wearable;
-        this.laserBeam = builder.laserBeam;
+        this.heldBeam = builder.heldBeam;
         this.glintOverride = builder.glintOverride;
         this.tooltipKeys = List.copyOf(builder.tooltipKeys);
         this.tooltipProvider = builder.tooltipProvider;
@@ -125,20 +124,16 @@ public final class ItemSettings {
         return enchantmentValue;
     }
 
-    public long maxEnergy() {
-        return maxEnergy;
-    }
-
-    public long craftEnergyCost() {
-        return craftEnergyCost;
+    public ItemResourceSpec resource() {
+        return resource;
     }
 
     public WearableSettings wearable() {
         return wearable;
     }
 
-    public LaserBeamSpec laserBeam() {
-        return laserBeam;
+    public HeldBeamSpec heldBeam() {
+        return heldBeam;
     }
 
     public Boolean glintOverride() {
@@ -204,10 +199,9 @@ public final class ItemSettings {
         private int useDurationTicks = 0;
         private UseAnimation useAnimation = UseAnimation.NONE;
         private int enchantmentValue = 0;
-        private long maxEnergy = 0L;
-        private long craftEnergyCost = 0L;
+        private ItemResourceSpec resource;
         private WearableSettings wearable;
-        private LaserBeamSpec laserBeam;
+        private HeldBeamSpec heldBeam;
         private Boolean glintOverride;
         private final List<String> tooltipKeys = new ArrayList<>();
         private ItemTooltipProvider tooltipProvider;
@@ -294,23 +288,8 @@ public final class ItemSettings {
             return this;
         }
 
-        public Builder maxEnergy(long maxEnergy) {
-            if (maxEnergy < 0L) {
-                throw new IllegalArgumentException("maxEnergy must be >= 0");
-            }
-            this.maxEnergy = maxEnergy;
-            return this;
-        }
-
-        /**
-         * Declares the energy drained from this rechargeable item when used in a crafting recipe
-         * so it remains in the crafting grid instead of being consumed.
-         */
-        public Builder craftEnergyCost(long craftEnergyCost) {
-            if (craftEnergyCost < 0L) {
-                throw new IllegalArgumentException("craftEnergyCost must be >= 0");
-            }
-            this.craftEnergyCost = craftEnergyCost;
+        public Builder resource(ItemResourceSpec resource) {
+            this.resource = resource;
             return this;
         }
 
@@ -322,8 +301,8 @@ public final class ItemSettings {
             return this;
         }
 
-        public Builder laserBeam(LaserBeamSpec laserBeam) {
-            this.laserBeam = laserBeam;
+        public Builder heldBeam(HeldBeamSpec heldBeam) {
+            this.heldBeam = heldBeam;
             return this;
         }
 

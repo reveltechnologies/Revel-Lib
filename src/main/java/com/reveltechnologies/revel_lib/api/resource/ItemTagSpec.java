@@ -5,12 +5,6 @@ import com.reveltechnologies.revel_lib.api.ResourceId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-
-/**
- * Declarative item tag definition supporting items, nested tags, and optional ({@code required: false})
- * entries for cross-mod compatibility across Minecraft 1.20.1 ({@code tags/items/}) and 1.21.1
- * ({@code tags/item/}).
- */
 public final class ItemTagSpec {
     public record Entry(ResourceId id, boolean isTag, boolean required) {
         public Entry {

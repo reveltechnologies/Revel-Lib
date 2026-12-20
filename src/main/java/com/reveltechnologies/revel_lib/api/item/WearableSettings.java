@@ -2,18 +2,14 @@ package com.reveltechnologies.revel_lib.api.item;
 
 import com.reveltechnologies.revel_lib.api.ResourceId;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 
-/**
- * Declares wearable equipment settings for an item (slot, translucent/emissive armor layer
- * texture, optional depleted texture when battery is empty, optional armor stats, optional
- * accessory slot name such as {@code "head"} for Curios/Trinkets integration, and optional
- * vertical-strip armor texture animation metadata).
- */
 public record WearableSettings(
         EquipmentSlot slot,
         ResourceId armorLayerTexture,
-        ResourceId depletedArmorLayerTexture,
+        Map<String, ResourceId> stateTextures,
         int defense,
         float toughness,
         boolean emissive,
@@ -24,29 +20,30 @@ public record WearableSettings(
     public WearableSettings(
             EquipmentSlot slot,
             ResourceId armorLayerTexture,
-            ResourceId depletedArmorLayerTexture,
+            Map<String, ResourceId> stateTextures,
             int defense,
             float toughness,
             boolean emissive
     ) {
-        this(slot, armorLayerTexture, depletedArmorLayerTexture, defense, toughness, emissive, null, 1, 4);
+        this(slot, armorLayerTexture, stateTextures, defense, toughness, emissive, null, 1, 4);
     }
 
     public WearableSettings(
             EquipmentSlot slot,
             ResourceId armorLayerTexture,
-            ResourceId depletedArmorLayerTexture,
+            Map<String, ResourceId> stateTextures,
             int defense,
             float toughness,
             boolean emissive,
             String accessorySlot
     ) {
-        this(slot, armorLayerTexture, depletedArmorLayerTexture, defense, toughness, emissive, accessorySlot, 1, 4);
+        this(slot, armorLayerTexture, stateTextures, defense, toughness, emissive, accessorySlot, 1, 4);
     }
 
     public WearableSettings {
         Objects.requireNonNull(slot, "slot");
         Objects.requireNonNull(armorLayerTexture, "armorLayerTexture");
+        stateTextures = stateTextures == null ? Map.of() : Map.copyOf(stateTextures);
         if (defense < 0) {
             throw new IllegalArgumentException("defense must be >= 0");
         }
@@ -76,7 +73,7 @@ public record WearableSettings(
     public static final class Builder {
         private final EquipmentSlot slot;
         private final ResourceId armorLayerTexture;
-        private ResourceId depletedArmorLayerTexture;
+        private final Map<String, ResourceId> stateTextures = new LinkedHashMap<>();
         private int defense = 0;
         private float toughness = 0.0f;
         private boolean emissive = false;
@@ -89,8 +86,10 @@ public record WearableSettings(
             this.armorLayerTexture = Objects.requireNonNull(armorLayerTexture, "armorLayerTexture");
         }
 
-        public Builder depletedTexture(ResourceId depletedArmorLayerTexture) {
-            this.depletedArmorLayerTexture = depletedArmorLayerTexture;
+        public Builder stateTexture(String stateKey, ResourceId textureId) {
+            Objects.requireNonNull(stateKey, "stateKey");
+            Objects.requireNonNull(textureId, "textureId");
+            this.stateTextures.put(stateKey, textureId);
             return this;
         }
 
@@ -124,7 +123,7 @@ public record WearableSettings(
             return new WearableSettings(
                     slot,
                     armorLayerTexture,
-                    depletedArmorLayerTexture,
+                    stateTextures,
                     defense,
                     toughness,
                     emissive,

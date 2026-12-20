@@ -7,12 +7,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-
-/**
- * Declarative, version-agnostic crafting recipe definition that {@link AutoResourceGenerator}
- * synthesizes into both Minecraft 1.20.1 ({@code data/<ns>/recipes/<path>.json}) and 1.21.1
- * ({@code data/<ns>/recipe/<path>.json}) formats with zero duplicate JSON files.
- */
 public final class RecipeSpec {
     public enum Type {
         SHAPELESS,

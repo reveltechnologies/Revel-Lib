@@ -8,12 +8,6 @@ public interface ItemBehavior {
     default InteractionResult onUse(ItemUseContext context) {
         return InteractionResult.PASS;
     }
-
-    /**
-     * Called when a player right-clicks a block while holding this item. Returning a consuming
-     * result ({@link InteractionResult#SUCCESS} or {@link InteractionResult#CONSUME}) prevents
-     * the target block's {@code onUse} handler and default screen from executing.
-     */
     default InteractionResult onUseOnBlock(ItemUseContext context) {
         return InteractionResult.PASS;
     }

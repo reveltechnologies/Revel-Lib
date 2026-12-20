@@ -4,11 +4,6 @@ import com.reveltechnologies.revel_lib.api.ResourceId;
 import com.reveltechnologies.revel_lib.api.data.DataTag;
 
 import java.util.Objects;
-
-/**
- * Lightweight, loader-agnostic item stack representation with optional {@link DataTag} metadata
- * (such as stored battery energy) for block entity inventories, interactions, and UIs.
- */
 public record ItemStackData(ResourceId itemId, int count, DataTag data) {
     public static final ItemStackData EMPTY = new ItemStackData(ResourceId.minecraft("air"), 0, new DataTag());
 

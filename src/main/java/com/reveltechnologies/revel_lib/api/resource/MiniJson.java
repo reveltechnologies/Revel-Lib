@@ -4,10 +4,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
-/**
- * Minimal, dependency-free JSON parser and serializer for pure Java 17 {@code common-api}.
- */
 final class MiniJson {
     private final String input;
     private int pos;
@@ -58,7 +54,7 @@ final class MiniJson {
 
     private Map<String, Object> readObject() {
         Map<String, Object> map = new LinkedHashMap<>();
-        pos++; // '{'
+        pos++;
         skipWhitespace();
         if (pos < input.length() && input.charAt(pos) == '}') {
             pos++;
@@ -86,7 +82,7 @@ final class MiniJson {
 
     private List<Object> readArray() {
         List<Object> list = new ArrayList<>();
-        pos++; // '['
+        pos++;
         skipWhitespace();
         if (pos < input.length() && input.charAt(pos) == ']') {
             pos++;

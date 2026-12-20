@@ -33,7 +33,7 @@ public final class BlockSettings {
     private final boolean replaceable;
     private final boolean ignitedByLava;
     private final boolean randomTicks;
-    private final boolean attractsLightning;
+    private final List<ResourceId> poiTags;
     private final boolean waterloggable;
     private final boolean connectableByNeighbors;
     private final boolean dynamicShape;
@@ -80,7 +80,7 @@ public final class BlockSettings {
         this.replaceable = builder.replaceable;
         this.ignitedByLava = builder.ignitedByLava;
         this.randomTicks = builder.randomTicks;
-        this.attractsLightning = builder.attractsLightning;
+        this.poiTags = List.copyOf(builder.poiTags);
         this.waterloggable = builder.waterloggable;
         this.connectableByNeighbors = builder.connectableByNeighbors;
         this.dynamicShape = builder.dynamicShape;
@@ -292,8 +292,8 @@ public final class BlockSettings {
         return comparatorOutputProvider != null;
     }
 
-    public boolean attractsLightning() {
-        return attractsLightning;
+    public List<ResourceId> poiTags() {
+        return poiTags;
     }
 
     public boolean waterloggable() {
@@ -324,7 +324,7 @@ public final class BlockSettings {
         private boolean replaceable = false;
         private boolean ignitedByLava = false;
         private boolean randomTicks = false;
-        private boolean attractsLightning = false;
+        private final List<ResourceId> poiTags = new ArrayList<>();
         private boolean waterloggable = false;
         private boolean connectableByNeighbors = true;
         private boolean dynamicShape = false;
@@ -661,19 +661,17 @@ public final class BlockSettings {
             return this;
         }
 
-        /**
-         * Marks this block as attracting natural lightning strikes during thunderstorms.
-         * Platform adapters on MC 1.17+ should register it with the vanilla lightning rod POI;
-         * on older MC versions without vanilla lightning rods, they should redirect natural
-         * thunderstorm strikes within a 128-block radius directly to this block.
-         */
-        public Builder attractsLightning(boolean attractsLightning) {
-            this.attractsLightning = attractsLightning;
+        public Builder addPoiTag(ResourceId poiTag) {
+            this.poiTags.add(Objects.requireNonNull(poiTag, "poiTag"));
             return this;
         }
 
-        public Builder attractsLightning() {
-            return attractsLightning(true);
+        public Builder poiTags(List<ResourceId> poiTags) {
+            this.poiTags.clear();
+            if (poiTags != null) {
+                poiTags.forEach(this::addPoiTag);
+            }
+            return this;
         }
 
         public Builder waterloggable(boolean waterloggable) {

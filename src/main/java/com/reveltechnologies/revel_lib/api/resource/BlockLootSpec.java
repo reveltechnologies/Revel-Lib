@@ -3,12 +3,6 @@ package com.reveltechnologies.revel_lib.api.resource;
 import com.reveltechnologies.revel_lib.api.ResourceId;
 
 import java.util.Objects;
-
-/**
- * Declarative block drop specification so mods do not need to duplicate
- * {@code data/<modid>/loot_tables/blocks/...} (1.20.1) and {@code data/<modid>/loot_table/blocks/...} (1.21.1)
- * JSON files across Minecraft versions.
- */
 public final class BlockLootSpec {
     public enum Mode {
         DROP_SELF,

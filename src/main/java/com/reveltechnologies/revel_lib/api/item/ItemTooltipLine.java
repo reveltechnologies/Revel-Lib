@@ -4,10 +4,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-/**
- * Dynamic item tooltip line composed of colored text segments, including built-in helpers for
- * rendering segmented energy bars (e.g. {@code [||||||||||||||||||||||||||||||] 80%}).
- */
 public final class ItemTooltipLine {
     public record Segment(String text, int colorRgb) {
         public Segment {
@@ -17,7 +13,6 @@ public final class ItemTooltipLine {
 
     private static final int COLOR_BRACKET = 0x6A788E;
     private static final int COLOR_UNFILLED = 0x384252;
-    private static final int COLOR_READOUT = 0xA8C8E8;
 
     private final List<Segment> segments;
 
@@ -37,15 +32,11 @@ public final class ItemTooltipLine {
         return new ItemTooltipLine(List.of(Objects.requireNonNull(segments, "segments")));
     }
 
-    /**
-     * Builds a color-coded segmented energy bar line:
-     * {@code [||||||||||||||||||||||||||||||] 100%}.
-     */
-    public static ItemTooltipLine energyBar(long stored, long capacity, int barWidth) {
+    public static ItemTooltipLine progressBar(long value, long max, int barWidth, int filledColorRgb, int emptyColorRgb) {
         int width = Math.max(1, barWidth);
-        long safeCap = Math.max(0L, capacity);
-        long clamped = safeCap > 0L ? Math.max(0L, Math.min(safeCap, stored)) : 0L;
-        double ratio = safeCap > 0L ? (double) clamped / (double) safeCap : 0.0;
+        long safeMax = Math.max(0L, max);
+        long clamped = safeMax > 0L ? Math.max(0L, Math.min(safeMax, value)) : 0L;
+        double ratio = safeMax > 0L ? (double) clamped / (double) safeMax : 0.0;
         int filled = (int) Math.round(ratio * width);
         if (clamped > 0L && filled == 0) {
             filled = 1;
@@ -53,6 +44,19 @@ public final class ItemTooltipLine {
         int unfilled = width - filled;
         int pct = (int) Math.round(ratio * 100.0);
 
+        return segmented(
+                new Segment("[", COLOR_BRACKET),
+                new Segment("|".repeat(filled), filledColorRgb & 0xFFFFFF),
+                new Segment("|".repeat(unfilled), emptyColorRgb & 0xFFFFFF),
+                new Segment("] ", COLOR_BRACKET),
+                new Segment(pct + "%", filledColorRgb & 0xFFFFFF)
+        );
+    }
+
+    public static ItemTooltipLine progressBar(long value, long max, int barWidth) {
+        long safeMax = Math.max(0L, max);
+        long clamped = safeMax > 0L ? Math.max(0L, Math.min(safeMax, value)) : 0L;
+        double ratio = safeMax > 0L ? (double) clamped / (double) safeMax : 0.0;
         int filledColor;
         if (ratio < 0.20) {
             filledColor = 0xFF4444;
@@ -63,23 +67,14 @@ public final class ItemTooltipLine {
         } else {
             filledColor = 0x44FF99;
         }
-
-        return segmented(
-                new Segment("[", COLOR_BRACKET),
-                new Segment("|".repeat(filled), filledColor),
-                new Segment("|".repeat(unfilled), COLOR_UNFILLED),
-                new Segment("] ", COLOR_BRACKET),
-                new Segment(pct + "%", filledColor)
-        );
+        return progressBar(clamped, safeMax, barWidth, filledColor, COLOR_UNFILLED);
     }
 
-    /**
-     * Builds a compact numeric readout line: {@code Energy: 8,000 / 10,000 E}.
-     */
-    public static ItemTooltipLine energyReadout(long stored, long capacity) {
-        long safeCap = Math.max(0L, capacity);
-        long clamped = safeCap > 0L ? Math.max(0L, Math.min(safeCap, stored)) : 0L;
-        return of("Energy: " + formatCompact(clamped) + " / " + formatCompact(safeCap) + " E", COLOR_READOUT);
+    public static ItemTooltipLine resourceReadout(String label, long value, long max, String unit, int colorRgb) {
+        long safeMax = Math.max(0L, max);
+        long clamped = safeMax > 0L ? Math.max(0L, Math.min(safeMax, value)) : 0L;
+        String suffix = (unit == null || unit.isEmpty()) ? "" : " " + unit;
+        return of(label + ": " + formatCompact(clamped) + " / " + formatCompact(safeMax) + suffix, colorRgb & 0xFFFFFF);
     }
 
     public List<Segment> segments() {

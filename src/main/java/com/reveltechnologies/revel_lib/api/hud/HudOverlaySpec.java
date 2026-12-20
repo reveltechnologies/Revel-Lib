@@ -6,11 +6,6 @@ import com.reveltechnologies.revel_lib.api.ResourceId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-
-/**
- * Declarative specification for a minimal, context-sensitive HUD overlay with optional
- * through-wall block wireframe highlights and subtle scanning audio cues.
- */
 public final class HudOverlaySpec {
     public record HudLine(String text, int colorRgb) {
         public HudLine {
@@ -43,10 +38,10 @@ public final class HudOverlaySpec {
     private final ResourceId ambientSoundId;
     private final float ambientVolume;
     private final float ambientPitch;
-    private final ResourceId lockAlertSoundId;
-    private final float alertVolume;
-    private final float alertPitch;
-    private final boolean hasWarning;
+    private final ResourceId triggerSoundId;
+    private final float triggerVolume;
+    private final float triggerPitch;
+    private final boolean triggerActive;
 
     private HudOverlaySpec(Builder builder) {
         this.title = builder.title;
@@ -57,10 +52,10 @@ public final class HudOverlaySpec {
         this.ambientSoundId = builder.ambientSoundId;
         this.ambientVolume = builder.ambientVolume;
         this.ambientPitch = builder.ambientPitch;
-        this.lockAlertSoundId = builder.lockAlertSoundId;
-        this.alertVolume = builder.alertVolume;
-        this.alertPitch = builder.alertPitch;
-        this.hasWarning = builder.hasWarning;
+        this.triggerSoundId = builder.triggerSoundId;
+        this.triggerVolume = builder.triggerVolume;
+        this.triggerPitch = builder.triggerPitch;
+        this.triggerActive = builder.triggerActive;
     }
 
     public static Builder builder(String title) {
@@ -99,20 +94,20 @@ public final class HudOverlaySpec {
         return ambientPitch;
     }
 
-    public ResourceId lockAlertSoundId() {
-        return lockAlertSoundId;
+    public ResourceId triggerSoundId() {
+        return triggerSoundId;
     }
 
-    public float alertVolume() {
-        return alertVolume;
+    public float triggerVolume() {
+        return triggerVolume;
     }
 
-    public float alertPitch() {
-        return alertPitch;
+    public float triggerPitch() {
+        return triggerPitch;
     }
 
-    public boolean hasWarning() {
-        return hasWarning;
+    public boolean triggerActive() {
+        return triggerActive;
     }
 
     public static final class Builder {
@@ -124,10 +119,10 @@ public final class HudOverlaySpec {
         private ResourceId ambientSoundId;
         private float ambientVolume = 0.12f;
         private float ambientPitch = 1.0f;
-        private ResourceId lockAlertSoundId;
-        private float alertVolume = 0.35f;
-        private float alertPitch = 1.0f;
-        private boolean hasWarning = false;
+        private ResourceId triggerSoundId;
+        private float triggerVolume = 0.35f;
+        private float triggerPitch = 1.0f;
+        private boolean triggerActive = false;
 
         public Builder(String title) {
             this.title = Objects.requireNonNull(title, "title");
@@ -160,15 +155,15 @@ public final class HudOverlaySpec {
             return this;
         }
 
-        public Builder lockAlertSound(ResourceId soundId, float volume, float pitch) {
-            this.lockAlertSoundId = soundId;
-            this.alertVolume = volume;
-            this.alertPitch = pitch;
+        public Builder triggerSound(ResourceId soundId, float volume, float pitch) {
+            this.triggerSoundId = soundId;
+            this.triggerVolume = volume;
+            this.triggerPitch = pitch;
             return this;
         }
 
-        public Builder hasWarning(boolean hasWarning) {
-            this.hasWarning = hasWarning;
+        public Builder triggerActive(boolean triggerActive) {
+            this.triggerActive = triggerActive;
             return this;
         }
 

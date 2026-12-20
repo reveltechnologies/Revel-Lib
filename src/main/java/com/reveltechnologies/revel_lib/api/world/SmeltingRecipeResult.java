@@ -3,10 +3,6 @@ package com.reveltechnologies.revel_lib.api.world;
 import com.reveltechnologies.revel_lib.api.ResourceId;
 
 import java.util.Objects;
-
-/**
- * Result of looking up a standard furnace smelting recipe for a given input item.
- */
 public record SmeltingRecipeResult(
         ResourceId outputItemId,
         int outputCount,

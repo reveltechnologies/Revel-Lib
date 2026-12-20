@@ -6,10 +6,6 @@ import com.reveltechnologies.revel_lib.api.resource.DynamicRecipeHandler;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-
-/**
- * Declarative recipe-viewer (JEI / REI / EMI) info page and custom workstation example set.
- */
 public final class RecipeViewerInfoSpec {
     private final ResourceId id;
     private final List<ResourceId> targetItems;

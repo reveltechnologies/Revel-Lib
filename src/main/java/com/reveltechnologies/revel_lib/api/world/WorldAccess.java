@@ -8,6 +8,7 @@ import com.reveltechnologies.revel_lib.api.block.BlockStateProperty;
 import com.reveltechnologies.revel_lib.api.block.BlockStateSnapshot;
 import com.reveltechnologies.revel_lib.api.blockentity.BlockEntityInstance;
 import com.reveltechnologies.revel_lib.api.item.EquipmentSlot;
+import com.reveltechnologies.revel_lib.api.media.BeamEffectSpec;
 
 import java.util.List;
 import java.util.Map;
@@ -90,7 +91,7 @@ public interface WorldAccess {
         setBlock(pos, ResourceId.minecraft("air"));
     }
 
-    default void spawnLightning(BlockPos pos, boolean visualOnly) {
+    default void triggerWorldEffect(ResourceId effectId, BlockPos pos, boolean visualOnly) {
     }
 
     default void explode(BlockPos pos, float power, boolean causesFire, boolean breaksBlocks) {
@@ -135,10 +136,10 @@ public interface WorldAccess {
         return List.of();
     }
 
-    default boolean damageEntity(int entityId, ResourceId damageType, float amount, int flashColorRgb) {
+    default boolean damageEntity(int entityId, DamageSpec spec) {
         return false;
     }
 
-    default void spawnElectricArc(Vec3 from, Vec3 to, int colorRgb, float width, int durationTicks) {
+    default void spawnBeamEffect(Vec3 from, Vec3 to, BeamEffectSpec spec) {
     }
 }

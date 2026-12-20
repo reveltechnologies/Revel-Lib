@@ -3,11 +3,6 @@ package com.reveltechnologies.revel_lib.api.resource;
 import com.reveltechnologies.revel_lib.api.ResourceId;
 
 import java.util.Objects;
-
-/**
- * Declarative underground ore worldgen specification synthesized by {@link AutoResourceGenerator}
- * into configured features, placed features, and Forge/NeoForge biome modifiers.
- */
 public final class OreGenerationSpec {
     private final ResourceId id;
     private final ResourceId stoneOreBlock;

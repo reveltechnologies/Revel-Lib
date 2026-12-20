@@ -1,16 +1,10 @@
 package com.reveltechnologies.revel_lib.api.block;
 
 import com.reveltechnologies.revel_lib.api.InteractionResult;
+import com.reveltechnologies.revel_lib.api.ResourceId;
 
 public interface BlockBehavior {
     BlockBehavior NONE = new BlockBehavior() {};
-
-    /**
-     * Called when a player right-clicks this block. Returning a consuming result
-     * ({@link InteractionResult#SUCCESS} or {@link InteractionResult#CONSUME}) cancels the
-     * block's default screen opening ({@code BlockSettings.screenId()}) and further block use
-     * handling.
-     */
     default InteractionResult onUse(BlockUseContext context) {
         return InteractionResult.PASS;
     }
@@ -27,6 +21,6 @@ public interface BlockBehavior {
     default void onRandomTick(BlockEventContext context) {
     }
 
-    default void onLightningStrike(BlockEventContext context) {
+    default void onWorldEvent(ResourceId eventId, BlockEventContext context) {
     }
 }

@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.0.8]
+
+### Added
+- **Mod-Agnostic Core Specs**: Added `ItemResourceSpec`, `HeldBeamSpec`, `WorldEvents`, `BeamEffectSpec`, `DamageSpec`, and `HudLookContext` to replace mod-specific energy, laser, lightning, and electric APIs with reusable primitives for any mod.
+
+### Changed
+- **Item APIs**: Replaced `ItemSettings` energy/laser fields with `resource(ItemResourceSpec)` and `heldBeam(HeldBeamSpec)`, replaced `ItemModelSpec` depleted/active textures with generic `predicateTextures` (`PREDICATE_EMPTY`, `PREDICATE_ACTIVE`), replaced `WearableSettings.depletedArmorLayerTexture` with `stateTextures`, and replaced `ItemTooltipLine.energyBar` / `energyReadout` with `progressBar` / `resourceReadout`.
+- **Block & World APIs**: Replaced `BlockSettings.attractsLightning` with `poiTags`, replaced `BlockBehavior.onLightningStrike` with `onWorldEvent(ResourceId, BlockEventContext)`, and replaced `WorldAccess.spawnLightning` / `spawnElectricArc` / energy-style `damageEntity` with `triggerWorldEffect`, `spawnBeamEffect`, and `damageEntity(int, DamageSpec)`.
+- **HUD Overlay API**: Unified `HudOverlayProvider` into a single `evaluate(HudLookContext)` method and renamed `HudOverlaySpec` warning/alert fields to `triggerActive`, `triggerSound`, `triggerSoundId`, `triggerVolume`, and `triggerPitch`.
+
+### Removed
+- Removed `LaserBeamSpec` (replaced by `HeldBeamSpec`).
+
 ## [1.0.0.7]
 
 ### Added

@@ -1,4 +1,4 @@
-﻿package com.reveltechnologies.revel_lib.api.resource;
+package com.reveltechnologies.revel_lib.api.resource;
 
 import com.reveltechnologies.revel_lib.api.ItemSettings;
 import com.reveltechnologies.revel_lib.api.ResourceId;
@@ -16,17 +16,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-
-/**
- * Synthesizes virtual Minecraft resource-pack and datapack JSON files (blockstates, split Blockbench
- * models, item models, texture aliases, dual-version 1.20.1 / 1.21.1 loot tables, dual-version
- * custom and accessory/Curios item tags, and dual-version crafting recipes) from declarative
- * {@link BlockSettings}, {@link ItemSettings}, and {@link RecipeSpec}.
- *
- * <p>Modders can drop a single Blockbench {@code .json} and {@code .png} into
- * {@code assets/<modid>/blocks/} or {@code assets/<modid>/items/} and let Revel Lib's platform adapter serve all standard Minecraft
- * paths in memory with zero duplicated files.</p>
- */
 public final class AutoResourceGenerator {
     private static final Set<String> SUPPORTED_DISPLAY_SLOTS = Set.of(
             "thirdperson_righthand", "thirdperson_lefthand",
@@ -36,16 +25,6 @@ public final class AutoResourceGenerator {
 
     private AutoResourceGenerator() {
     }
-
-    /**
-     * Synthesizes all client asset JSONs ({@code assets/...}) for a registered block.
-     *
-     * @param blockId           the block's registry ID
-     * @param settings          the block's settings
-     * @param rawBlockbenchJson raw contents of the single Blockbench JSON file when using
-     *                          {@link BlockModelSpec.Template#BLOCKBENCH}, or {@code null} otherwise
-     * @return map of pack path (e.g. {@code assets/mod/blockstates/foo.json}) to JSON string
-     */
     public static Map<String, String> generateBlockAssets(
             ResourceId blockId,
             BlockSettings settings,
@@ -264,10 +243,6 @@ public final class AutoResourceGenerator {
 
         return out;
     }
-
-    /**
-     * Synthesizes client asset JSONs ({@code assets/...}) for a registered standalone item.
-     */
     public static Map<String, String> generateItemAssets(ResourceId itemId, ItemSettings settings) {
         Objects.requireNonNull(itemId, "itemId");
         Objects.requireNonNull(settings, "settings");
@@ -299,34 +274,22 @@ public final class AutoResourceGenerator {
         }
 
         List<Object> overrides = new ArrayList<>();
-        if (model.activeTexture() != null) {
-            String activeModelRef = ns + ":item/" + path + "_active";
+        for (Map.Entry<ResourceId, ResourceId> entry : model.predicateTextures().entrySet()) {
+            ResourceId predicateId = entry.getKey();
+            ResourceId textureId = entry.getValue();
+            String predicateSuffix = predicateId.path();
+            String overrideModelRef = ns + ":item/" + path + "_" + predicateSuffix;
             Map<String, Object> overrideEntry = new LinkedHashMap<>();
-            overrideEntry.put("predicate", Map.of("revel_lib:active", 1.0));
-            overrideEntry.put("model", activeModelRef);
+            overrideEntry.put("predicate", Map.of(predicateId.toString(), 1.0));
+            overrideEntry.put("model", overrideModelRef);
             overrides.add(overrideEntry);
 
-            Map<String, Object> activeObj = new LinkedHashMap<>();
+            Map<String, Object> overrideObj = new LinkedHashMap<>();
             if (modelObj.containsKey("parent")) {
-                activeObj.put("parent", modelObj.get("parent"));
+                overrideObj.put("parent", modelObj.get("parent"));
             }
-            activeObj.put("textures", Map.of("layer0", model.activeTexture().toString()));
-            out.put("assets/" + ns + "/models/item/" + path + "_active.json", MiniJson.stringify(activeObj));
-        }
-
-        if (model.depletedTexture() != null) {
-            String depletedModelRef = ns + ":item/" + path + "_depleted";
-            Map<String, Object> overrideEntry = new LinkedHashMap<>();
-            overrideEntry.put("predicate", Map.of("revel_lib:depleted", 1.0));
-            overrideEntry.put("model", depletedModelRef);
-            overrides.add(overrideEntry);
-
-            Map<String, Object> depletedObj = new LinkedHashMap<>();
-            if (modelObj.containsKey("parent")) {
-                depletedObj.put("parent", modelObj.get("parent"));
-            }
-            depletedObj.put("textures", Map.of("layer0", model.depletedTexture().toString()));
-            out.put("assets/" + ns + "/models/item/" + path + "_depleted.json", MiniJson.stringify(depletedObj));
+            overrideObj.put("textures", Map.of("layer0", textureId.toString()));
+            out.put("assets/" + ns + "/models/item/" + path + "_" + predicateSuffix + ".json", MiniJson.stringify(overrideObj));
         }
 
         if (!overrides.isEmpty()) {
@@ -338,12 +301,6 @@ public final class AutoResourceGenerator {
         }
         return out;
     }
-
-    /**
-     * Returns virtual texture path aliases ({@code assets/<ns>/textures/<path>.png} -> {@code assets/<ns>/<path>.png})
-     * so PNGs placed in a unified folder (like {@code assets/<ns>/blocks/<name>.png} or {@code assets/<ns>/items/<name>.png}) are exposed to Minecraft's
-     * texture atlas without copying them into {@code textures/block/} or {@code textures/item/}.
-     */
     public static Map<String, String> textureAliases(BlockSettings settings) {
         Map<String, String> aliases = new LinkedHashMap<>();
         BlockModelSpec model = settings.model();
@@ -366,26 +323,14 @@ public final class AutoResourceGenerator {
         ItemModelSpec model = settings.model();
         if (model != null) {
             model.textures().values().forEach(tex -> addUnifiedTextureAlias(aliases, tex));
-            if (model.activeTexture() != null) {
-                addUnifiedTextureAlias(aliases, model.activeTexture());
-            }
-            if (model.depletedTexture() != null) {
-                addUnifiedTextureAlias(aliases, model.depletedTexture());
-            }
+            model.predicateTextures().values().forEach(tex -> addUnifiedTextureAlias(aliases, tex));
         }
         if (settings.wearable() != null) {
             addUnifiedTextureAlias(aliases, settings.wearable().armorLayerTexture());
-            if (settings.wearable().depletedArmorLayerTexture() != null) {
-                addUnifiedTextureAlias(aliases, settings.wearable().depletedArmorLayerTexture());
-            }
+            settings.wearable().stateTextures().values().forEach(tex -> addUnifiedTextureAlias(aliases, tex));
         }
         return aliases;
     }
-
-    /**
-     * Synthesizes block loot tables for BOTH Minecraft 1.20.1 ({@code loot_tables/blocks/...})
-     * and Minecraft 1.21.1 ({@code loot_table/blocks/...}) from {@link BlockSettings#loot()}.
-     */
     public static Map<String, String> generateBlockData(ResourceId blockId, BlockSettings settings) {
         Objects.requireNonNull(blockId, "blockId");
         Objects.requireNonNull(settings, "settings");
@@ -403,30 +348,11 @@ public final class AutoResourceGenerator {
         out.put("data/" + ns + "/loot_table/blocks/" + path + ".json", json);
         return out;
     }
-
-    /**
-     * Synthesizes dual-version Minecraft 1.20.1 ({@code tags/items/...}) and 1.21.1
-     * ({@code tags/item/...}) accessory/Curios item tags for a single item declaring
-     * {@link WearableSettings#accessorySlot()}.
-     */
     public static Map<String, String> generateItemData(ResourceId itemId, ItemSettings settings) {
         Objects.requireNonNull(itemId, "itemId");
         Objects.requireNonNull(settings, "settings");
         return generateItemData(Map.of(itemId, settings));
     }
-
-    /**
-     * Synthesizes dual-version Minecraft 1.20.1 ({@code tags/items/...}) and 1.21.1
-     * ({@code tags/item/...}) item tags for a batch of items declaring custom
-     * {@link ItemSettings#itemTags()} and/or {@link WearableSettings#accessorySlot()} (Curios and
-     * Fabric Trinkets), merging items sharing the same tag into a single JSON per version path.
-     *
-     * <p>An unqualified accessory slot name such as {@code "head"} emits both the {@code curios}
-     * tag ({@code data/curios/tags/items/head.json} and {@code data/curios/tags/item/head.json})
-     * and standard Fabric {@code trinkets} slot tags (e.g. {@code trinkets:head/face} and
-     * {@code trinkets:head/hat}). Qualified names such as {@code "trinkets:head/hat"} emit only
-     * that explicit namespace and path.</p>
-     */
     public static Map<String, String> generateItemData(Map<ResourceId, ItemSettings> items) {
         Objects.requireNonNull(items, "items");
 
@@ -473,20 +399,9 @@ public final class AutoResourceGenerator {
         }
         return out;
     }
-
-    /**
-     * Synthesizes dual-version Minecraft 1.20.1 ({@code tags/items/}) and 1.21.1
-     * ({@code tags/item/}) JSON files for a single {@link ItemTagSpec}, including nested and
-     * optional ({@code required: false}) tag/item entries.
-     */
     public static Map<String, String> generateItemTagData(ItemTagSpec spec) {
         return generateItemTagData(List.of(Objects.requireNonNull(spec, "spec")));
     }
-
-    /**
-     * Synthesizes dual-version item tag JSONs for a batch of {@link ItemTagSpec}s, merging
-     * entries that target the same tag ID.
-     */
     public static Map<String, String> generateItemTagData(List<ItemTagSpec> specs) {
         Objects.requireNonNull(specs, "specs");
         Map<ResourceId, Set<ItemTagSpec.Entry>> grouped = new LinkedHashMap<>();
@@ -521,12 +436,6 @@ public final class AutoResourceGenerator {
         }
         return out;
     }
-
-    /**
-     * Synthesizes dual-version Minecraft 1.20.1 ({@code data/<ns>/recipes/<path>.json}, result
-     * key {@code "item"}) and 1.21.1 ({@code data/<ns>/recipe/<path>.json}, result key
-     * {@code "id"}) JSON files for a single {@link RecipeSpec}.
-     */
     public static Map<String, String> generateRecipeData(RecipeSpec recipe) {
         Objects.requireNonNull(recipe, "recipe");
 
@@ -608,10 +517,6 @@ public final class AutoResourceGenerator {
         out.put("data/" + ns + "/recipe/" + path + ".json", MiniJson.stringify(modern));
         return out;
     }
-
-    /**
-     * Synthesizes dual-version Minecraft 1.20.1 / 1.21.1 JSON files for a list of {@link RecipeSpec}s.
-     */
     public static Map<String, String> generateRecipeData(List<RecipeSpec> recipes) {
         Objects.requireNonNull(recipes, "recipes");
         Map<String, String> out = new LinkedHashMap<>();
@@ -620,11 +525,6 @@ public final class AutoResourceGenerator {
         }
         return out;
     }
-
-    /**
-     * Synthesizes configured feature, placed feature, and Forge/NeoForge biome modifier JSONs for
-     * an {@link OreGenerationSpec}.
-     */
     public static Map<String, String> generateOreWorldgenData(OreGenerationSpec spec) {
         Objects.requireNonNull(spec, "spec");
         String ns = spec.id().namespace();

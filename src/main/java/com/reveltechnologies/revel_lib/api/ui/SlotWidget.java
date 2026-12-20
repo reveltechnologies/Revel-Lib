@@ -1,10 +1,6 @@
 package com.reveltechnologies.revel_lib.api.ui;
 
 import java.util.Objects;
-
-/**
- * Interactive item slot widget bound to a slot index on the block entity's {@code ItemInventory}.
- */
 public record SlotWidget(
         String id,
         int slotIndex,

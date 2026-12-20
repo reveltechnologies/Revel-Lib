@@ -2,10 +2,6 @@ package com.reveltechnologies.revel_lib.api.inventory;
 
 import com.reveltechnologies.revel_lib.api.ResourceId;
 import com.reveltechnologies.revel_lib.api.item.ItemStackData;
-
-/**
- * Sided item inventory capability for machines, containers, and screens.
- */
 public interface ItemInventory {
     ResourceId CAPABILITY_ID = ResourceId.of("revel_lib", "item_inventory");
 

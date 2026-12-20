@@ -3,15 +3,21 @@ package com.reveltechnologies.revel_lib.neoforge;
 import com.reveltechnologies.revel_lib.api.BlockPos;
 import com.reveltechnologies.revel_lib.api.data.DataTag;
 import com.reveltechnologies.revel_lib.api.ui.ButtonWidget;
+import com.reveltechnologies.revel_lib.api.ui.FluidTankWidget;
 import com.reveltechnologies.revel_lib.api.ui.ItemIconWidget;
 import com.reveltechnologies.revel_lib.api.ui.LabelWidget;
 import com.reveltechnologies.revel_lib.api.ui.PanelWidget;
 import com.reveltechnologies.revel_lib.api.ui.ProgressBarWidget;
 import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
 import com.reveltechnologies.revel_lib.api.ui.ScreenSettings;
+import com.reveltechnologies.revel_lib.api.ui.SliderWidget;
+import com.reveltechnologies.revel_lib.api.ui.SlotWidget;
+import com.reveltechnologies.revel_lib.api.ui.TextFieldWidget;
+import com.reveltechnologies.revel_lib.api.ui.ToggleWidget;
 import com.reveltechnologies.revel_lib.api.ui.UiWidget;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -19,12 +25,16 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
+import java.util.HashMap;
+import java.util.Map;
+
 public class RevelScreen extends Screen {
     private final ScreenHandler handler;
     private final NeoForgeWorldAccess world;
     private final BlockPos pos;
     private ScreenSettings current;
     private int tickCounter;
+    private final Map<String, String> textCache = new HashMap<>();
 
     public RevelScreen(ScreenHandler handler, Level level, net.minecraft.core.BlockPos mcPos) {
         super(Component.empty());
@@ -43,10 +53,10 @@ public class RevelScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        rebuildButtons();
+        rebuildInteractiveWidgets();
     }
 
-    private void rebuildButtons() {
+    private void rebuildInteractiveWidgets() {
         this.clearWidgets();
         int left = (this.width - current.width()) / 2;
         int top = (this.height - current.height()) / 2;
@@ -55,9 +65,37 @@ public class RevelScreen extends Screen {
                 Button btn = Button.builder(Component.literal(bw.label()), b -> {
                     handler.onButtonClick(world, pos, bw.actionId());
                     this.current = rebuildSettings();
-                    rebuildButtons();
+                    rebuildInteractiveWidgets();
                 }).bounds(left + bw.x(), top + bw.y(), bw.width(), bw.height()).build();
                 btn.active = bw.enabled();
+                this.addRenderableWidget(btn);
+            } else if (widget instanceof ToggleWidget tw) {
+                String label = tw.label() + ": " + (tw.checked() ? "ON" : "OFF");
+                Button btn = Button.builder(Component.literal(label), b -> {
+                    handler.onToggleChanged(world, pos, tw.actionId(), !tw.checked());
+                    this.current = rebuildSettings();
+                    rebuildInteractiveWidgets();
+                }).bounds(left + tw.x(), top + tw.y(), tw.width(), tw.height()).build();
+                this.addRenderableWidget(btn);
+            } else if (widget instanceof TextFieldWidget tf) {
+                EditBox box = new EditBox(this.font, left + tf.x(), top + tf.y(), tf.width(), tf.height(), Component.literal(tf.placeholder()));
+                box.setMaxLength(tf.maxLength());
+                box.setValue(textCache.getOrDefault(tf.id(), tf.value()));
+                box.setResponder(val -> {
+                    textCache.put(tf.id(), val);
+                    handler.onTextChanged(world, pos, tf.actionId(), val);
+                });
+                this.addRenderableWidget(box);
+            } else if (widget instanceof SliderWidget sw) {
+                Button btn = Button.builder(Component.literal(sw.label()), b -> {
+                    double next = sw.value() + (sw.max() - sw.min()) * 0.1;
+                    if (next > sw.max()) {
+                        next = sw.min();
+                    }
+                    handler.onSliderChanged(world, pos, sw.actionId(), next);
+                    this.current = rebuildSettings();
+                    rebuildInteractiveWidgets();
+                }).bounds(left + sw.x(), top + sw.y(), sw.width(), sw.height()).build();
                 this.addRenderableWidget(btn);
             }
         }
@@ -70,7 +108,9 @@ public class RevelScreen extends Screen {
         if (tickCounter >= current.syncIntervalTicks()) {
             tickCounter = 0;
             this.current = rebuildSettings();
-            rebuildButtons();
+            if (this.getFocused() == null || !(this.getFocused() instanceof EditBox)) {
+                rebuildInteractiveWidgets();
+            }
         }
     }
 
@@ -111,15 +151,39 @@ public class RevelScreen extends Screen {
                 if (pb.tooltip() != null && mouseX >= wx && mouseX <= wx + pb.width() && mouseY >= wy && mouseY <= wy + pb.height()) {
                     hoveredTooltip = pb.tooltip();
                 }
+            } else if (widget instanceof FluidTankWidget fw) {
+                graphics.fill(wx, wy, wx + fw.width(), wy + fw.height(), 0xFF333333);
+                graphics.fill(wx + 1, wy + 1, wx + fw.width() - 1, wy + fw.height() - 1, 0xFF181818);
+                int innerH = Math.max(0, fw.height() - 2);
+                int fillH = Math.round(innerH * fw.fillRatio());
+                if (fillH > 0) {
+                    graphics.fill(wx + 1, wy + 1 + (innerH - fillH), wx + fw.width() - 1, wy + fw.height() - 1, 0xFF000000 | fw.tintColorRgb());
+                }
+                if (mouseX >= wx && mouseX <= wx + fw.width() && mouseY >= wy && mouseY <= wy + fw.height()) {
+                    hoveredTooltip = fw.amountMb() + " / " + fw.capacityMb() + " mB";
+                }
+            } else if (widget instanceof SlotWidget) {
+                graphics.fill(wx - 1, wy - 1, wx + 17, wy + 17, 0xFF373737);
+                graphics.fill(wx, wy, wx + 16, wy + 16, 0xFF8B8B8B);
             } else if (widget instanceof LabelWidget lw) {
                 int drawX = lw.centered() ? wx - this.font.width(lw.text()) / 2 : wx;
                 graphics.drawString(this.font, lw.text(), drawX, wy, lw.colorRgb(), lw.shadow());
             } else if (widget instanceof ItemIconWidget iw) {
                 Item item = BuiltInRegistries.ITEM.get(NeoForgeTypeConverters.toResourceLocation(iw.itemId()));
                 if (item != null) {
-                    graphics.renderItem(new ItemStack(item), wx, wy);
+                    float scale = iw.scale();
+                    if (Math.abs(scale - 1.0f) > 0.01f) {
+                        graphics.pose().pushPose();
+                        graphics.pose().translate(wx, wy, 0);
+                        graphics.pose().scale(scale, scale, 1.0f);
+                        graphics.renderItem(new ItemStack(item), 0, 0);
+                        graphics.pose().popPose();
+                    } else {
+                        graphics.renderItem(new ItemStack(item), wx, wy);
+                    }
                 }
-                if (iw.tooltip() != null && mouseX >= wx && mouseX <= wx + 16 && mouseY >= wy && mouseY <= wy + 16) {
+                int boxSize = Math.max(16, Math.round(16 * iw.scale()));
+                if (iw.tooltip() != null && mouseX >= wx && mouseX <= wx + boxSize && mouseY >= wy && mouseY <= wy + boxSize) {
                     hoveredTooltip = iw.tooltip();
                 }
             }

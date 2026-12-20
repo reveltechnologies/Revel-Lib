@@ -1,30 +1,75 @@
 package com.reveltechnologies.revel_lib.neoforge;
 
+import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.LongArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.ArgumentBuilder;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.reveltechnologies.revel_lib.api.ItemSettings;
 import com.reveltechnologies.revel_lib.api.RegistryService;
 import com.reveltechnologies.revel_lib.api.ResourceId;
 import com.reveltechnologies.revel_lib.api.block.BlockSettings;
 import com.reveltechnologies.revel_lib.api.blockentity.BlockEntityTypeSettings;
+import com.reveltechnologies.revel_lib.api.client.KeyMappingSpec;
+import com.reveltechnologies.revel_lib.api.command.CommandContext;
+import com.reveltechnologies.revel_lib.api.command.CommandSpec;
+import com.reveltechnologies.revel_lib.api.compat.RecipeViewerInfoSpec;
+import com.reveltechnologies.revel_lib.api.config.ConfigService;
+import com.reveltechnologies.revel_lib.api.config.ConfigSpec;
+import com.reveltechnologies.revel_lib.api.effect.PotionSettings;
+import com.reveltechnologies.revel_lib.api.effect.StatusEffectSettings;
+import com.reveltechnologies.revel_lib.api.enchantment.EnchantmentSettings;
+import com.reveltechnologies.revel_lib.api.entity.EntitySettings;
+import com.reveltechnologies.revel_lib.api.fluid.FluidSettings;
+import com.reveltechnologies.revel_lib.api.hud.HudOverlayProvider;
 import com.reveltechnologies.revel_lib.api.item.CreativeTabEntry;
 import com.reveltechnologies.revel_lib.api.item.CreativeTabSettings;
+import com.reveltechnologies.revel_lib.api.item.StatusEffectSpec;
 import com.reveltechnologies.revel_lib.api.media.ParticleSettings;
 import com.reveltechnologies.revel_lib.api.media.SoundEventSettings;
+import com.reveltechnologies.revel_lib.api.resource.AdvancementSpec;
+import com.reveltechnologies.revel_lib.api.resource.BlockTagSpec;
+import com.reveltechnologies.revel_lib.api.resource.ItemTagSpec;
+import com.reveltechnologies.revel_lib.api.resource.OreGenerationSpec;
+import com.reveltechnologies.revel_lib.api.resource.RecipeSpec;
+import com.reveltechnologies.revel_lib.api.trade.VillagerProfessionSpec;
+import com.reveltechnologies.revel_lib.api.trade.VillagerTradeSpec;
 import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.world.item.alchemy.PotionBrewing;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddPackFindersEvent;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.brewing.RegisterBrewingRecipesEvent;
+import net.neoforged.neoforge.event.village.VillagerTradesEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -34,6 +79,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public class NeoForgeRegistryService implements RegistryService {
     private static final Map<String, DeferredRegister<Item>> ITEM_REGISTERS = new HashMap<>();
@@ -42,20 +88,43 @@ public class NeoForgeRegistryService implements RegistryService {
     private static final Map<String, DeferredRegister<ParticleType<?>>> PARTICLE_REGISTERS = new HashMap<>();
     private static final Map<String, DeferredRegister<CreativeModeTab>> TAB_REGISTERS = new HashMap<>();
     private static final Map<String, DeferredRegister<BlockEntityType<?>>> BE_REGISTERS = new HashMap<>();
+    private static final Map<String, DeferredRegister<RecipeSerializer<?>>> RECIPE_SERIALIZER_REGISTERS = new HashMap<>();
+    private static final Map<String, DeferredRegister<MobEffect>> EFFECT_REGISTERS = new HashMap<>();
+    private static final Map<String, DeferredRegister<Potion>> POTION_REGISTERS = new HashMap<>();
 
     private static final Map<ResourceId, DeferredHolder<Block, Block>> REGISTERED_BLOCKS = new LinkedHashMap<>();
+    private static final Map<ResourceId, BlockSettings> BLOCK_SETTINGS = new LinkedHashMap<>();
+    private static final Map<ResourceId, DeferredHolder<Item, Item>> REGISTERED_ITEMS = new LinkedHashMap<>();
+    private static final Map<ResourceId, ItemSettings> ITEM_SETTINGS = new LinkedHashMap<>();
     private static final Map<ResourceId, DeferredHolder<BlockEntityType<?>, BlockEntityType<RevelBlockEntity>>> REGISTERED_BE_TYPES = new LinkedHashMap<>();
     private static final Map<ResourceId, BlockEntityTypeSettings> BE_SETTINGS = new LinkedHashMap<>();
     private static final Map<ResourceId, ScreenHandler> SCREEN_HANDLERS = new LinkedHashMap<>();
+    private static final Map<ResourceId, HudOverlayProvider> HUD_OVERLAYS = new LinkedHashMap<>();
     private static final Map<ResourceId, List<CreativeTabEntry>> EXTRA_TAB_ENTRIES = new LinkedHashMap<>();
+    private static final List<RecipeSpec> RECIPES = new ArrayList<>();
+    private static final List<OreGenerationSpec> ORE_GENERATIONS = new ArrayList<>();
+    private static final List<ItemTagSpec> ITEM_TAGS = new ArrayList<>();
+    private static final List<BlockTagSpec> BLOCK_TAGS = new ArrayList<>();
+    private static final List<AdvancementSpec> ADVANCEMENTS = new ArrayList<>();
+    private static final List<RecipeViewerInfoSpec> VIEWER_INFOS = new ArrayList<>();
+    private static final List<CommandSpec> COMMANDS = new ArrayList<>();
+    private static final List<KeyMappingSpec> KEY_MAPPINGS = new ArrayList<>();
+    private static final List<VillagerTradeSpec> VILLAGER_TRADES = new ArrayList<>();
+    private static final Map<ResourceId, VillagerProfessionSpec> VILLAGER_PROFESSIONS = new LinkedHashMap<>();
+    private static final Map<ResourceId, PotionSettings> POTION_SETTINGS = new LinkedHashMap<>();
+    private static final Map<ResourceId, FluidSettings> FLUID_SETTINGS = new LinkedHashMap<>();
+    private static final Map<ResourceId, EnchantmentSettings> ENCHANTMENT_SETTINGS = new LinkedHashMap<>();
+    private static final Map<ResourceId, EntitySettings> ENTITY_SETTINGS = new LinkedHashMap<>();
 
     @Override
     public void registerItem(String modId, String name, ItemSettings settings) {
         ResourceId id = ResourceId.of(modId, name);
+        ITEM_SETTINGS.put(id, settings);
         DeferredRegister<Item> register = ITEM_REGISTERS.computeIfAbsent(
                 modId, k -> DeferredRegister.create(Registries.ITEM, k)
         );
-        register.register(name, () -> new RevelItem(id, settings));
+        DeferredHolder<Item, Item> holder = register.register(name, () -> new RevelItem(id, settings));
+        REGISTERED_ITEMS.put(id, holder);
         if (settings.creativeTab() != null) {
             addToCreativeTab(settings.creativeTab(), CreativeTabEntry.of(id));
         }
@@ -64,6 +133,7 @@ public class NeoForgeRegistryService implements RegistryService {
     @Override
     public void registerBlock(String modId, String name, BlockSettings settings) {
         ResourceId id = ResourceId.of(modId, name);
+        BLOCK_SETTINGS.put(id, settings);
         DeferredRegister<Block> blockRegister = BLOCK_REGISTERS.computeIfAbsent(
                 modId, k -> DeferredRegister.create(Registries.BLOCK, k)
         );
@@ -71,10 +141,15 @@ public class NeoForgeRegistryService implements RegistryService {
         REGISTERED_BLOCKS.put(id, blockObj);
 
         if (settings.registerBlockItem()) {
+            ITEM_SETTINGS.put(id, settings.blockItemSettings());
             DeferredRegister<Item> itemRegister = ITEM_REGISTERS.computeIfAbsent(
                     modId, k -> DeferredRegister.create(Registries.ITEM, k)
             );
-            itemRegister.register(name, () -> new BlockItem(blockObj.get(), RevelItem.buildProperties(settings.blockItemSettings())));
+            DeferredHolder<Item, Item> itemHolder = itemRegister.register(
+                    name,
+                    () -> new BlockItem(blockObj.get(), RevelItem.buildProperties(settings.blockItemSettings()))
+            );
+            REGISTERED_ITEMS.put(id, itemHolder);
             ResourceId tab = settings.creativeTab() != null ? settings.creativeTab() : settings.blockItemSettings().creativeTab();
             if (tab != null) {
                 addToCreativeTab(tab, CreativeTabEntry.of(id));
@@ -181,6 +256,135 @@ public class NeoForgeRegistryService implements RegistryService {
         SCREEN_HANDLERS.put(ResourceId.of(modId, name), handler);
     }
 
+    @Override
+    public void registerHudOverlay(String modId, String name, HudOverlayProvider provider) {
+        HUD_OVERLAYS.put(ResourceId.of(modId, name), provider);
+    }
+
+    @Override
+    public void registerRecipe(RecipeSpec recipe) {
+        RECIPES.add(recipe);
+        if (recipe.type() == RecipeSpec.Type.DYNAMIC && recipe.dynamicHandler() != null) {
+            DeferredRegister<RecipeSerializer<?>> reg = RECIPE_SERIALIZER_REGISTERS.computeIfAbsent(
+                    recipe.id().namespace(),
+                    k -> DeferredRegister.create(Registries.RECIPE_SERIALIZER, k)
+            );
+            reg.register(recipe.id().path(), () -> new RevelDynamicRecipe.Serializer(recipe.dynamicHandler()));
+        }
+    }
+
+    @Override
+    public void registerOreGeneration(OreGenerationSpec spec) {
+        ORE_GENERATIONS.add(spec);
+    }
+
+    @Override
+    public void registerItemTag(ItemTagSpec spec) {
+        ITEM_TAGS.add(spec);
+    }
+
+    @Override
+    public void registerBlockTag(BlockTagSpec spec) {
+        BLOCK_TAGS.add(spec);
+    }
+
+    @Override
+    public void registerAdvancement(AdvancementSpec spec) {
+        ADVANCEMENTS.add(spec);
+    }
+
+    @Override
+    public void registerRecipeViewerInfo(RecipeViewerInfoSpec spec) {
+        VIEWER_INFOS.add(spec);
+    }
+
+    @Override
+    public void registerConfig(String modId, ConfigSpec spec) {
+        ConfigService.INSTANCE.register(modId, spec);
+    }
+
+    @Override
+    public void registerCommand(CommandSpec command) {
+        COMMANDS.add(command);
+    }
+
+    @Override
+    public void registerStatusEffect(String modId, String name, StatusEffectSettings settings) {
+        DeferredRegister<MobEffect> reg = EFFECT_REGISTERS.computeIfAbsent(
+                modId, k -> DeferredRegister.create(Registries.MOB_EFFECT, k)
+        );
+        reg.register(name, () -> new MobEffect(
+                NeoForgeTypeConverters.toMobEffectCategory(settings.category()),
+                settings.colorRgb()
+        ) {
+            @Override
+            public boolean isInstantenous() {
+                return settings.instant();
+            }
+
+            @Override
+            public boolean shouldApplyEffectTickThisTick(int duration, int amplifier) {
+                return settings.behavior().shouldApplyTick(duration, amplifier);
+            }
+        });
+    }
+
+    @Override
+    public void registerPotion(String modId, String name, PotionSettings settings) {
+        ResourceId id = ResourceId.of(modId, name);
+        POTION_SETTINGS.put(id, settings);
+        DeferredRegister<Potion> reg = POTION_REGISTERS.computeIfAbsent(
+                modId, k -> DeferredRegister.create(Registries.POTION, k)
+        );
+        reg.register(name, () -> {
+            List<MobEffectInstance> instances = new ArrayList<>();
+            for (StatusEffectSpec spec : settings.effects()) {
+                MobEffect effect = BuiltInRegistries.MOB_EFFECT.get(NeoForgeTypeConverters.toResourceLocation(spec.effectId()));
+                if (effect != null) {
+                    instances.add(new MobEffectInstance(
+                            BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect),
+                            spec.durationTicks(),
+                            spec.amplifier(),
+                            false,
+                            spec.showParticles(),
+                            spec.showIcon()
+                    ));
+                }
+            }
+            return new Potion(name, instances.toArray(new MobEffectInstance[0]));
+        });
+    }
+
+    @Override
+    public void registerFluid(String modId, String name, FluidSettings settings) {
+        FLUID_SETTINGS.put(ResourceId.of(modId, name), settings);
+    }
+
+    @Override
+    public void registerEnchantment(String modId, String name, EnchantmentSettings settings) {
+        ENCHANTMENT_SETTINGS.put(ResourceId.of(modId, name), settings);
+    }
+
+    @Override
+    public void registerEntity(String modId, String name, EntitySettings settings) {
+        ENTITY_SETTINGS.put(ResourceId.of(modId, name), settings);
+    }
+
+    @Override
+    public void registerKeyMapping(KeyMappingSpec keyMapping) {
+        KEY_MAPPINGS.add(keyMapping);
+    }
+
+    @Override
+    public void registerVillagerTrade(VillagerTradeSpec trade) {
+        VILLAGER_TRADES.add(trade);
+    }
+
+    @Override
+    public void registerVillagerProfession(VillagerProfessionSpec profession) {
+        VILLAGER_PROFESSIONS.put(profession.id(), profession);
+    }
+
     public static void attachAll(IEventBus modEventBus) {
         BLOCK_REGISTERS.values().forEach(r -> r.register(modEventBus));
         ITEM_REGISTERS.values().forEach(r -> r.register(modEventBus));
@@ -188,7 +392,121 @@ public class NeoForgeRegistryService implements RegistryService {
         PARTICLE_REGISTERS.values().forEach(r -> r.register(modEventBus));
         BE_REGISTERS.values().forEach(r -> r.register(modEventBus));
         TAB_REGISTERS.values().forEach(r -> r.register(modEventBus));
+        RECIPE_SERIALIZER_REGISTERS.values().forEach(r -> r.register(modEventBus));
+        EFFECT_REGISTERS.values().forEach(r -> r.register(modEventBus));
+        POTION_REGISTERS.values().forEach(r -> r.register(modEventBus));
+
         modEventBus.addListener(NeoForgeRegistryService::onBuildCreativeTabContents);
+        modEventBus.addListener(NeoForgeRegistryService::onAddPackFinders);
+
+        NeoForge.EVENT_BUS.addListener(NeoForgeRegistryService::onRegisterCommands);
+        NeoForge.EVENT_BUS.addListener(NeoForgeRegistryService::onRegisterBrewingRecipes);
+        NeoForge.EVENT_BUS.addListener(NeoForgeRegistryService::onVillagerTrades);
+    }
+
+    private static void onAddPackFinders(AddPackFindersEvent event) {
+        RevelVirtualPack pack = new RevelVirtualPack(event.getPackType());
+        var mcPack = pack.createPack();
+        if (mcPack != null) {
+            event.addRepositorySource(consumer -> consumer.accept(mcPack));
+        }
+    }
+
+    private static void onRegisterCommands(RegisterCommandsEvent event) {
+        for (CommandSpec spec : COMMANDS) {
+            if (!spec.isArgument()) {
+                LiteralArgumentBuilder<CommandSourceStack> node = Commands.literal(spec.name());
+                buildCommandNode(node, spec);
+                event.getDispatcher().register(node);
+            }
+        }
+    }
+
+    private static void buildCommandNode(ArgumentBuilder<CommandSourceStack, ?> builder, CommandSpec spec) {
+        if (spec.permissionLevel() > 0) {
+            builder.requires(src -> src.hasPermission(spec.permissionLevel()));
+        }
+        if (spec.executor() != null) {
+            builder.executes(ctx -> {
+                CommandSourceStack src = ctx.getSource();
+                ServerPlayer player = src.getPlayer();
+                Map<String, Object> args = new HashMap<>();
+                CommandContext revelCtx = new CommandContext(
+                        new NeoForgeWorldAccess(src.getLevel()),
+                        player != null ? new NeoForgePlayerAccess(player) : null,
+                        args,
+                        msg -> src.sendSuccess(() -> Component.literal(msg), false),
+                        msg -> src.sendFailure(Component.literal(msg))
+                );
+                return spec.executor().applyAsInt(revelCtx);
+            });
+        }
+        for (CommandSpec child : spec.children()) {
+            ArgumentBuilder<CommandSourceStack, ?> childNode;
+            if (!child.isArgument()) {
+                childNode = Commands.literal(child.name());
+            } else {
+                childNode = switch (child.argType()) {
+                    case STRING -> Commands.argument(child.name(), StringArgumentType.word());
+                    case GREEDY_STRING -> Commands.argument(child.name(), StringArgumentType.greedyString());
+                    case INT -> Commands.argument(child.name(), IntegerArgumentType.integer());
+                    case LONG -> Commands.argument(child.name(), LongArgumentType.longArg());
+                    case DOUBLE -> Commands.argument(child.name(), DoubleArgumentType.doubleArg());
+                    case BOOLEAN -> Commands.argument(child.name(), BoolArgumentType.bool());
+                    case BLOCK_POS -> Commands.argument(child.name(), BlockPosArgument.blockPos());
+                    case RESOURCE_ID, PLAYER -> Commands.argument(child.name(), ResourceLocationArgument.id());
+                };
+            }
+            buildCommandNode(childNode, child);
+            builder.then(childNode);
+        }
+    }
+
+    private static void onRegisterBrewingRecipes(RegisterBrewingRecipesEvent event) {
+        PotionBrewing.Builder builder = event.getBuilder();
+        for (Map.Entry<ResourceId, PotionSettings> entry : POTION_SETTINGS.entrySet()) {
+            PotionSettings ps = entry.getValue();
+            if (ps.basePotion() == null || ps.brewingIngredient() == null) {
+                continue;
+            }
+            Optional<Holder.Reference<Potion>> baseOpt = BuiltInRegistries.POTION.getHolder(NeoForgeTypeConverters.toResourceLocation(ps.basePotion()));
+            Optional<Holder.Reference<Potion>> outOpt = BuiltInRegistries.POTION.getHolder(NeoForgeTypeConverters.toResourceLocation(entry.getKey()));
+            Item ingredient = BuiltInRegistries.ITEM.get(NeoForgeTypeConverters.toResourceLocation(ps.brewingIngredient()));
+            if (baseOpt.isPresent() && outOpt.isPresent() && ingredient != null) {
+                builder.addMix(baseOpt.get(), ingredient, outOpt.get());
+            }
+        }
+    }
+
+    private static void onVillagerTrades(VillagerTradesEvent event) {
+        ResourceId profId = NeoForgeTypeConverters.fromResourceLocation(BuiltInRegistries.VILLAGER_PROFESSION.getKey(event.getType()));
+        for (VillagerTradeSpec trade : VILLAGER_TRADES) {
+            if (!trade.professionId().equals(profId)) {
+                continue;
+            }
+            event.getTrades().computeIfAbsent(trade.level(), k -> new ArrayList<>()).add((trader, random) -> {
+                ItemStack costA = NeoForgeTypeConverters.toItemStack(trade.costA());
+                ItemStack costB = NeoForgeTypeConverters.toItemStack(trade.costB());
+                ItemStack result = NeoForgeTypeConverters.toItemStack(trade.result());
+                if (costB.isEmpty()) {
+                    return new MerchantOffer(
+                            new ItemCost(costA.getItem(), costA.getCount()),
+                            result,
+                            trade.maxUses(),
+                            trade.villagerXp(),
+                            trade.priceMultiplier()
+                    );
+                }
+                return new MerchantOffer(
+                        new ItemCost(costA.getItem(), costA.getCount()),
+                        Optional.of(new ItemCost(costB.getItem(), costB.getCount())),
+                        result,
+                        trade.maxUses(),
+                        trade.villagerXp(),
+                        trade.priceMultiplier()
+                );
+            });
+        }
     }
 
     private static void onBuildCreativeTabContents(BuildCreativeModeTabContentsEvent event) {
@@ -232,6 +550,18 @@ public class NeoForgeRegistryService implements RegistryService {
         return Collections.unmodifiableMap(REGISTERED_BLOCKS);
     }
 
+    public static Map<ResourceId, BlockSettings> getAllBlockSettings() {
+        return Collections.unmodifiableMap(BLOCK_SETTINGS);
+    }
+
+    public static Map<ResourceId, DeferredHolder<Item, Item>> getRegisteredItems() {
+        return Collections.unmodifiableMap(REGISTERED_ITEMS);
+    }
+
+    public static Map<ResourceId, ItemSettings> getAllItemSettings() {
+        return Collections.unmodifiableMap(ITEM_SETTINGS);
+    }
+
     public static BlockEntityType<RevelBlockEntity> getBlockEntityType(ResourceId id) {
         DeferredHolder<BlockEntityType<?>, BlockEntityType<RevelBlockEntity>> obj = REGISTERED_BE_TYPES.get(id);
         return obj != null ? obj.get() : null;
@@ -247,5 +577,49 @@ public class NeoForgeRegistryService implements RegistryService {
 
     public static ScreenHandler getScreenHandler(ResourceId id) {
         return SCREEN_HANDLERS.get(id);
+    }
+
+    public static Map<ResourceId, HudOverlayProvider> getAllHudOverlays() {
+        return Collections.unmodifiableMap(HUD_OVERLAYS);
+    }
+
+    public static List<RecipeSpec> getAllRecipes() {
+        return Collections.unmodifiableList(RECIPES);
+    }
+
+    public static List<OreGenerationSpec> getAllOreGenerations() {
+        return Collections.unmodifiableList(ORE_GENERATIONS);
+    }
+
+    public static List<ItemTagSpec> getAllItemTags() {
+        return Collections.unmodifiableList(ITEM_TAGS);
+    }
+
+    public static List<BlockTagSpec> getAllBlockTags() {
+        return Collections.unmodifiableList(BLOCK_TAGS);
+    }
+
+    public static List<AdvancementSpec> getAllAdvancements() {
+        return Collections.unmodifiableList(ADVANCEMENTS);
+    }
+
+    public static List<RecipeViewerInfoSpec> getAllRecipeViewerInfos() {
+        return Collections.unmodifiableList(VIEWER_INFOS);
+    }
+
+    public static List<KeyMappingSpec> getAllKeyMappings() {
+        return Collections.unmodifiableList(KEY_MAPPINGS);
+    }
+
+    public static Map<ResourceId, FluidSettings> getAllFluidSettings() {
+        return Collections.unmodifiableMap(FLUID_SETTINGS);
+    }
+
+    public static Map<ResourceId, EnchantmentSettings> getAllEnchantments() {
+        return Collections.unmodifiableMap(ENCHANTMENT_SETTINGS);
+    }
+
+    public static Map<ResourceId, EntitySettings> getAllEntities() {
+        return Collections.unmodifiableMap(ENTITY_SETTINGS);
     }
 }

@@ -11,6 +11,7 @@ import java.util.ServiceLoader;
 @Mod("revel_lib")
 public class RevelLibNeoForge {
     public RevelLibNeoForge(IEventBus modEventBus) {
+        NeoForgeEventBus.ensureHooked();
         modEventBus.addListener(NeoForgeNetworkService::registerPayloads);
 
         for (RevelLibMod mod : ServiceLoader.load(RevelLibMod.class)) {

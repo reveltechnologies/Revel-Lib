@@ -38,6 +38,10 @@ for %%i in ("%APP_HOME%") do set APP_HOME=%%~fi
 @rem Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
 set DEFAULT_JVM_OPTS="-Xmx64m" "-Xms64m"
 
+if not defined JAVA_HOME (
+    for /d %%d in ("C:\Program Files\Eclipse Adoptium\jdk-21*") do if exist "%%~fd\bin\java.exe" set "JAVA_HOME=%%~fd"
+)
+
 @rem Find java.exe
 if defined JAVA_HOME goto findJavaFromJavaHome
 
@@ -70,11 +74,27 @@ goto fail
 :execute
 @rem Setup the command line
 
-set CLASSPATH=
+set CLASSPATH=gradle\wrapper\gradle-wrapper.jar
+if not exist "%CLASSPATH%" set CLASSPATH=%APP_HOME%\gradle\wrapper\gradle-wrapper.jar
 
+if not defined GRADLE_USER_HOME if exist "C:\Users\Public\.gradle" set GRADLE_USER_HOME=C:\Users\Public\.gradle
+
+set RUN_DIR=%APP_HOME%
+set ASCII_HOME=C:\Users\Public\.gradle\ws\Revel-Lib
+if not exist "C:\Users\Public\.gradle\ws" mkdir "C:\Users\Public\.gradle\ws" >NUL 2>&1
+if exist "%ASCII_HOME%" rmdir "%ASCII_HOME%" >NUL 2>&1
+mklink /J "%ASCII_HOME%" "%APP_HOME%" >NUL 2>&1
+if exist "%ASCII_HOME%\gradlew.bat" set RUN_DIR=%ASCII_HOME%
 
 @rem Execute Gradle
-"%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%APP_BASE_NAME%" -classpath "%CLASSPATH%" -jar "%APP_HOME%\gradle\wrapper\gradle-wrapper.jar" %*
+pushd "%RUN_DIR%"
+"%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%APP_BASE_NAME%" -classpath "%CLASSPATH%" org.gradle.wrapper.GradleWrapperMain %*
+set GRADLE_EXIT=%ERRORLEVEL%
+popd
+if %GRADLE_EXIT% neq 0 (
+    set ERRORLEVEL=%GRADLE_EXIT%
+    goto fail
+)
 
 :end
 @rem End local scope for the variables with windows NT shell

@@ -11,6 +11,10 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
@@ -46,12 +50,6 @@ public class RevelBlockEntityRenderer implements net.minecraft.client.renderer.b
         );
         Minecraft mc = Minecraft.getInstance();
         for (RenderCommand cmd : commands) {
-            BakedModel model = mc.getModelManager().getModel(
-                    ModelResourceLocation.standalone(NeoForgeTypeConverters.toResourceLocation(cmd.modelId()))
-            );
-            if (model == null) {
-                continue;
-            }
             PartTransform t = cmd.transform();
             poseStack.pushPose();
             poseStack.translate(t.translateX(), t.translateY(), t.translateZ());
@@ -68,20 +66,42 @@ public class RevelBlockEntityRenderer implements net.minecraft.client.renderer.b
             poseStack.scale(t.scaleX(), t.scaleY(), t.scaleZ());
             poseStack.translate(-t.pivotX(), -t.pivotY(), -t.pivotZ());
 
-            float r = ((cmd.tintRgb() >> 16) & 0xFF) / 255.0f;
-            float g = ((cmd.tintRgb() >> 8) & 0xFF) / 255.0f;
-            float b = (cmd.tintRgb() & 0xFF) / 255.0f;
             int light = cmd.fullBright() ? LightTexture.FULL_BRIGHT : packedLight;
 
-            mc.getBlockRenderer().getModelRenderer().renderModel(
-                    poseStack.last(),
-                    bufferSource.getBuffer(RenderType.cutout()),
-                    blockEntity.getBlockState(),
-                    model,
-                    r, g, b,
-                    light,
-                    packedOverlay
-            );
+            if (cmd.kind() == RenderCommand.Kind.ITEM || cmd.kind() == RenderCommand.Kind.ARMOR_PIECE) {
+                Item item = BuiltInRegistries.ITEM.get(NeoForgeTypeConverters.toResourceLocation(cmd.modelId()));
+                if (item != null) {
+                    mc.getItemRenderer().renderStatic(
+                            new ItemStack(item),
+                            ItemDisplayContext.FIXED,
+                            light,
+                            packedOverlay,
+                            poseStack,
+                            bufferSource,
+                            level,
+                            0
+                    );
+                }
+            } else {
+                BakedModel model = mc.getModelManager().getModel(
+                        ModelResourceLocation.standalone(NeoForgeTypeConverters.toResourceLocation(cmd.modelId()))
+                );
+                if (model != null) {
+                    float r = ((cmd.tintRgb() >> 16) & 0xFF) / 255.0f;
+                    float g = ((cmd.tintRgb() >> 8) & 0xFF) / 255.0f;
+                    float b = (cmd.tintRgb() & 0xFF) / 255.0f;
+                    RenderType rt = cmd.alpha() < 0.99f ? RenderType.translucent() : RenderType.cutout();
+                    mc.getBlockRenderer().getModelRenderer().renderModel(
+                            poseStack.last(),
+                            bufferSource.getBuffer(rt),
+                            blockEntity.getBlockState(),
+                            model,
+                            r, g, b,
+                            light,
+                            packedOverlay
+                    );
+                }
+            }
             poseStack.popPose();
         }
     }

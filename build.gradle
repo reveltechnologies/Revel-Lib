@@ -78,6 +78,7 @@ configurations {
 }
 
 repositories {
+    mavenLocal()
     maven {
         name = "GitHubPackages"
         url = uri("https://maven.pkg.github.com/reveltechnologies/Revel-Lib")
@@ -88,10 +89,12 @@ repositories {
     }
 }
 
+def commonApiVersion = mod_version.tokenize('.').take(4).join('.')
+
 dependencies {
-    implementation "com.reveltechnologies.revel_lib:common-api:${mod_version}"
-    jarJar("com.reveltechnologies.revel_lib:common-api:${mod_version}")
-    additionalRuntimeClasspath "com.reveltechnologies.revel_lib:common-api:${mod_version}"
+    implementation "com.reveltechnologies.revel_lib:common-api:${commonApiVersion}"
+    jarJar("com.reveltechnologies.revel_lib:common-api:${commonApiVersion}")
+    additionalRuntimeClasspath "com.reveltechnologies.revel_lib:common-api:${commonApiVersion}"
 
 }
 

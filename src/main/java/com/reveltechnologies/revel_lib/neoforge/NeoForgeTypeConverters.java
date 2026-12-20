@@ -10,25 +10,41 @@ import com.reveltechnologies.revel_lib.api.block.BlockSoundGroup;
 import com.reveltechnologies.revel_lib.api.block.PushReaction;
 import com.reveltechnologies.revel_lib.api.block.VoxelBox;
 import com.reveltechnologies.revel_lib.api.data.DataTag;
+import com.reveltechnologies.revel_lib.api.effect.AttributeModifierSpec;
+import com.reveltechnologies.revel_lib.api.effect.EffectCategory;
+import com.reveltechnologies.revel_lib.api.entity.EntityCategory;
+import com.reveltechnologies.revel_lib.api.item.EquipmentSlot;
 import com.reveltechnologies.revel_lib.api.item.FoodProperties;
 import com.reveltechnologies.revel_lib.api.item.ItemRarity;
+import com.reveltechnologies.revel_lib.api.item.ItemStackData;
 import com.reveltechnologies.revel_lib.api.item.StatusEffectSpec;
 import com.reveltechnologies.revel_lib.api.item.UseAnimation;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.common.util.DeferredSoundType;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 public final class NeoForgeTypeConverters {
@@ -243,6 +259,16 @@ public final class NeoForgeTypeConverters {
                 tag.putString(key, s);
             } else if (val instanceof DataTag nested) {
                 tag.put(key, toCompoundTag(nested));
+            } else if (val instanceof List<?> list) {
+                ListTag listTag = new ListTag();
+                for (Object elem : list) {
+                    if (elem instanceof String s) {
+                        listTag.add(StringTag.valueOf(s));
+                    } else if (elem instanceof DataTag dt) {
+                        listTag.add(toCompoundTag(dt));
+                    }
+                }
+                tag.put(key, listTag);
             }
         }
         return tag;
@@ -263,10 +289,102 @@ public final class NeoForgeTypeConverters {
                 case Tag.TAG_DOUBLE -> data.putDouble(key, tag.getDouble(key));
                 case Tag.TAG_STRING -> data.putString(key, tag.getString(key));
                 case Tag.TAG_COMPOUND -> data.putTag(key, fromCompoundTag(tag.getCompound(key)));
+                case Tag.TAG_LIST -> {
+                    ListTag list = tag.getList(key, Tag.TAG_STRING);
+                    if (!list.isEmpty()) {
+                        List<String> strings = new ArrayList<>(list.size());
+                        for (int i = 0; i < list.size(); i++) {
+                            strings.add(list.getString(i));
+                        }
+                        data.putStringList(key, strings);
+                    } else {
+                        ListTag tagList = tag.getList(key, Tag.TAG_COMPOUND);
+                        List<DataTag> tags = new ArrayList<>(tagList.size());
+                        for (int i = 0; i < tagList.size(); i++) {
+                            tags.add(fromCompoundTag(tagList.getCompound(i)));
+                        }
+                        data.putTagList(key, tags);
+                    }
+                }
                 default -> {
                 }
             }
         }
         return data;
+    }
+
+    public static ItemStackData fromItemStack(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return ItemStackData.EMPTY;
+        }
+        ResourceId id = fromResourceLocation(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
+        DataTag data = customData != null ? fromCompoundTag(customData.copyTag()) : new DataTag();
+        return new ItemStackData(id, stack.getCount(), data);
+    }
+
+    public static ItemStack toItemStack(ItemStackData data) {
+        if (data == null || data.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        Item item = BuiltInRegistries.ITEM.get(toResourceLocation(data.itemId()));
+        if (item == null) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = new ItemStack(item, data.count());
+        if (data.data() != null && !data.data().isEmpty()) {
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(toCompoundTag(data.data())));
+        }
+        return stack;
+    }
+
+    public static net.minecraft.world.entity.EquipmentSlot toEquipmentSlot(EquipmentSlot slot) {
+        return switch (slot) {
+            case HEAD -> net.minecraft.world.entity.EquipmentSlot.HEAD;
+            case CHEST -> net.minecraft.world.entity.EquipmentSlot.CHEST;
+            case LEGS -> net.minecraft.world.entity.EquipmentSlot.LEGS;
+            case FEET -> net.minecraft.world.entity.EquipmentSlot.FEET;
+            case MAINHAND -> net.minecraft.world.entity.EquipmentSlot.MAINHAND;
+            case OFFHAND -> net.minecraft.world.entity.EquipmentSlot.OFFHAND;
+        };
+    }
+
+    public static EquipmentSlot fromEquipmentSlot(net.minecraft.world.entity.EquipmentSlot slot) {
+        return switch (slot) {
+            case HEAD -> EquipmentSlot.HEAD;
+            case CHEST -> EquipmentSlot.CHEST;
+            case LEGS -> EquipmentSlot.LEGS;
+            case FEET -> EquipmentSlot.FEET;
+            case MAINHAND -> EquipmentSlot.MAINHAND;
+            case OFFHAND -> EquipmentSlot.OFFHAND;
+            default -> EquipmentSlot.MAINHAND;
+        };
+    }
+
+    public static AttributeModifier.Operation toAttributeOperation(AttributeModifierSpec.Operation op) {
+        return switch (op) {
+            case ADD_VALUE -> AttributeModifier.Operation.ADD_VALUE;
+            case ADD_MULTIPLIED_BASE -> AttributeModifier.Operation.ADD_MULTIPLIED_BASE;
+            case ADD_MULTIPLIED_TOTAL -> AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL;
+        };
+    }
+
+    public static MobEffectCategory toMobEffectCategory(EffectCategory category) {
+        return switch (category) {
+            case BENEFICIAL -> MobEffectCategory.BENEFICIAL;
+            case HARMFUL -> MobEffectCategory.HARMFUL;
+            case NEUTRAL -> MobEffectCategory.NEUTRAL;
+        };
+    }
+
+    public static MobCategory toMobCategory(EntityCategory category) {
+        return switch (category) {
+            case CREATURE -> MobCategory.CREATURE;
+            case MONSTER -> MobCategory.MONSTER;
+            case AMBIENT -> MobCategory.AMBIENT;
+            case WATER_CREATURE -> MobCategory.WATER_CREATURE;
+            case WATER_AMBIENT -> MobCategory.WATER_AMBIENT;
+            case MISC, PROJECTILE -> MobCategory.MISC;
+        };
     }
 }

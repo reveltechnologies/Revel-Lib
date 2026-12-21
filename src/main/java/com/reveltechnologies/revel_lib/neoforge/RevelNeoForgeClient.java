@@ -430,7 +430,7 @@ public final class RevelNeoForgeClient {
 
         if (player == mc.player && mc.options.getCameraType().isFirstPerson()) {
             double fovScale = 960.0 / (double) mc.options.fov().get().intValue();
-            Vec3 nearVec = camera.getNearPlane().getPointOnPlane((float) (sideSign * 0.525), -0.1F).scale(fovScale);
+            Vec3 nearVec = camera.getNearPlane().getPointOnPlane((float) (sideSign * 0.52), -0.32F).scale(fovScale);
             float swing = player.getAttackAnim(partialTick);
             float swingSin = Mth.sin(Mth.sqrt(swing) * (float) Math.PI);
             nearVec = nearVec.yRot(swingSin * 0.5F);
@@ -446,7 +446,7 @@ public final class RevelNeoForgeClient {
         double forwardOffset = 0.45 * scale;
         float crouchOffset = player.isCrouching() ? -0.1875F : 0.0F;
         double baseX = Mth.lerp(partialTick, player.xo, player.getX());
-        double baseY = Mth.lerp(partialTick, player.yo, player.getY()) + player.getEyeHeight() - 0.45 * scale + crouchOffset;
+        double baseY = Mth.lerp(partialTick, player.yo, player.getY()) + player.getEyeHeight() - 0.60 * scale + crouchOffset;
         double baseZ = Mth.lerp(partialTick, player.zo, player.getZ());
         Vec3 handPos = new Vec3(
                 baseX - cos * sideOffset - sin * forwardOffset,

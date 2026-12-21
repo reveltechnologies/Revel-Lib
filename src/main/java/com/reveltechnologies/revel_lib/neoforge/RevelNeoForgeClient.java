@@ -6,6 +6,7 @@ import com.reveltechnologies.revel_lib.api.ResourceId;
 import com.reveltechnologies.revel_lib.api.block.BlockModelSpec;
 import com.reveltechnologies.revel_lib.api.block.BlockRenderLayer;
 import com.reveltechnologies.revel_lib.api.block.BlockSettings;
+import com.reveltechnologies.revel_lib.api.block.BlockStateSnapshot;
 import com.reveltechnologies.revel_lib.api.blockentity.BlockEntityTypeSettings;
 import com.reveltechnologies.revel_lib.api.client.KeyMappingSpec;
 import com.reveltechnologies.revel_lib.api.event.ClientTickEvent;
@@ -24,13 +25,22 @@ import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.phys.BlockHitResult;
@@ -44,6 +54,8 @@ import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -73,6 +85,7 @@ public final class RevelNeoForgeClient {
     private static final Map<ResourceId, KeyMapping> REGISTERED_KEYS = new LinkedHashMap<>();
     private static final Map<ResourceId, Runnable> KEY_CALLBACKS = new LinkedHashMap<>();
     private static final AtomicLong CLIENT_TICKS = new AtomicLong(0L);
+    private static HumanoidModel<LivingEntity> visorArmorModel;
 
     private RevelNeoForgeClient() {
     }
@@ -125,6 +138,8 @@ public final class RevelNeoForgeClient {
         modEventBus.addListener(RevelNeoForgeClient::onRegisterRenderers);
         modEventBus.addListener(RevelNeoForgeClient::onRegisterAdditionalModels);
         modEventBus.addListener(RevelNeoForgeClient::onRegisterBlockColors);
+        modEventBus.addListener(RevelNeoForgeClient::onRegisterItemColors);
+        modEventBus.addListener(RevelNeoForgeClient::onRegisterClientExtensions);
         modEventBus.addListener(RevelNeoForgeClient::onRegisterKeyMappings);
         modEventBus.addListener((RegisterMenuScreensEvent event) ->
                 event.register(NeoForgeRegistryService.getRevelMenuType(), RevelContainerScreen::new));
@@ -186,7 +201,84 @@ public final class RevelNeoForgeClient {
             Block block = holder.get();
             if (block instanceof RevelBlock rb && rb.settings().blockTintProvider() != null) {
                 event.register((state, level, pos, tintIndex) ->
-                        rb.settings().blockTintProvider().getTintRgb(rb.toSnapshot(state), tintIndex), block);
+                        0xFF000000 | (rb.settings().blockTintProvider().getTintRgb(rb.toSnapshot(state), tintIndex) & 0xFFFFFF), block);
+            }
+        }
+    }
+
+    private static void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
+        for (DeferredHolder<Block, Block> holder : NeoForgeRegistryService.getRegisteredBlocks().values()) {
+            Block block = holder.get();
+            if (block instanceof RevelBlock rb && rb.settings().blockTintProvider() != null && rb.settings().registerBlockItem()) {
+                Item blockItem = rb.asItem();
+                if (blockItem != Items.AIR) {
+                    BlockStateSnapshot defaultSnap = rb.toSnapshot(rb.defaultBlockState());
+                    event.register((stack, tintIndex) ->
+                            0xFF000000 | (rb.settings().blockTintProvider().getTintRgb(defaultSnap, tintIndex) & 0xFFFFFF), blockItem);
+                }
+            }
+        }
+    }
+
+    public static HumanoidModel<LivingEntity> createVisorArmorModel() {
+        MeshDefinition mesh = HumanoidModel.createMesh(CubeDeformation.NONE, 0.0f);
+        PartDefinition root = mesh.getRoot();
+        root.addOrReplaceChild("hat", CubeListBuilder.create(), PartPose.ZERO);
+        root.addOrReplaceChild("body", CubeListBuilder.create(), PartPose.ZERO);
+        root.addOrReplaceChild("right_arm", CubeListBuilder.create(), PartPose.ZERO);
+        root.addOrReplaceChild("left_arm", CubeListBuilder.create(), PartPose.ZERO);
+        root.addOrReplaceChild("right_leg", CubeListBuilder.create(), PartPose.ZERO);
+        root.addOrReplaceChild("left_leg", CubeListBuilder.create(), PartPose.ZERO);
+        root.addOrReplaceChild("head", CubeListBuilder.create()
+                .texOffs(0, 16).addBox(-4.25f, -5.25f, -4.85f, 8.5f, 2.3f, 0.85f)
+                .texOffs(2, 17).addBox(-3.3f, -2.95f, -4.82f, 2.4f, 0.65f, 0.82f)
+                .texOffs(2, 17).addBox(0.9f, -2.95f, -4.82f, 2.4f, 0.65f, 0.82f)
+                .texOffs(24, 16).addBox(-4.45f, -5.75f, -4.95f, 8.9f, 0.55f, 0.95f)
+                .texOffs(24, 16).addBox(-4.45f, -5.65f, -4.55f, 0.5f, 1.35f, 5.8f)
+                .texOffs(24, 16).addBox(3.95f, -5.65f, -4.55f, 0.5f, 1.35f, 5.8f)
+                .texOffs(1, 17).addBox(-4.52f, -5.2f, -4.55f, 0.52f, 1.5f, 2.5f)
+                .texOffs(1, 17).addBox(4.0f, -5.2f, -4.55f, 0.52f, 1.5f, 2.5f),
+                PartPose.ZERO);
+        HumanoidModel<LivingEntity> model = new HumanoidModel<>(LayerDefinition.create(mesh, 64, 32).bakeRoot());
+        model.young = false;
+        model.setAllVisible(false);
+        model.head.visible = true;
+        return model;
+    }
+
+    public static HumanoidModel<LivingEntity> getVisorArmorModel() {
+        if (visorArmorModel == null) {
+            visorArmorModel = createVisorArmorModel();
+        }
+        return visorArmorModel;
+    }
+
+    private static void onRegisterClientExtensions(RegisterClientExtensionsEvent event) {
+        for (DeferredHolder<Item, Item> holder : NeoForgeRegistryService.getRegisteredItems().values()) {
+            Item item = holder.get();
+            if (item instanceof RevelArmorItem rai
+                    && rai.settings().wearable() != null
+                    && rai.settings().wearable().slot() == EquipmentSlot.HEAD
+                    && rai.settings().wearable().emissive()) {
+                event.registerItem(new IClientItemExtensions() {
+                    @Override
+                    public HumanoidModel<?> getHumanoidArmorModel(
+                            LivingEntity entity,
+                            ItemStack stack,
+                            net.minecraft.world.entity.EquipmentSlot slot,
+                            HumanoidModel<?> original
+                    ) {
+                        if (slot == net.minecraft.world.entity.EquipmentSlot.HEAD) {
+                            HumanoidModel<LivingEntity> m = getVisorArmorModel();
+                            m.young = original.young;
+                            m.setAllVisible(false);
+                            m.head.visible = true;
+                            m.head.copyFrom(original.head);
+                            return m;
+                        }
+                        return original;
+                    }
+                }, item);
             }
         }
     }

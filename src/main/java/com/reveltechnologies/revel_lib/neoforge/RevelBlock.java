@@ -51,6 +51,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nullable;
@@ -63,6 +64,36 @@ import java.util.Optional;
 
 public class RevelBlock extends Block implements EntityBlock, SimpleWaterloggedBlock {
     private static final ThreadLocal<BlockSettings> PENDING_SETTINGS = new ThreadLocal<>();
+    private static final VoxelShape[] PANE_SHAPES = buildHorizontalShapes(7.0, 9.0);
+    private static final VoxelShape[] FENCE_SHAPES = buildHorizontalShapes(6.0, 10.0);
+
+    private static VoxelShape[] buildHorizontalShapes(double min, double max) {
+        VoxelShape center = Block.box(min, 0.0, min, max, 16.0, max);
+        VoxelShape north = Block.box(min, 0.0, 0.0, max, 16.0, max);
+        VoxelShape east = Block.box(min, 0.0, min, 16.0, 16.0, max);
+        VoxelShape south = Block.box(min, 0.0, min, max, 16.0, 16.0);
+        VoxelShape west = Block.box(0.0, 0.0, min, max, 16.0, max);
+        VoxelShape[] shapes = new VoxelShape[16];
+        for (int mask = 0; mask < 16; mask++) {
+            VoxelShape shape = center;
+            if ((mask & 1) != 0) shape = Shapes.or(shape, north);
+            if ((mask & 2) != 0) shape = Shapes.or(shape, east);
+            if ((mask & 4) != 0) shape = Shapes.or(shape, south);
+            if ((mask & 8) != 0) shape = Shapes.or(shape, west);
+            shapes[mask] = shape;
+        }
+        return shapes;
+    }
+
+    private VoxelShape computePaneLikeShape(BlockState state) {
+        int mask = 0;
+        if (state.hasProperty(BlockStateProperties.NORTH) && state.getValue(BlockStateProperties.NORTH)) mask |= 1;
+        if (state.hasProperty(BlockStateProperties.EAST) && state.getValue(BlockStateProperties.EAST)) mask |= 2;
+        if (state.hasProperty(BlockStateProperties.SOUTH) && state.getValue(BlockStateProperties.SOUTH)) mask |= 4;
+        if (state.hasProperty(BlockStateProperties.WEST) && state.getValue(BlockStateProperties.WEST)) mask |= 8;
+        boolean isFence = settings.model() != null && settings.model().template() == BlockModelSpec.Template.FENCE;
+        return isFence ? FENCE_SHAPES[mask] : PANE_SHAPES[mask];
+    }
 
     private final ResourceId blockId;
     private final BlockSettings settings;
@@ -518,16 +549,25 @@ public class RevelBlock extends Block implements EntityBlock, SimpleWaterloggedB
         if (settings.shapeProvider() != null) {
             return NeoForgeTypeConverters.toVoxelShape(settings.shapeProvider().getShape(toSnapshot(state)));
         }
+        if (isPaneLike(settings)) {
+            return computePaneLikeShape(state);
+        }
         return outlineShape;
     }
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        if (!settings.noCollision() && settings.shapeProvider() == null && isPaneLike(settings)) {
+            return computePaneLikeShape(state);
+        }
         return collisionShape;
     }
 
     @Override
     protected VoxelShape getInteractionShape(BlockState state, BlockGetter level, BlockPos pos) {
+        if (settings.shapeProvider() == null && isPaneLike(settings)) {
+            return computePaneLikeShape(state);
+        }
         return interactionShape;
     }
 

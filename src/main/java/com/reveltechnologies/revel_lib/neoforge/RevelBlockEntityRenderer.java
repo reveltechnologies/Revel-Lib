@@ -9,15 +9,19 @@ import com.reveltechnologies.revel_lib.api.render.RenderCommand;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ArmorItem;
@@ -27,6 +31,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +40,7 @@ public class RevelBlockEntityRenderer implements net.minecraft.client.renderer.b
     private final BlockEntityRenderer delegate;
     private final HumanoidModel<LivingEntity> innerArmorModel;
     private final HumanoidModel<LivingEntity> outerArmorModel;
+    private final HumanoidModel<LivingEntity> visorArmorModel;
 
     public RevelBlockEntityRenderer(BlockEntityRendererProvider.Context ctx, BlockEntityRenderer delegate) {
         this.delegate = delegate;
@@ -42,6 +48,7 @@ public class RevelBlockEntityRenderer implements net.minecraft.client.renderer.b
         this.outerArmorModel = new HumanoidModel<>(ctx.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR));
         this.innerArmorModel.young = false;
         this.outerArmorModel.young = false;
+        this.visorArmorModel = RevelNeoForgeClient.createVisorArmorModel();
     }
 
     @Override
@@ -84,32 +91,43 @@ public class RevelBlockEntityRenderer implements net.minecraft.client.renderer.b
                             ? NeoForgeTypeConverters.toEquipmentSlot(cmd.equipmentSlot())
                             : EquipmentSlot.HEAD;
                     if (item instanceof ArmorItem armorItem) {
+                        boolean isVisor = armorItem instanceof RevelArmorItem rai
+                                && rai.settings().wearable() != null
+                                && rai.settings().wearable().slot() == com.reveltechnologies.revel_lib.api.item.EquipmentSlot.HEAD
+                                && rai.settings().wearable().emissive()
+                                && mcSlot == EquipmentSlot.HEAD;
                         boolean isInner = (mcSlot == EquipmentSlot.LEGS);
-                        HumanoidModel<LivingEntity> model = isInner ? innerArmorModel : outerArmorModel;
+                        HumanoidModel<LivingEntity> model = isVisor ? visorArmorModel : (isInner ? innerArmorModel : outerArmorModel);
                         model.young = false;
                         model.setAllVisible(false);
-                        switch (mcSlot) {
-                            case HEAD -> {
-                                model.head.visible = true;
-                                model.hat.visible = true;
-                            }
-                            case CHEST -> {
-                                model.body.visible = true;
-                                model.rightArm.visible = true;
-                                model.leftArm.visible = true;
-                            }
-                            case LEGS -> {
-                                model.body.visible = true;
-                                model.rightLeg.visible = true;
-                                model.leftLeg.visible = true;
-                            }
-                            case FEET -> {
-                                model.rightLeg.visible = true;
-                                model.leftLeg.visible = true;
-                            }
-                            default -> {
+                        if (isVisor) {
+                            model.head.loadPose(PartPose.ZERO);
+                            model.head.visible = true;
+                        } else {
+                            switch (mcSlot) {
+                                case HEAD -> {
+                                    model.head.visible = true;
+                                    model.hat.visible = true;
+                                }
+                                case CHEST -> {
+                                    model.body.visible = true;
+                                    model.rightArm.visible = true;
+                                    model.leftArm.visible = true;
+                                }
+                                case LEGS -> {
+                                    model.body.visible = true;
+                                    model.rightLeg.visible = true;
+                                    model.leftLeg.visible = true;
+                                }
+                                case FEET -> {
+                                    model.rightLeg.visible = true;
+                                    model.leftLeg.visible = true;
+                                }
+                                default -> {
+                                }
                             }
                         }
+                        int armorLight = isVisor ? LightTexture.FULL_BRIGHT : light;
 
                         float sx = t.scaleX() * 0.9375f;
                         float sy = t.scaleY() * 0.9375f;
@@ -128,7 +146,7 @@ public class RevelBlockEntityRenderer implements net.minecraft.client.renderer.b
                             }
                             int color = layer.dyeable() ? (0xFF000000 | DyedItemColor.getOrDefault(stack, 0xFFA06540)) : 0xFFFFFFFF;
                             VertexConsumer vc = bufferSource.getBuffer(RenderType.armorCutoutNoCull(tex));
-                            model.renderToBuffer(poseStack, vc, light, OverlayTexture.NO_OVERLAY, color);
+                            model.renderToBuffer(poseStack, vc, armorLight, OverlayTexture.NO_OVERLAY, color);
                         }
                     } else if (mcSlot == EquipmentSlot.HEAD) {
                         float sy = t.scaleY() * 0.9375f;
@@ -197,19 +215,58 @@ public class RevelBlockEntityRenderer implements net.minecraft.client.renderer.b
                     float r = ((cmd.tintRgb() >> 16) & 0xFF) / 255.0f;
                     float g = ((cmd.tintRgb() >> 8) & 0xFF) / 255.0f;
                     float b = (cmd.tintRgb() & 0xFF) / 255.0f;
-                    RenderType rt = cmd.alpha() < 0.99f ? RenderType.translucent() : RenderType.cutout();
-                    mc.getBlockRenderer().getModelRenderer().renderModel(
+                    float alpha = Math.max(0.0f, Math.min(1.0f, cmd.alpha()));
+                    RenderType rt = alpha < 0.99f ? RenderType.translucent() : RenderType.cutout();
+                    renderTintedModel(
                             poseStack.last(),
                             bufferSource.getBuffer(rt),
                             blockEntity.getBlockState(),
                             model,
-                            r, g, b,
+                            r, g, b, alpha,
                             light,
-                            packedOverlay
+                            packedOverlay,
+                            cmd.fullBright()
                     );
                 }
             }
             poseStack.popPose();
         }
+    }
+
+    private static void renderTintedModel(
+            PoseStack.Pose pose,
+            VertexConsumer vc,
+            BlockState state,
+            BakedModel model,
+            float r, float g, float b, float alpha,
+            int light,
+            int packedOverlay,
+            boolean fullBright
+    ) {
+        RandomSource random = RandomSource.create(42L);
+        for (Direction dir : Direction.values()) {
+            random.setSeed(42L);
+            for (BakedQuad quad : model.getQuads(state, dir, random)) {
+                float shade = (!fullBright && quad.isShade()) ? faceShade(quad.getDirection()) : 1.0f;
+                vc.putBulkData(pose, quad, r * shade, g * shade, b * shade, alpha, light, packedOverlay);
+            }
+        }
+        random.setSeed(42L);
+        for (BakedQuad quad : model.getQuads(state, null, random)) {
+            float shade = (!fullBright && quad.isShade()) ? faceShade(quad.getDirection()) : 1.0f;
+            vc.putBulkData(pose, quad, r * shade, g * shade, b * shade, alpha, light, packedOverlay);
+        }
+    }
+
+    private static float faceShade(Direction dir) {
+        if (dir == null) {
+            return 1.0f;
+        }
+        return switch (dir) {
+            case UP -> 1.0f;
+            case NORTH, SOUTH -> 0.8f;
+            case EAST, WEST -> 0.6f;
+            case DOWN -> 0.5f;
+        };
     }
 }

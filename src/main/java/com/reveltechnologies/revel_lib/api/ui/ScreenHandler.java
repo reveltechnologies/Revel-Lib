@@ -2,6 +2,7 @@ package com.reveltechnologies.revel_lib.api.ui;
 
 import com.reveltechnologies.revel_lib.api.BlockPos;
 import com.reveltechnologies.revel_lib.api.data.DataTag;
+import com.reveltechnologies.revel_lib.api.inventory.ItemInventory;
 import com.reveltechnologies.revel_lib.api.world.WorldAccess;
 
 public interface ScreenHandler {
@@ -20,5 +21,12 @@ public interface ScreenHandler {
     }
 
     default void onSliderChanged(WorldAccess world, BlockPos pos, String actionId, double value) {
+    }
+
+    default void onMouseScroll(WorldAccess world, BlockPos pos, double deltaY) {
+    }
+
+    default ItemInventory getInventory(WorldAccess world, BlockPos pos) {
+        return null;
     }
 }

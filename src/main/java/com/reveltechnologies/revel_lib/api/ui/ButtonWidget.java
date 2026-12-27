@@ -11,12 +11,14 @@ public record ButtonWidget(
         String label,
         String actionId,
         boolean enabled,
-        int colorRgb
+        int colorRgb,
+        String tooltip
 ) implements UiWidget {
     public ButtonWidget {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(label, "label");
         Objects.requireNonNull(actionId, "actionId");
+        tooltip = tooltip == null ? "" : tooltip;
         if (width <= 0 || height <= 0) {
             throw new IllegalArgumentException("width and height must be > 0");
         }
@@ -30,13 +32,31 @@ public record ButtonWidget(
             int height,
             String label,
             String actionId,
+            boolean enabled,
+            int colorRgb
+    ) {
+        this(id, x, y, width, height, label, actionId, enabled, colorRgb, "");
+    }
+
+    public ButtonWidget(
+            String id,
+            int x,
+            int y,
+            int width,
+            int height,
+            String label,
+            String actionId,
             boolean enabled
     ) {
-        this(id, x, y, width, height, label, actionId, enabled, -1);
+        this(id, x, y, width, height, label, actionId, enabled, -1, "");
+    }
+
+    public ButtonWidget withTooltip(String tooltip) {
+        return new ButtonWidget(id, x, y, width, height, label, actionId, enabled, colorRgb, tooltip);
     }
 
     public static ButtonWidget of(String id, int x, int y, int width, int height, String label, String actionId) {
-        return new ButtonWidget(id, x, y, width, height, label, actionId, true, -1);
+        return new ButtonWidget(id, x, y, width, height, label, actionId, true, -1, "");
     }
 
     public static ButtonWidget colored(
@@ -49,6 +69,6 @@ public record ButtonWidget(
             String actionId,
             int colorRgb
     ) {
-        return new ButtonWidget(id, x, y, width, height, label, actionId, true, colorRgb & 0xFFFFFF);
+        return new ButtonWidget(id, x, y, width, height, label, actionId, true, colorRgb & 0xFFFFFF, "");
     }
 }

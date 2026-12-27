@@ -107,14 +107,28 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         this.clearWidgets();
         for (UiWidget widget : current.widgets()) {
             if (widget instanceof ButtonWidget bw) {
-                Button btn = Button.builder(Component.literal(bw.label()), b -> {
+                Button.OnPress onPress = b -> {
                     if (handler != null) {
                         handler.onButtonClick(world, apiPos, bw.actionId());
                     }
                     sendAction("button", bw.actionId(), null, false, 0.0);
                     this.current = rebuildSettings();
                     rebuildInteractiveWidgets();
-                }).bounds(this.leftPos + bw.x(), this.topPos + bw.y(), bw.width(), bw.height()).build();
+                };
+                Button btn;
+                if (bw.label().isEmpty()) {
+                    btn = new Button(this.leftPos + bw.x(), this.topPos + bw.y(), bw.width(), bw.height(), Component.empty(), onPress, java.util.function.Supplier::get) {
+                        @Override
+                        protected void renderWidget(GuiGraphics g, int mx, int my, float pt) {
+                            if (this.isHovered()) {
+                                g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), 0x33FFFFFF);
+                            }
+                        }
+                    };
+                } else {
+                    btn = Button.builder(Component.literal(bw.label()), onPress)
+                            .bounds(this.leftPos + bw.x(), this.topPos + bw.y(), bw.width(), bw.height()).build();
+                }
                 btn.active = bw.enabled();
                 this.addRenderableWidget(btn);
             } else if (widget instanceof ToggleWidget tw) {
@@ -289,10 +303,12 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                     hoveredTooltip = fw.amountMb() + " / " + fw.capacityMb() + " mB";
                 }
             } else if (widget instanceof SlotWidget sw) {
-                if (!sw.allowInsert() && sw.allowExtract()) {
-                    graphics.blit(VANILLA_FURNACE_TEX, wx - 5, wy - 5, 111, 30, 26, 26);
-                } else {
-                    drawSlotFrame(graphics, wx, wy);
+                if (!customBg) {
+                    if (!sw.allowInsert() && sw.allowExtract()) {
+                        graphics.blit(VANILLA_FURNACE_TEX, wx - 5, wy - 5, 111, 30, 26, 26);
+                    } else {
+                        drawSlotFrame(graphics, wx, wy);
+                    }
                 }
             } else if (widget instanceof LabelWidget lw) {
                 int drawX = lw.centered() ? wx - this.font.width(lw.text()) / 2 : wx;
@@ -337,11 +353,11 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == 256) {
+            this.setFocused(null);
+            return super.keyPressed(keyCode, scanCode, modifiers);
+        }
         if (this.getFocused() instanceof EditBox box) {
-            if (keyCode == 256) {
-                box.setFocused(false);
-                return true;
-            }
             if (box.keyPressed(keyCode, scanCode, modifiers)) {
                 return true;
             }
@@ -350,6 +366,17 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             }
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (handler != null && scrollY != 0.0) {
+            handler.onMouseScroll(world, apiPos, scrollY);
+            sendAction("scroll", "scroll", null, false, scrollY);
+            this.current = rebuildSettings();
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override

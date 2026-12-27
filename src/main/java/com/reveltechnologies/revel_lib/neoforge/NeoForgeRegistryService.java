@@ -466,8 +466,14 @@ public class NeoForgeRegistryService implements RegistryService {
                         case "toggle" -> handler.onToggleChanged(worldAccess, apiPos, actionId, payload.getBoolean("bool", false));
                         case "slider" -> handler.onSliderChanged(worldAccess, apiPos, actionId, payload.getDouble("double", 0.0));
                         case "text" -> handler.onTextChanged(worldAccess, apiPos, actionId, payload.getString("text", ""));
+                        case "scroll" -> handler.onMouseScroll(worldAccess, apiPos, payload.getDouble("double", 0.0));
                         default -> {}
                     }
+                    sl.players().forEach(p -> {
+                        if (p.containerMenu instanceof RevelContainerMenu rcm) {
+                            rcm.broadcastChanges();
+                        }
+                    });
                 }
         );
 

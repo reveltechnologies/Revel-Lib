@@ -54,7 +54,10 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         }
 
         BlockEntity be = level.getBlockEntity(pos);
-        ItemInventory apiInv = (be instanceof RevelBlockEntity rbe && rbe.getInstance() instanceof ItemInventory inv) ? inv : null;
+        ItemInventory apiInv = handler != null ? handler.getInventory(worldAccess, apiPos) : null;
+        if (apiInv == null && be instanceof RevelBlockEntity rbe && rbe.getInstance() instanceof ItemInventory inv) {
+            apiInv = inv;
+        }
         Container container = apiInv != null
                 ? new RevelInventoryContainer(apiInv, level, pos, be)
                 : new SimpleContainer(0);
@@ -243,7 +246,9 @@ public class RevelContainerMenu extends AbstractContainerMenu {
 
         @Override
         public void setChanged() {
-            be.setChanged();
+            if (be != null) {
+                be.setChanged();
+            }
             if (!level.isClientSide()) {
                 BlockState state = level.getBlockState(pos);
                 level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);

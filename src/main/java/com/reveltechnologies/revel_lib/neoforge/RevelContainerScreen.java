@@ -339,8 +339,14 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                     }
                 }
             } else if (widget instanceof LabelWidget lw) {
-                int drawX = lw.centered() ? wx - this.font.width(lw.text()) / 2 : wx;
-                graphics.drawString(this.font, lw.text(), drawX, wy, lw.colorRgb(), lw.shadow());
+                if (lw.text().startsWith("key:")) {
+                    Component comp = Component.translatable(lw.text().substring(4));
+                    int drawX = lw.centered() ? wx - this.font.width(comp) / 2 : wx;
+                    graphics.drawString(this.font, comp, drawX, wy, lw.colorRgb(), lw.shadow());
+                } else {
+                    int drawX = lw.centered() ? wx - this.font.width(lw.text()) / 2 : wx;
+                    graphics.drawString(this.font, lw.text(), drawX, wy, lw.colorRgb(), lw.shadow());
+                }
             } else if (widget instanceof ItemIconWidget iw) {
                 Item item = BuiltInRegistries.ITEM.get(NeoForgeTypeConverters.toResourceLocation(iw.itemId()));
                 if (item != null) {

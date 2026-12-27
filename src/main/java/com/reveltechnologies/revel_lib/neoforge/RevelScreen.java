@@ -195,8 +195,14 @@ public class RevelScreen extends Screen {
                 graphics.fill(wx - 1, wy - 1, wx + 17, wy + 17, 0xFF373737);
                 graphics.fill(wx, wy, wx + 16, wy + 16, 0xFF8B8B8B);
             } else if (widget instanceof LabelWidget lw) {
-                int drawX = lw.centered() ? wx - this.font.width(lw.text()) / 2 : wx;
-                graphics.drawString(this.font, lw.text(), drawX, wy, lw.colorRgb(), lw.shadow());
+                if (lw.text().startsWith("key:")) {
+                    Component comp = Component.translatable(lw.text().substring(4));
+                    int drawX = lw.centered() ? wx - this.font.width(comp) / 2 : wx;
+                    graphics.drawString(this.font, comp, drawX, wy, lw.colorRgb(), lw.shadow());
+                } else {
+                    int drawX = lw.centered() ? wx - this.font.width(lw.text()) / 2 : wx;
+                    graphics.drawString(this.font, lw.text(), drawX, wy, lw.colorRgb(), lw.shadow());
+                }
             } else if (widget instanceof ItemIconWidget iw) {
                 Item item = BuiltInRegistries.ITEM.get(NeoForgeTypeConverters.toResourceLocation(iw.itemId()));
                 if (item != null) {

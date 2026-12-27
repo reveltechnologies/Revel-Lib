@@ -28,8 +28,16 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
+import com.reveltechnologies.revel_lib.api.ResourceId;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
 
 public class RevelContainerScreen extends AbstractContainerScreen<RevelContainerMenu> {
     private static final ResourceLocation VANILLA_CONTAINER_TEX =
@@ -40,12 +48,19 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             ResourceLocation.withDefaultNamespace("container/furnace/burn_progress");
     private static final ResourceLocation LIT_PROGRESS_SPRITE =
             ResourceLocation.withDefaultNamespace("container/furnace/lit_progress");
+    private static final ResourceLocation CREATE_STOCK_KEEPER_TEX =
+            ResourceLocation.fromNamespaceAndPath("create", "textures/gui/stock_keeper.png");
+    private static final ResourceId CREATE_STOCK_KEEPER_ID =
+            ResourceId.of("create", "textures/gui/stock_keeper.png");
     private final ScreenHandler handler;
     private final NeoForgeWorldAccess world;
     private final BlockPos apiPos;
     private ScreenSettings current;
     private int tickCounter;
     private String hoveredTooltip;
+    private List<Component> hoveredTooltipLines;
+    private int animatedSlotIndex = -1;
+    private long slotAnimStartMs = 0L;
     private final Map<String, String> textCache = new HashMap<>();
 
     public RevelContainerScreen(RevelContainerMenu menu, Inventory playerInv, Component title) {
@@ -379,12 +394,157 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
+    private boolean usesCreateStockKeeperStyle() {
+        for (UiWidget widget : current.widgets()) {
+            if (widget instanceof TextureWidget tw && CREATE_STOCK_KEEPER_ID.equals(tw.texture())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    protected void slotClicked(Slot slot, int slotId, int mouseButton, ClickType type) {
+        if (slot != null && slot.index < menu.machineSlotCount()) {
+            animatedSlotIndex = slot.index;
+            slotAnimStartMs = Util.getMillis();
+        }
+        super.slotClicked(slot, slotId, mouseButton, type);
+    }
+
+    @Override
+    protected void renderSlot(GuiGraphics graphics, Slot slot) {
+        if (usesCreateStockKeeperStyle() && slot.index < menu.machineSlotCount() && slot.hasItem()) {
+            ItemStack stack = slot.getItem();
+            float scale = 1.0f;
+            if (slot.index == animatedSlotIndex) {
+                long elapsed = Util.getMillis() - slotAnimStartMs;
+                if (elapsed < 180L) {
+                    float t = elapsed / 180.0f;
+                    if (t < 0.45f) {
+                        scale = 1.0f + 0.24f * (t / 0.45f);
+                    } else if (t < 0.80f) {
+                        scale = 1.24f - 0.34f * ((t - 0.45f) / 0.35f);
+                    } else {
+                        scale = 0.90f + 0.10f * ((t - 0.80f) / 0.20f);
+                    }
+                } else {
+                    animatedSlotIndex = -1;
+                }
+            }
+            graphics.pose().pushPose();
+            if (Math.abs(scale - 1.0f) > 0.005f) {
+                graphics.pose().translate(slot.x + 8.0f, slot.y + 8.0f, 0.0f);
+                graphics.pose().scale(scale, scale, 1.0f);
+                graphics.pose().translate(-8.0f, -8.0f, 0.0f);
+                graphics.renderItem(stack, 0, 0);
+            } else {
+                graphics.renderItem(stack, slot.x, slot.y);
+            }
+            graphics.pose().popPose();
+            graphics.renderItemDecorations(this.font, stack, slot.x, slot.y, "");
+            if (stack.getCount() > 1) {
+                drawCreateItemCount(graphics, formatCreateCount(stack.getCount()), slot.x, slot.y);
+            }
+        } else {
+            super.renderSlot(graphics, slot);
+        }
+    }
+
+    private static String formatCreateCount(int count) {
+        if (count >= 1_000_000) {
+            double v = count / 1_000_000.0;
+            return v >= 10.0 || v == Math.floor(v) ? String.format("%.0fM", v) : String.format("%.1fM", v);
+        }
+        if (count >= 1_000) {
+            double v = count / 1_000.0;
+            return v >= 10.0 || v == Math.floor(v) ? String.format("%.0fK", v) : String.format("%.1fK", v);
+        }
+        return String.valueOf(count);
+    }
+
+    private static int glyphU(char ch) {
+        if (ch >= '0' && ch <= '9') {
+            return 48 + (ch - '0') * 6;
+        }
+        return switch (ch) {
+            case '.' -> 108;
+            case 'K' -> 112;
+            case 'M' -> 118;
+            case 'B' -> 126;
+            default -> -1;
+        };
+    }
+
+    private static int glyphWidth(char ch) {
+        return switch (ch) {
+            case '.' -> 3;
+            case 'M' -> 7;
+            default -> 5;
+        };
+    }
+
+    private static void drawCreateItemCount(GuiGraphics graphics, String text, int slotX, int slotY) {
+        int totalWidth = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (glyphU(ch) < 0) continue;
+            totalWidth += (i == 0 ? glyphWidth(ch) : glyphWidth(ch) - 1);
+        }
+        int drawX = slotX + 17 - totalWidth;
+        int drawY = slotY + 10;
+        graphics.pose().pushPose();
+        graphics.pose().translate(0.0f, 0.0f, 200.0f);
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            int u = glyphU(ch);
+            if (u < 0) continue;
+            int w = glyphWidth(ch);
+            graphics.blit(CREATE_STOCK_KEEPER_TEX, drawX, drawY, u, 177, w, 7, 256, 256);
+            drawX += w - 1;
+        }
+        graphics.pose().popPose();
+    }
+
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        hoveredTooltipLines = null;
         super.render(graphics, mouseX, mouseY, partialTick);
+
+        if (this.hoveredSlot == null) {
+            for (UiWidget widget : current.widgets()) {
+                if (widget instanceof ButtonWidget bw && !bw.tooltip().isEmpty()) {
+                    int wx = this.leftPos + bw.x();
+                    int wy = this.topPos + bw.y();
+                    if (mouseX >= wx && mouseX < wx + bw.width() && mouseY >= wy && mouseY < wy + bw.height()) {
+                        String[] rawLines = bw.tooltip().split("\\n");
+                        List<Component> lines = new ArrayList<>(rawLines.length);
+                        for (int i = 0; i < rawLines.length; i++) {
+                            String raw = rawLines[i];
+                            boolean isKey = raw.startsWith("key:");
+                            Component comp = isKey ? Component.translatable(raw.substring(4)) : Component.literal(raw);
+                            if (i == 0) {
+                                lines.add(comp.copy().withStyle(ChatFormatting.WHITE));
+                            } else if (raw.contains("click_to_cycle")) {
+                                lines.add(comp.copy().withStyle(ChatFormatting.DARK_GRAY));
+                            } else {
+                                lines.add(comp.copy().withStyle(ChatFormatting.GRAY));
+                            }
+                        }
+                        hoveredTooltipLines = lines;
+                        break;
+                    }
+                }
+            }
+        }
+
         this.renderTooltip(graphics, mouseX, mouseY);
-        if (hoveredTooltip != null && this.hoveredSlot == null) {
-            graphics.renderTooltip(this.font, Component.literal(hoveredTooltip), mouseX, mouseY);
+        if (this.hoveredSlot == null) {
+            if (hoveredTooltipLines != null && !hoveredTooltipLines.isEmpty()) {
+                graphics.renderTooltip(this.font, hoveredTooltipLines, Optional.empty(), mouseX, mouseY);
+            } else if (hoveredTooltip != null) {
+                graphics.renderTooltip(this.font, Component.literal(hoveredTooltip), mouseX, mouseY);
+            }
         }
     }
 

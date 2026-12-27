@@ -28,6 +28,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.reveltechnologies.revel_lib.api.ResourceId;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -271,11 +272,21 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             int wx = left + widget.x();
             int wy = top + widget.y();
             if (widget instanceof TextureWidget tw) {
+                boolean tinted = (tw.tintRgb() & 0xFFFFFF) != 0xFFFFFF;
+                if (tinted) {
+                    float r = ((tw.tintRgb() >> 16) & 0xFF) / 255.0f;
+                    float g = ((tw.tintRgb() >> 8) & 0xFF) / 255.0f;
+                    float b = (tw.tintRgb() & 0xFF) / 255.0f;
+                    RenderSystem.setShaderColor(r, g, b, 1.0f);
+                }
                 graphics.blit(
                         NeoForgeTypeConverters.toResourceLocation(tw.texture()),
                         wx, wy, tw.u(), tw.v(), tw.width(), tw.height(),
                         tw.textureWidth(), tw.textureHeight()
                 );
+                if (tinted) {
+                    RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+                }
             } else if (widget instanceof PanelWidget pw) {
                 graphics.fill(wx, wy, wx + pw.width(), wy + pw.height(), 0xFF000000 | pw.borderColorRgb());
                 graphics.fill(wx + 1, wy + 1, wx + pw.width() - 1, wy + pw.height() - 1, 0xFF000000 | pw.backgroundColorRgb());

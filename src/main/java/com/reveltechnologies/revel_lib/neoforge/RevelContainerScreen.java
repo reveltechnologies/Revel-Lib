@@ -206,13 +206,15 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             if (this.imageWidth == 176 && current.backgroundTexture() == null) {
                 graphics.blit(VANILLA_CONTAINER_TEX, left, top + this.imageHeight - 96, 0, 126, 176, 96);
             } else {
+                int invY = this.imageHeight - 82;
+                int hotbarY = this.imageHeight - 24;
                 for (int row = 0; row < 3; row++) {
                     for (int col = 0; col < 9; col++) {
-                        drawSlotFrame(graphics, left + 8 + col * 18, top + 84 + row * 18);
+                        drawSlotFrame(graphics, left + 8 + col * 18, top + invY + row * 18);
                     }
                 }
                 for (int col = 0; col < 9; col++) {
-                    drawSlotFrame(graphics, left + 8 + col * 18, top + 142);
+                    drawSlotFrame(graphics, left + 8 + col * 18, top + hotbarY);
                 }
             }
         }
@@ -297,14 +299,35 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        Component titleComp = Component.translatable(current.titleKey());
+        boolean hasTitle = current.titleKey() != null && !current.titleKey().isEmpty();
         if (current.showPlayerInventory()) {
-            int titleX = (this.imageWidth - this.font.width(titleComp)) / 2;
-            graphics.drawString(this.font, titleComp, titleX, this.titleLabelY, 0x404040, false);
+            if (hasTitle) {
+                Component titleComp = Component.translatable(current.titleKey());
+                int titleX = (this.imageWidth - this.font.width(titleComp)) / 2;
+                graphics.drawString(this.font, titleComp, titleX, this.titleLabelY, 0x404040, false);
+            }
             graphics.drawString(this.font, this.playerInventoryTitle, this.inventoryLabelX, this.inventoryLabelY, 0x404040, false);
-        } else {
+        } else if (hasTitle) {
+            Component titleComp = Component.translatable(current.titleKey());
             graphics.drawString(this.font, titleComp, this.titleLabelX, this.titleLabelY, 0x404040, false);
         }
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (this.getFocused() instanceof EditBox box) {
+            if (keyCode == 256) {
+                box.setFocused(false);
+                return true;
+            }
+            if (box.keyPressed(keyCode, scanCode, modifiers)) {
+                return true;
+            }
+            if (this.minecraft != null && this.minecraft.options.keyInventory.matches(keyCode, scanCode)) {
+                return true;
+            }
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override

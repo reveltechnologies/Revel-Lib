@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.1.1] - 2026-12-27
+
+### Added
+- **`TextureWidget`**: Added `TextureWidget` (UV region blitting from any mod's textures) with optional `tintRgb` and `withTint(int)` support for custom-styled and accent-tinted UIs.
+- **`ButtonWidget` Tooltips**: Added optional `tooltip` field and `withTooltip(String)` helper with multi-line and `"key:"` translation key support; empty-label buttons render as transparent icon hit-targets with hover highlight.
+- **Custom Screen Inventory & Scrolling**: Added `ScreenHandler.onMouseScroll(WorldAccess, BlockPos, double)` and `ScreenHandler.getInventory(WorldAccess, BlockPos)` default hooks so screens can bind interactive slots to non-`RevelBlockEntity` blocks.
+- **Translatable Labels**: Added `"key:"` translation key prefix support in `LabelWidget` rendering (`Component.translatable(...)`).
+- **Create Stock Keeper Visuals & QoL**: Added Create pixel count font rendering (`0123456789.KMB`), 180 ms slot click bounce animation, single-item left-click take on Create-styled container slots, mouse scrollbar drag handling, and Shift+drag quick-move across slots.
+- **Author Metadata**: Added `Revel Technologies` to `build.gradle` POM developers and `neoforge.mods.toml`.
+
+### Changed
+- **Container Layout**: Centered player inventory X offset and computed dynamic Y positions (`height - 82` / `height - 24`) so custom-sized screens align cleanly.
+- **Custom Backgrounds**: Skipped default vanilla panel/slot drawing when custom `bg*` `TextureWidget`s are present, and made compact (`height <= 12`) text fields borderless on custom backgrounds.
+- **Build Compatibility**: Switched `common-api` `build.gradle` to `options.release = 17` for JDK 17+ toolchain compatibility.
+
+### Fixed
+- **ESC Closing**: Ensured pressing `ESC` always clears focus and closes `RevelContainerScreen` cleanly.
+- **Right-Click Hand Swing**: Added `InteractionResult.sidedSuccess` and hand swing animation when a `BlockInteractEvent` is cancelled.
+- **Empty Screen Title**: Skipped drawing the screen title when `titleKey` is empty.
+
 ## [1.0.1.0]
 
 ### Added

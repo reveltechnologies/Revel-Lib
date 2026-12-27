@@ -18,6 +18,7 @@ Revel Lib provides a cross-platform screen and widget API for building live-sync
   - [`SliderWidget`](#sliderwidget)
   - [`SlotWidget`](#slotwidget)
   - [`TextFieldWidget`](#textfieldwidget)
+  - [`TextureWidget`](#texturewidget)
   - [`ToggleWidget`](#togglewidget)
 - [Networking (`NetworkService` & `PacketHandler`)](#networking-networkservice--packethandler)
 - [Practical Recipes](#practical-recipes)
@@ -91,6 +92,22 @@ Implement this interface and register it via `RegistryService.INSTANCE.registerS
 | `onTextChanged` | `default void onTextChanged(WorldAccess world, BlockPos pos, String actionId, String value)` | Called when a `TextFieldWidget` value changes. Default is a no-op. |
 | `onToggleChanged` | `default void onToggleChanged(WorldAccess world, BlockPos pos, String actionId, boolean checked)` | Called when a `ToggleWidget` state changes. Default is a no-op. |
 | `onSliderChanged` | `default void onSliderChanged(WorldAccess world, BlockPos pos, String actionId, double value)` | Called when a `SliderWidget` value changes. Default is a no-op. |
+| `onMouseScroll` | `default void onMouseScroll(WorldAccess world, BlockPos pos, double deltaY)` | Called when the player scrolls the mouse wheel inside the screen. Default is a no-op. |
+| `getInventory` | `default ItemInventory getInventory(WorldAccess world, BlockPos pos)` | Optional custom inventory backing `SlotWidget`s (useful for external blocks/multiblocks). Default returns `null`. |
+
+> **Tip:** Both `LabelWidget` text and `ButtonWidget.withTooltip(...)` lines support the `"key:<translation_key>"` prefix to render localized Minecraft/mod translation keys on the client. Empty-label `ButtonWidget`s render transparently with a subtle hover highlight so you can layer them over a `TextureWidget`.
+
+### `TextureWidget`
+
+Package: `com.reveltechnologies.revel_lib.api.ui.TextureWidget`
+
+Draws a UV region from any mod's texture sheet, with optional RGB tinting. Widgets whose `id` starts with `"bg"` replace the default vanilla panel/inventory frame.
+
+| Method / Field | Signature | Description |
+| --- | --- | --- |
+| `of` | `TextureWidget.of(id, x, y, width, height, texture, u, v)` | Creates a texture widget assuming a `256×256` sheet and no tint (`0xFFFFFF`). |
+| `withTint` | `withTint(int tintRgb)` | Returns a copy tinted with the given RGB color (e.g. for accent-tinted UI variants). |
+| `textureWidth` / `textureHeight` | `int` | Full texture sheet dimensions in pixels. |
 
 ### `ScreenSettings`
 

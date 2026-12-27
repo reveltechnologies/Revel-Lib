@@ -196,10 +196,17 @@ def downloadFile = { String urlString, File destFile ->
     throw new IOException("Too many redirects while downloading ${urlString}")
 }
 
+if (wantsRunClient) {
+    tasks.named('jar').configure {
+        outputs.upToDateWhen { false }
+    }
+}
+
 tasks.register('runclient') {
     group = 'revel'
     description = 'Checks Revel Lib branch & downloads matching release JAR to run the client: ./gradlew runclient <loader> <mcVersion>'
     dependsOn tasks.named('jar')
+    outputs.upToDateWhen { false }
 
     doLast {
         def loader = parsedLoader?.trim()?.toLowerCase(Locale.ROOT)
@@ -432,13 +439,29 @@ tasks.register('runclient') {
 
         modsDir.mkdirs()
         def modId = (project.findProperty('mod_id') ?: project.name).toString().trim()
+        def jarBaseName = jarTask.archiveBaseName.getOrElse(modId)
+        def lastStagedFile = new File(cacheRoot, 'last-mod-jar.txt')
+        if (lastStagedFile.isFile()) {
+            def previousName = lastStagedFile.getText('UTF-8').trim()
+            if (previousName) {
+                def previousJar = new File(modsDir, previousName)
+                if (previousJar.isFile()) {
+                    previousJar.delete()
+                }
+            }
+        }
         modsDir.listFiles()?.each { existing ->
-            if (existing.isFile() && existing.name.startsWith("${modId}-") && existing.name.endsWith('.jar')) {
+            if (existing.isFile() && existing.name.endsWith('.jar') &&
+                    (existing.name.startsWith("${modId}-") || existing.name.startsWith("${jarBaseName}-"))) {
                 existing.delete()
             }
         }
-        Files.copy(modJar.toPath(), new File(modsDir, modJar.name).toPath(), StandardCopyOption.REPLACE_EXISTING)
-        logger.lifecycle("Staged ${existingRevelJar.name} (v${existingRevelVer.raw}) and ${modJar.name} into ${modsDir}.")
+        def stagedModJar = new File(modsDir, modJar.name)
+        Files.copy(modJar.toPath(), stagedModJar.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        lastStagedFile.parentFile.mkdirs()
+        lastStagedFile.setText(modJar.name, 'UTF-8')
+        def builtAt = new Date(modJar.lastModified()).format('yyyy-MM-dd HH:mm:ss')
+        logger.lifecycle("Staged ${existingRevelJar.name} (v${existingRevelVer.raw}) and fresh ${modJar.name} (${modJar.length()} bytes, built ${builtAt}) into ${modsDir}.")
 
         def escapedRunDir = runDir.absolutePath.replace('\\', '/')
         if (!(reusingExistingJar && harnessAlreadyExists)) {

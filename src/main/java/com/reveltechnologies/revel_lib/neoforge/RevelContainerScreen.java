@@ -64,6 +64,10 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     private long slotAnimStartMs = 0L;
     private boolean draggingScrollbar = false;
     private int lastShiftDragSlot = -1;
+    private DataTag lastSyncData = new DataTag();
+    private EditBox primarySearchBox;
+    private String lastRecipeViewerText = null;
+    private boolean suppressSearchSync = false;
     private final Map<String, String> textCache = new HashMap<>();
 
     public RevelContainerScreen(RevelContainerMenu menu, Inventory playerInv, Component title) {
@@ -95,7 +99,12 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         }
         DataTag data = new DataTag();
         handler.writeSyncData(world, apiPos, data);
+        this.lastSyncData = data;
         return handler.buildScreen(world, apiPos, data);
+    }
+
+    private int recipeViewerSyncMode() {
+        return lastSyncData != null ? lastSyncData.getInt("jeiSync", -1) : -1;
     }
 
     private void sendAction(String type, String actionId, String textValue, boolean boolValue, double doubleValue) {
@@ -119,10 +128,23 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     protected void init() {
         super.init();
         rebuildInteractiveWidgets();
+        int mode = recipeViewerSyncMode();
+        if ((mode == 0 || mode == 1) && primarySearchBox != null) {
+            String rv = RecipeViewerCompat.getSearchText();
+            if (rv != null) {
+                lastRecipeViewerText = rv;
+                if (!rv.isEmpty() && !rv.equals(primarySearchBox.getValue())) {
+                    suppressSearchSync = true;
+                    primarySearchBox.setValue(rv);
+                    suppressSearchSync = false;
+                }
+            }
+        }
     }
 
     private void rebuildInteractiveWidgets() {
         this.clearWidgets();
+        primarySearchBox = null;
         for (UiWidget widget : current.widgets()) {
             if (widget instanceof ButtonWidget bw) {
                 Button.OnPress onPress = b -> {
@@ -175,7 +197,17 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                         handler.onTextChanged(world, apiPos, tf.actionId(), val);
                     }
                     sendAction("text", tf.actionId(), val, false, 0.0);
+                    if (!suppressSearchSync) {
+                        int mode = recipeViewerSyncMode();
+                        if (mode == 0 || mode == 2) {
+                            RecipeViewerCompat.setSearchText(val);
+                            lastRecipeViewerText = val;
+                        }
+                    }
                 });
+                if (primarySearchBox == null) {
+                    primarySearchBox = box;
+                }
                 this.addRenderableWidget(box);
             } else if (widget instanceof SliderWidget sw) {
                 Button btn = Button.builder(Component.literal(sw.label()), b -> {
@@ -198,6 +230,18 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     @Override
     protected void containerTick() {
         super.containerTick();
+        int mode = recipeViewerSyncMode();
+        if ((mode == 0 || mode == 1) && primarySearchBox != null && !primarySearchBox.isFocused()) {
+            String rv = RecipeViewerCompat.getSearchText();
+            if (rv != null && !rv.equals(lastRecipeViewerText)) {
+                lastRecipeViewerText = rv;
+                if (!rv.equals(primarySearchBox.getValue())) {
+                    suppressSearchSync = true;
+                    primarySearchBox.setValue(rv);
+                    suppressSearchSync = false;
+                }
+            }
+        }
         tickCounter++;
         if (tickCounter >= Math.max(1, current.syncIntervalTicks())) {
             tickCounter = 0;
@@ -412,14 +456,16 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     }
 
     private boolean isOverScrollbar(double mouseX, double mouseY) {
+        int trackH = Math.max(20, this.imageHeight - 174);
         return mouseX >= this.leftPos + 194
                 && mouseX <= this.leftPos + 205
                 && mouseY >= this.topPos + 36
-                && mouseY <= this.topPos + 145;
+                && mouseY <= this.topPos + 36 + trackH + 22;
     }
 
     private void updateScrollbarFromMouse(double mouseY) {
-        double ratio = Math.max(0.0, Math.min(1.0, (mouseY - (this.topPos + 46.0)) / 88.0));
+        double trackH = Math.max(20.0, this.imageHeight - 174.0);
+        double ratio = Math.max(0.0, Math.min(1.0, (mouseY - (this.topPos + 46.0)) / trackH));
         if (handler != null) {
             handler.onSliderChanged(world, apiPos, "scrollbar", ratio);
         }

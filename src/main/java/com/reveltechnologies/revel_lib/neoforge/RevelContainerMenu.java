@@ -7,7 +7,9 @@ import com.reveltechnologies.revel_lib.api.item.ItemStackData;
 import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
 import com.reveltechnologies.revel_lib.api.ui.ScreenSettings;
 import com.reveltechnologies.revel_lib.api.ui.SlotWidget;
+import com.reveltechnologies.revel_lib.api.ui.TextureWidget;
 import com.reveltechnologies.revel_lib.api.ui.UiWidget;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -132,6 +134,50 @@ public class RevelContainerMenu extends AbstractContainerMenu {
 
     public int machineSlotCount() {
         return machineSlotCount;
+    }
+
+    private boolean usesCreateStockKeeperStyle() {
+        ResourceId createStockKeeper = ResourceId.of("create", "textures/gui/stock_keeper.png");
+        for (UiWidget widget : initialSettings.widgets()) {
+            if (widget instanceof TextureWidget tw && createStockKeeper.equals(tw.texture())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        if (usesCreateStockKeeperStyle()
+                && clickType == ClickType.PICKUP
+                && button == 0
+                && slotId >= 0
+                && slotId < machineSlotCount) {
+            Slot slot = this.slots.get(slotId);
+            ItemStack carried = this.getCarried();
+            ItemStack slotStack = slot.getItem();
+            if (!slotStack.isEmpty() && slot.mayPickup(player)) {
+                if (carried.isEmpty()) {
+                    ItemStack taken = slot.remove(1);
+                    if (!taken.isEmpty()) {
+                        this.setCarried(taken);
+                        slot.onTake(player, taken);
+                        slot.setChanged();
+                        return;
+                    }
+                } else if (ItemStack.isSameItemSameComponents(carried, slotStack)
+                        && carried.getCount() < carried.getMaxStackSize()) {
+                    ItemStack taken = slot.remove(1);
+                    if (!taken.isEmpty()) {
+                        carried.grow(taken.getCount());
+                        slot.onTake(player, taken);
+                        slot.setChanged();
+                        return;
+                    }
+                }
+            }
+        }
+        super.clicked(slotId, button, clickType, player);
     }
 
     @Override

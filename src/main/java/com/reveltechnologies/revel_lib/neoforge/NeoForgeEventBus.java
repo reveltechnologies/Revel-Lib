@@ -129,6 +129,10 @@ public class NeoForgeEventBus implements EventBus {
             EventBus.INSTANCE.post(evt);
             if (evt.isCancelled()) {
                 e.setCanceled(true);
+                e.setCancellationResult(net.minecraft.world.InteractionResult.sidedSuccess(lvl.isClientSide()));
+                if (!lvl.isClientSide()) {
+                    e.getEntity().swing(e.getHand(), true);
+                }
             }
         });
 

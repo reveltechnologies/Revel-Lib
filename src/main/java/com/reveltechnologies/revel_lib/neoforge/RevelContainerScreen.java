@@ -61,6 +61,8 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     private List<Component> hoveredTooltipLines;
     private int animatedSlotIndex = -1;
     private long slotAnimStartMs = 0L;
+    private boolean draggingScrollbar = false;
+    private int lastShiftDragSlot = -1;
     private final Map<String, String> textCache = new HashMap<>();
 
     public RevelContainerScreen(RevelContainerMenu menu, Inventory playerInv, Component title) {
@@ -381,6 +383,81 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             }
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    private boolean hasScrollbar() {
+        for (UiWidget widget : current.widgets()) {
+            if (widget instanceof TextureWidget tw && "scrollbar_thumb".equals(tw.id())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isOverScrollbar(double mouseX, double mouseY) {
+        return mouseX >= this.leftPos + 194
+                && mouseX <= this.leftPos + 205
+                && mouseY >= this.topPos + 36
+                && mouseY <= this.topPos + 145;
+    }
+
+    private void updateScrollbarFromMouse(double mouseY) {
+        double ratio = Math.max(0.0, Math.min(1.0, (mouseY - (this.topPos + 46.0)) / 88.0));
+        if (handler != null) {
+            handler.onSliderChanged(world, apiPos, "scrollbar", ratio);
+        }
+        sendAction("slider", "scrollbar", null, false, ratio);
+        this.current = rebuildSettings();
+    }
+
+    private Slot findSlotAt(double mouseX, double mouseY) {
+        for (Slot slot : this.menu.slots) {
+            if (this.isHovering(slot.x, slot.y, 16, 16, mouseX, mouseY)) {
+                return slot;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        lastShiftDragSlot = -1;
+        if (button == 0 && hasScrollbar() && isOverScrollbar(mouseX, mouseY)) {
+            draggingScrollbar = true;
+            updateScrollbarFromMouse(mouseY);
+            return true;
+        }
+        if (button == 0 && hasShiftDown()) {
+            Slot s = findSlotAt(mouseX, mouseY);
+            if (s != null) {
+                lastShiftDragSlot = s.index;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (draggingScrollbar && button == 0) {
+            updateScrollbarFromMouse(mouseY);
+            return true;
+        }
+        if (button == 0 && hasShiftDown()) {
+            Slot hovered = findSlotAt(mouseX, mouseY);
+            if (hovered != null && hovered.index != lastShiftDragSlot && hovered.hasItem()) {
+                lastShiftDragSlot = hovered.index;
+                this.slotClicked(hovered, hovered.index, 0, ClickType.QUICK_MOVE);
+                return true;
+            }
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        draggingScrollbar = false;
+        lastShiftDragSlot = -1;
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override

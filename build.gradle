@@ -38,6 +38,11 @@ publishing {
                 scm {
                     url = 'https://github.com/reveltechnologies/Revel-Lib'
                 }
+                developers {
+                    developer {
+                        name = 'Revel Technologies'
+                    }
+                }
             }
         }
     }

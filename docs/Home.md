@@ -6,7 +6,7 @@
 
 **Revel Lib** is a cross-loader Minecraft library mod by Revel Technologies providing a unified, domain-agnostic Java API (`common-api`) that runs across **Forge**, **NeoForge**, and **Fabric** without loader-specific code in your common module.
 
-> **New to Revel Lib?** Start with [Getting Started](Getting-Started) to add the dependency, create your `RevelLibMod` entrypoint, and launch a loader client with `./gradlew runclient`.
+> **New to Revel Lib?** Start with [Getting Started](Getting-Started) or jump right in with the ready-to-build [revel-lib-mod-template](https://github.com/reveltechnologies/revel-lib-mod-template) (includes example items, block/block entity, recipes, and `./gradlew runclient` support).
 
 ---
 
@@ -77,6 +77,7 @@
 
 - **Modrinth:** [modrinth.com/mod/revel-lib](https://modrinth.com/mod/revel-lib)
 - **CurseForge:** [curseforge.com/minecraft/mc-mods/revel-lib](https://www.curseforge.com/minecraft/mc-mods/revel-lib)
+- **Mod Template:** [reveltechnologies/revel-lib-mod-template](https://github.com/reveltechnologies/revel-lib-mod-template)
 - **Packages:** [GitHub Packages](https://github.com/reveltechnologies/Revel-Lib/packages/3471382)
 - **Source:** [GitHub Repository](https://github.com/reveltechnologies/Revel-Lib)
 - **Issues:** [GitHub Issues](https://github.com/reveltechnologies/Revel-Lib/issues)

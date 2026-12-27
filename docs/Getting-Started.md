@@ -4,6 +4,8 @@
 
 Revel Lib lets you write a single loader-agnostic common mod module and run it across NeoForge, Forge, and Fabric loader adapters. This guide walks through Gradle setup, the `RevelLibMod` entrypoint, `RegistryService`, core data/math types, running a loader client, and building your common JAR.
 
+> **Want a working project immediately?** Start from the template repository at [reveltechnologies/revel-lib-mod-template](https://github.com/reveltechnologies/revel-lib-mod-template) — it includes example items, creative tab, block & block entity, recipes, multi-loader metadata, and `./gradlew runclient` support out of the box.
+
 ## On This Page
 
 - [Gradle Setup](#gradle-setup)

@@ -35,12 +35,13 @@ Revel Lib lets you build a complete Minecraft mod from start to finish in a sing
 3. **Build Rich Mechanics & Interfaces**: Create machines with saved data and custom animations, connect blocks with wires or pipes, interact with the world, and build custom menus and screens that stay synced in multiplayer.
 4. **Ship Across Loaders**: Release the same mod smoothly on **Forge**, **NeoForge**, and **Fabric** while Revel Lib bridges the differences between them underneath.
 
-Follow the [Getting Started guide](https://github.com/reveltechnologies/Revel-Lib/wiki/Getting-Started) for project setup, or browse the [Revel Lib Wiki](https://github.com/reveltechnologies/Revel-Lib/wiki) for full guides and API references.
+Follow the [Getting Started guide](https://github.com/reveltechnologies/Revel-Lib/wiki/Getting-Started) for project setup, start directly from the ready-to-build [Mod Template](https://github.com/reveltechnologies/revel-lib-mod-template) (with `./gradlew runclient` support), or browse the [Revel Lib Wiki](https://github.com/reveltechnologies/Revel-Lib/wiki) for full guides and API references.
 
 ## Links
 
 - **Modrinth:** [modrinth.com/mod/revel-lib](https://modrinth.com/mod/revel-lib)
 - **CurseForge:** [curseforge.com/minecraft/mc-mods/revel-lib](https://www.curseforge.com/minecraft/mc-mods/revel-lib)
+- **Mod Template:** [reveltechnologies/revel-lib-mod-template](https://github.com/reveltechnologies/revel-lib-mod-template)
 - **Packages:** [GitHub Packages](https://github.com/reveltechnologies/Revel-Lib/packages/3471382)
 - **Wiki (Docs):** [GitHub Wiki](https://github.com/reveltechnologies/Revel-Lib/wiki)
 - **Source:** [GitHub Repository](https://github.com/reveltechnologies/Revel-Lib)

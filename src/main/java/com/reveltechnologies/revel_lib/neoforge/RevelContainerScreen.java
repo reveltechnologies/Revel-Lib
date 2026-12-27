@@ -14,6 +14,7 @@ import com.reveltechnologies.revel_lib.api.ui.ScreenSettings;
 import com.reveltechnologies.revel_lib.api.ui.SliderWidget;
 import com.reveltechnologies.revel_lib.api.ui.SlotWidget;
 import com.reveltechnologies.revel_lib.api.ui.TextFieldWidget;
+import com.reveltechnologies.revel_lib.api.ui.TextureWidget;
 import com.reveltechnologies.revel_lib.api.ui.ToggleWidget;
 import com.reveltechnologies.revel_lib.api.ui.UiWidget;
 import net.minecraft.client.gui.GuiGraphics;
@@ -57,8 +58,17 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         this.imageHeight = current.height();
         this.titleLabelX = 8;
         this.titleLabelY = 6;
-        this.inventoryLabelX = 8;
+        this.inventoryLabelX = Math.max(8, (this.imageWidth - 176) / 2 + 8);
         this.inventoryLabelY = this.imageHeight - 94;
+    }
+
+    private boolean hasCustomBackground() {
+        for (UiWidget widget : current.widgets()) {
+            if (widget instanceof TextureWidget tw && tw.id().startsWith("bg")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private ScreenSettings rebuildSettings() {
@@ -122,6 +132,10 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             } else if (widget instanceof TextFieldWidget tf) {
                 EditBox box = new EditBox(this.font, this.leftPos + tf.x(), this.topPos + tf.y(), tf.width(), tf.height(), Component.literal(tf.placeholder()));
                 box.setMaxLength(tf.maxLength());
+                if (hasCustomBackground() && tf.height() <= 12) {
+                    box.setBordered(false);
+                    box.setTextColor(0xFFFFFF);
+                }
                 box.setValue(textCache.getOrDefault(tf.id(), tf.value()));
                 box.setResponder(val -> {
                     textCache.put(tf.id(), val);
@@ -193,28 +207,30 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         int left = this.leftPos;
         int top = this.topPos;
 
+        boolean customBg = hasCustomBackground();
         if (current.backgroundTexture() != null) {
             graphics.blit(
                     NeoForgeTypeConverters.toResourceLocation(current.backgroundTexture()),
                     left, top, 0, 0, this.imageWidth, this.imageHeight
             );
-        } else {
+        } else if (!customBg) {
             drawVanillaPanel(graphics, left, top, this.imageWidth, this.imageHeight);
         }
 
-        if (current.showPlayerInventory()) {
+        if (current.showPlayerInventory() && !customBg) {
             if (this.imageWidth == 176 && current.backgroundTexture() == null) {
                 graphics.blit(VANILLA_CONTAINER_TEX, left, top + this.imageHeight - 96, 0, 126, 176, 96);
             } else {
+                int invX = Math.max(8, (this.imageWidth - 176) / 2 + 8);
                 int invY = this.imageHeight - 82;
                 int hotbarY = this.imageHeight - 24;
                 for (int row = 0; row < 3; row++) {
                     for (int col = 0; col < 9; col++) {
-                        drawSlotFrame(graphics, left + 8 + col * 18, top + invY + row * 18);
+                        drawSlotFrame(graphics, left + invX + col * 18, top + invY + row * 18);
                     }
                 }
                 for (int col = 0; col < 9; col++) {
-                    drawSlotFrame(graphics, left + 8 + col * 18, top + hotbarY);
+                    drawSlotFrame(graphics, left + invX + col * 18, top + hotbarY);
                 }
             }
         }
@@ -223,7 +239,13 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         for (UiWidget widget : current.widgets()) {
             int wx = left + widget.x();
             int wy = top + widget.y();
-            if (widget instanceof PanelWidget pw) {
+            if (widget instanceof TextureWidget tw) {
+                graphics.blit(
+                        NeoForgeTypeConverters.toResourceLocation(tw.texture()),
+                        wx, wy, tw.u(), tw.v(), tw.width(), tw.height(),
+                        tw.textureWidth(), tw.textureHeight()
+                );
+            } else if (widget instanceof PanelWidget pw) {
                 graphics.fill(wx, wy, wx + pw.width(), wy + pw.height(), 0xFF000000 | pw.borderColorRgb());
                 graphics.fill(wx + 1, wy + 1, wx + pw.width() - 1, wy + pw.height() - 1, 0xFF000000 | pw.backgroundColorRgb());
             } else if (widget instanceof ProgressBarWidget pb) {

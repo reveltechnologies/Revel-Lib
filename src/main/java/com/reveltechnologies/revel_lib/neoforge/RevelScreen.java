@@ -13,6 +13,7 @@ import com.reveltechnologies.revel_lib.api.ui.ScreenSettings;
 import com.reveltechnologies.revel_lib.api.ui.SliderWidget;
 import com.reveltechnologies.revel_lib.api.ui.SlotWidget;
 import com.reveltechnologies.revel_lib.api.ui.TextFieldWidget;
+import com.reveltechnologies.revel_lib.api.ui.TextureWidget;
 import com.reveltechnologies.revel_lib.api.ui.ToggleWidget;
 import com.reveltechnologies.revel_lib.api.ui.UiWidget;
 import net.minecraft.client.gui.GuiGraphics;
@@ -121,23 +122,39 @@ public class RevelScreen extends Screen {
         int left = (this.width - current.width()) / 2;
         int top = (this.height - current.height()) / 2;
 
+        boolean customBg = false;
+        for (UiWidget widget : current.widgets()) {
+            if (widget instanceof TextureWidget tw && tw.id().startsWith("bg")) {
+                customBg = true;
+                break;
+            }
+        }
+
         if (current.backgroundTexture() != null) {
             graphics.blit(
                     NeoForgeTypeConverters.toResourceLocation(current.backgroundTexture()),
                     left, top, 0, 0, current.width(), current.height()
             );
-        } else {
+        } else if (!customBg) {
             graphics.fill(left, top, left + current.width(), top + current.height(), 0xFFC6C6C6);
             graphics.fill(left + 2, top + 2, left + current.width() - 2, top + current.height() - 2, 0xFF8B8B8B);
         }
 
-        graphics.drawString(this.font, Component.translatable(current.titleKey()), left + 8, top + 6, 0x404040, false);
+        if (current.titleKey() != null && !current.titleKey().isEmpty()) {
+            graphics.drawString(this.font, Component.translatable(current.titleKey()), left + 8, top + 6, 0x404040, false);
+        }
 
         hoveredTooltip = null;
         for (UiWidget widget : current.widgets()) {
             int wx = left + widget.x();
             int wy = top + widget.y();
-            if (widget instanceof PanelWidget pw) {
+            if (widget instanceof TextureWidget tw) {
+                graphics.blit(
+                        NeoForgeTypeConverters.toResourceLocation(tw.texture()),
+                        wx, wy, tw.u(), tw.v(), tw.width(), tw.height(),
+                        tw.textureWidth(), tw.textureHeight()
+                );
+            } else if (widget instanceof PanelWidget pw) {
                 graphics.fill(wx, wy, wx + pw.width(), wy + pw.height(), 0xFF000000 | pw.borderColorRgb());
                 graphics.fill(wx + 1, wy + 1, wx + pw.width() - 1, wy + pw.height() - 1, 0xFF000000 | pw.backgroundColorRgb());
             } else if (widget instanceof ProgressBarWidget pb) {

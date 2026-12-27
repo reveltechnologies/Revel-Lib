@@ -93,15 +93,16 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         this.machineSlotCount = count;
 
         if (initialSettings.showPlayerInventory()) {
+            int invX = Math.max(8, (initialSettings.width() - 176) / 2 + 8);
             int invY = initialSettings.height() - 82;
             int hotbarY = initialSettings.height() - 24;
             for (int row = 0; row < 3; row++) {
                 for (int col = 0; col < 9; col++) {
-                    this.addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, invY + row * 18));
+                    this.addSlot(new Slot(playerInv, col + row * 9 + 9, invX + col * 18, invY + row * 18));
                 }
             }
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInv, col, 8 + col * 18, hotbarY));
+                this.addSlot(new Slot(playerInv, col, invX + col * 18, hotbarY));
             }
         }
     }

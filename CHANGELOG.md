@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.1.2] - 2026-12-27
+
+### Added
+- **JEI / EMI Search Synchronization**: Added reflective `RecipeViewerCompat` integration in `RevelContainerScreen` supporting all 4 sync modes (`both`, `from JEI/EMI`, `to JEI/EMI`, `none`) via `DataTag` key `"jeiSync"`.
+
+### Changed
+- **Dynamic Scrollbar Geometry**: Scaled scrollbar hit-test and drag range with `imageHeight` so shorter container screens (such as 4-row vaults) scroll accurately.
+
 ## [1.0.1.1] - 2026-12-27
 
 ### Added

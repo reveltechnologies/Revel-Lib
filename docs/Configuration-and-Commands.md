@@ -89,6 +89,8 @@ On supported platforms (such as NeoForge via `IConfigScreenFactory`), registerin
 - **Common**: Editable on the title screen and in singleplayer; disabled on multiplayer servers.
 - **Server**: Editable only while loaded into a singleplayer world; disabled on the title screen and on multiplayer servers.
 
+Entries placed inside `.push("section")` / `.pop()` appear as clickable submenu buttons when mixed with top-level entries or multiple sections. Prefix an entry's comment with `[when:key=VALUE]` to show it only when the matching option has that value (the prefix is stripped from the displayed tooltip).
+
 ### `ConfigService`
 
 `ConfigService.INSTANCE` is loaded via `ServiceLoader.load(ConfigService.class).findFirst()`. If no platform implementation is present, it falls back to `ConfigService.InMemoryConfigService`, which keeps reload listeners in a `ConcurrentHashMap<String, CopyOnWriteArrayList<Runnable>>` and invokes them on `reload(modId)` without reading or writing disk files.

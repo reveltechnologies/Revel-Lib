@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [1.0.1.2] - 2026-12-27
 
 ### Added
-- **Mods-Menu Config Screen**: Added automatic `RevelConfigScreen` registration via `IConfigScreenFactory` for mods registering a Revel Lib `ConfigSpec` that do not already define their own config screen (supports booleans, enums, numbers, strings, tooltips, Reset Defaults, and saving). Categorizes entries into `Client`, `Common`, and `Server` tabs, restricting `Server` configs to singleplayer worlds and disabling `Common` editing while connected to multiplayer servers.
+- **Mods-Menu Config Screen**: Added automatic `RevelConfigScreen` registration via `IConfigScreenFactory` for mods registering a Revel Lib `ConfigSpec` that do not already define their own config screen (supports booleans, enums, numbers, strings, tooltips, Reset Defaults, section submenus, `[when:key=VALUE]` conditional entry visibility, and saving). Categorizes entries into `Client`, `Common`, and `Server` tabs, restricting `Server` configs to singleplayer worlds and disabling `Common` editing while connected to multiplayer servers.
 - **Large Stacked Slot Support & Opt-In Container UI Controls**: Allowed container slots backed by `ItemInventory` with `getMaxStackSize > 64` to hold combined counts above 64, safely taking half a standard stack on right-click, up to one standard stack to cursor on middle-click (`CLONE`), and dropping one standard stack on `Ctrl+Q`. Added generic opt-in `DataTag` sync keys for custom containers while keeping default vanilla behavior for existing mods:
   - `revel_single_item_take`: left-click takes `1`, middle-click takes a full stack.
   - `revel_slot_bounce`: plays a subtle click bounce animation on machine slots.

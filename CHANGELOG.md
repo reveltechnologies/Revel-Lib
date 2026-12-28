@@ -12,7 +12,11 @@ All notable changes to this project will be documented in this file.
   - `revel_scrollbar_x` / `y` / `w` / `h` / `revel_scrollbar_action`: enables mouse scrollbar hit-testing and dragging for the given bounds.
   - `revel_count_font_texture` (plus UV/step/height/suffix parameters): renders compact counts (`K`/`M`/`B`) using a custom bitmap font texture.
   - `revel_recipe_viewer_sync`: enables reflective JEI/EMI search synchronization (fallback `jeiSync`) across all 4 sync modes (`both`, `from viewer`, `to viewer`, `none`).
-- **Color & Translation Prefixes**: Added generic color prefixes (`white:`, `gray:`, `dark_gray:`, `red:`, `gold:`, `green:`) usable before `"key:"` translation keys or literal text in `ButtonWidget` tooltips and `NeoForgePlayerAccess.sendActionBar`.
+  - `revel_player_inv_x` / `revel_inv_label_color`: overrides the player inventory X offset and inventory label color.
+  - `revel_panel_bezel` / `revel_slot_style` (`light_3d` / `dark_3d`) / `revel_flat_progress_bar` (`revel_progress_bg_rgb`, `revel_progress_border_rgb`): enables crisp 2px vanilla panel bezels, 3D recessed slots, and flat outlined progress bars.
+  - `revel_bulk_slot_clicks`: enables left-click take stack, right-click take `1`, and click-with-cursor deposit into machine slots.
+  - `revel_compact_slot_counts`: draws compact scaled count text (`k`/`M`) in the bottom-right corner of machine slots.
+- **Color, Scale, Truncation & Translation Prefixes**: Added generic color/style prefixes (`white:`, `gray:`, `dark_gray:`, `red:`, `gold:`, `green:`, `underline:`, `#RRGGBB:`) for tooltips and action-bar messages, plus `scale:<float>:` and `maxw:<int>:` prefixes on `LabelWidget` text.
 
 ### Changed
 - **Backwards-Compatible Default Behavior**: Existing Revel Lib mods keep vanilla left-click slot behavior, default item count rendering, and their own `IConfigScreenFactory` if registered.

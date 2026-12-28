@@ -467,6 +467,40 @@ public class NeoForgeRegistryService implements RegistryService {
                         case "slider" -> handler.onSliderChanged(worldAccess, apiPos, actionId, payload.getDouble("double", 0.0));
                         case "text" -> handler.onTextChanged(worldAccess, apiPos, actionId, payload.getString("text", ""));
                         case "scroll" -> handler.onMouseScroll(worldAccess, apiPos, payload.getDouble("double", 0.0));
+                        case "take_all" -> {
+                            try {
+                                int slotIdx = Integer.parseInt(actionId);
+                                sl.players().forEach(p -> {
+                                    if (p.containerMenu instanceof RevelContainerMenu rcm && rcm.pos().equals(NeoForgeTypeConverters.toBlockPos(apiPos))) {
+                                        rcm.takeAllFromVaultSlot(p, slotIdx);
+                                    }
+                                });
+                            } catch (NumberFormatException ignored) {
+                            }
+                        }
+                        case "deposit_all" -> {
+                            try {
+                                int slotIdx = Integer.parseInt(actionId);
+                                sl.players().forEach(p -> {
+                                    if (p.containerMenu instanceof RevelContainerMenu rcm && rcm.pos().equals(NeoForgeTypeConverters.toBlockPos(apiPos))) {
+                                        rcm.depositAllMatchingFromPlayer(p, slotIdx);
+                                    }
+                                });
+                            } catch (NumberFormatException ignored) {
+                            }
+                        }
+                        case "quick_take" -> {
+                            try {
+                                int slotIdx = Integer.parseInt(actionId);
+                                sl.players().forEach(p -> {
+                                    if (p.containerMenu instanceof RevelContainerMenu rcm && rcm.pos().equals(NeoForgeTypeConverters.toBlockPos(apiPos))) {
+                                        rcm.quickMoveStack(p, slotIdx);
+                                        rcm.broadcastChanges();
+                                    }
+                                });
+                            } catch (NumberFormatException ignored) {
+                            }
+                        }
                         default -> {}
                     }
                     sl.players().forEach(p -> {

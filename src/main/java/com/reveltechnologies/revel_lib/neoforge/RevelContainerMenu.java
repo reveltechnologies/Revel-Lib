@@ -154,17 +154,45 @@ public class RevelContainerMenu extends AbstractContainerMenu {
 
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        if (usesCreateStockKeeperStyle()
-                && clickType == ClickType.PICKUP
-                && slotId >= 0
-                && slotId < machineSlotCount) {
+        if (usesCreateStockKeeperStyle() && slotId >= 0 && slotId < machineSlotCount) {
             Slot slot = this.slots.get(slotId);
             ItemStack carried = this.getCarried();
             ItemStack slotStack = slot.getItem();
             if (!slotStack.isEmpty() && slot.mayPickup(player)) {
-                if (button == 0) {
+                if (clickType == ClickType.PICKUP) {
+                    if (button == 0) {
+                        if (carried.isEmpty()) {
+                            ItemStack taken = slot.remove(1);
+                            if (!taken.isEmpty()) {
+                                this.setCarried(taken);
+                                slot.onTake(player, taken);
+                                slot.setChanged();
+                                return;
+                            }
+                        } else if (ItemStack.isSameItemSameComponents(carried, slotStack)
+                                && carried.getCount() < carried.getMaxStackSize()) {
+                            ItemStack taken = slot.remove(1);
+                            if (!taken.isEmpty()) {
+                                carried.grow(taken.getCount());
+                                slot.onTake(player, taken);
+                                slot.setChanged();
+                                return;
+                            }
+                        }
+                    } else if (button == 1 && carried.isEmpty() && slotStack.getCount() > slotStack.getMaxStackSize()) {
+                        int half = Math.max(1, slotStack.getMaxStackSize() / 2);
+                        ItemStack taken = slot.remove(half);
+                        if (!taken.isEmpty()) {
+                            this.setCarried(taken);
+                            slot.onTake(player, taken);
+                            slot.setChanged();
+                            return;
+                        }
+                    }
+                } else if (clickType == ClickType.QUICK_MOVE && button == 0) {
+                    int maxStd = slotStack.getMaxStackSize();
                     if (carried.isEmpty()) {
-                        ItemStack taken = slot.remove(1);
+                        ItemStack taken = slot.remove(Math.min(maxStd, slotStack.getCount()));
                         if (!taken.isEmpty()) {
                             this.setCarried(taken);
                             slot.onTake(player, taken);
@@ -172,8 +200,9 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                             return;
                         }
                     } else if (ItemStack.isSameItemSameComponents(carried, slotStack)
-                            && carried.getCount() < carried.getMaxStackSize()) {
-                        ItemStack taken = slot.remove(1);
+                            && carried.getCount() < maxStd) {
+                        int space = maxStd - carried.getCount();
+                        ItemStack taken = slot.remove(Math.min(space, slotStack.getCount()));
                         if (!taken.isEmpty()) {
                             carried.grow(taken.getCount());
                             slot.onTake(player, taken);
@@ -181,12 +210,11 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                             return;
                         }
                     }
-                } else if (button == 1 && carried.isEmpty() && slotStack.getCount() > slotStack.getMaxStackSize()) {
-                    int half = Math.max(1, slotStack.getMaxStackSize() / 2);
-                    ItemStack taken = slot.remove(half);
-                    if (!taken.isEmpty()) {
-                        this.setCarried(taken);
-                        slot.onTake(player, taken);
+                } else if (clickType == ClickType.THROW && button == 1 && slotStack.getCount() > slotStack.getMaxStackSize()) {
+                    ItemStack dropped = slot.remove(slotStack.getMaxStackSize());
+                    if (!dropped.isEmpty()) {
+                        slot.onTake(player, dropped);
+                        player.drop(dropped, true);
                         slot.setChanged();
                         return;
                     }
@@ -194,6 +222,67 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             }
         }
         super.clicked(slotId, button, clickType, player);
+    }
+
+    public void takeAllFromVaultSlot(Player player, int slotId) {
+        if (slotId < 0 || slotId >= machineSlotCount || this.slots.size() <= machineSlotCount) {
+            return;
+        }
+        int totalSlots = this.slots.size();
+        ItemStack carried = this.getCarried();
+        if (!carried.isEmpty()) {
+            this.moveItemStackTo(carried, machineSlotCount, totalSlots, true);
+            if (carried.isEmpty()) {
+                this.setCarried(ItemStack.EMPTY);
+            }
+        }
+        Slot slot = this.slots.get(slotId);
+        for (int iter = 0; iter < 64 && slot.hasItem() && slot.mayPickup(player); iter++) {
+            ItemStack stackInSlot = slot.getItem();
+            int moveAmt = Math.min(stackInSlot.getMaxStackSize(), stackInSlot.getCount());
+            ItemStack toMove = slot.remove(moveAmt);
+            if (toMove.isEmpty()) {
+                break;
+            }
+            int before = toMove.getCount();
+            this.moveItemStackTo(toMove, machineSlotCount, totalSlots, true);
+            if (!toMove.isEmpty()) {
+                ItemStack cur = slot.getItem();
+                if (cur.isEmpty()) {
+                    slot.set(toMove);
+                } else {
+                    cur.grow(toMove.getCount());
+                    slot.set(cur);
+                }
+                break;
+            }
+            if (before == toMove.getCount()) {
+                break;
+            }
+        }
+        slot.setChanged();
+        this.broadcastChanges();
+    }
+
+    public void depositAllMatchingFromPlayer(Player player, int clickedSlotId) {
+        if (machineSlotCount <= 0 || clickedSlotId < machineSlotCount || clickedSlotId >= this.slots.size()) {
+            return;
+        }
+        ItemStack template = this.slots.get(clickedSlotId).getItem();
+        if (template.isEmpty()) {
+            template = this.getCarried();
+        }
+        if (template.isEmpty()) {
+            return;
+        }
+        ItemStack matchRef = template.copy();
+        for (int i = machineSlotCount; i < this.slots.size(); i++) {
+            Slot s = this.slots.get(i);
+            if (s.hasItem() && ItemStack.isSameItemSameComponents(matchRef, s.getItem())) {
+                this.quickMoveStack(player, i);
+            }
+        }
+        this.broadcastChanges();
     }
 
     @Override

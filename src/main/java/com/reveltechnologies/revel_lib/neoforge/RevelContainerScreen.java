@@ -64,6 +64,8 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     private long slotAnimStartMs = 0L;
     private boolean draggingScrollbar = false;
     private int lastShiftDragSlot = -1;
+    private long lastShiftClickMs = 0L;
+    private int lastShiftClickSlot = -1;
     private DataTag lastSyncData = new DataTag();
     private EditBox primarySearchBox;
     private String lastRecipeViewerText = null;
@@ -493,6 +495,28 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         if (button == 0 && hasShiftDown()) {
             Slot s = findSlotAt(mouseX, mouseY);
             if (s != null) {
+                long now = Util.getMillis();
+                if (s.index == lastShiftClickSlot && (now - lastShiftClickMs) <= 300L) {
+                    lastShiftClickSlot = -1;
+                    lastShiftClickMs = 0L;
+                    if (s.index < menu.machineSlotCount()) {
+                        animatedSlotIndex = s.index;
+                        slotAnimStartMs = now;
+                        if (this.minecraft != null && this.minecraft.player != null) {
+                            menu.takeAllFromVaultSlot(this.minecraft.player, s.index);
+                        }
+                        sendAction("take_all", String.valueOf(s.index), null, false, 0.0);
+                        return true;
+                    } else {
+                        if (this.minecraft != null && this.minecraft.player != null) {
+                            menu.depositAllMatchingFromPlayer(this.minecraft.player, s.index);
+                        }
+                        sendAction("deposit_all", String.valueOf(s.index), null, false, 0.0);
+                        return true;
+                    }
+                }
+                lastShiftClickSlot = s.index;
+                lastShiftClickMs = now;
                 lastShiftDragSlot = s.index;
             }
         }
@@ -509,6 +533,15 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             Slot hovered = findSlotAt(mouseX, mouseY);
             if (hovered != null && hovered.index != lastShiftDragSlot && hovered.hasItem()) {
                 lastShiftDragSlot = hovered.index;
+                if (hovered.index < menu.machineSlotCount()) {
+                    animatedSlotIndex = hovered.index;
+                    slotAnimStartMs = Util.getMillis();
+                    if (this.minecraft != null && this.minecraft.player != null) {
+                        menu.quickMoveStack(this.minecraft.player, hovered.index);
+                    }
+                    sendAction("quick_take", String.valueOf(hovered.index), null, false, 0.0);
+                    return true;
+                }
                 this.slotClicked(hovered, hovered.index, 0, ClickType.QUICK_MOVE);
                 return true;
             }

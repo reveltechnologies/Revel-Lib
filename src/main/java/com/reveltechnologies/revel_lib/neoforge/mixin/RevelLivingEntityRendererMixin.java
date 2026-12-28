@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.reveltechnologies.revel_lib.neoforge.RevelEntityManager;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.IllagerModel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.world.entity.LivingEntity;
@@ -46,7 +47,7 @@ public abstract class RevelLivingEntityRendererMixin<T extends LivingEntity, M e
             ordinal = 0
     )
     private boolean revel$modifyShouldSit(boolean shouldSit, LivingEntity entity) {
-        if (!shouldSit && (this.model instanceof HumanoidModel<?>) && revel$shouldForceSitPose(entity)) {
+        if (!shouldSit && (this.model instanceof HumanoidModel<?> || this.model instanceof IllagerModel<?>) && revel$shouldForceSitPose(entity)) {
             return true;
         }
         return shouldSit;
@@ -57,7 +58,7 @@ public abstract class RevelLivingEntityRendererMixin<T extends LivingEntity, M e
             at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;pushPose()V", shift = At.Shift.AFTER)
     )
     private void revel$applySittingOffset(LivingEntity entity, float entityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight, CallbackInfo ci) {
-        if ((this.model instanceof HumanoidModel<?>) && revel$shouldForceSitPose(entity)) {
+        if ((this.model instanceof HumanoidModel<?> || this.model instanceof IllagerModel<?>) && revel$shouldForceSitPose(entity)) {
             RevelEntityManager.ClientVisualState state = RevelEntityManager.getClientVisualState(entity.getId());
             float offset = state != null && state.visualProfile().modelYOffset() > 0f
                     ? state.visualProfile().modelYOffset()

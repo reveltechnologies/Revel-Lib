@@ -24,6 +24,9 @@ public abstract class RevelWitherBossMixin implements RevelBossBarAccessor {
     @Final
     private int[] idleHeadUpdates;
 
+    @Shadow
+    private int destroyBlocksTick;
+
     @Override
     public ServerBossEvent revel$getBossEvent() {
         return this.bossEvent;
@@ -43,6 +46,13 @@ public abstract class RevelWitherBossMixin implements RevelBossBarAccessor {
             ci.cancel();
             return;
         }
+        if (state.allianceSpec.disableHostileTargeting()) {
+            net.minecraft.world.entity.LivingEntity mainTarget = self.getTarget();
+            if (mainTarget == null || !mainTarget.isAlive() || targetId != mainTarget.getId()) {
+                ci.cancel();
+                return;
+            }
+        }
         Entity candidate = self.level().getEntity(targetId);
         if (candidate != null && RevelEntityManager.areEntitiesAllied(self, candidate)) {
             ci.cancel();
@@ -58,6 +68,7 @@ public abstract class RevelWitherBossMixin implements RevelBossBarAccessor {
         }
         idleHeadUpdates[0] = 0;
         idleHeadUpdates[1] = 0;
+        destroyBlocksTick = 0;
         boolean passiveOrSit = state.aiProfile.active()
                 && (state.aiProfile.sitting() || state.aiProfile.combatStance() == MobAiProfile.CombatStance.PASSIVE);
         if (passiveOrSit) {
@@ -65,12 +76,19 @@ public abstract class RevelWitherBossMixin implements RevelBossBarAccessor {
             self.setAlternativeTarget(1, 0);
             self.setAlternativeTarget(2, 0);
         } else {
+            net.minecraft.world.entity.LivingEntity mainTarget = self.getTarget();
+            boolean hasValidMain = mainTarget != null && mainTarget.isAlive() && !RevelEntityManager.areEntitiesAllied(self, mainTarget);
+            int allowedId = hasValidMain ? mainTarget.getId() : 0;
             for (int head = 1; head <= 2; head++) {
                 int tid = self.getAlternativeTarget(head);
-                if (tid > 0) {
-                    Entity t = self.level().getEntity(tid);
-                    if (t == null || RevelEntityManager.areEntitiesAllied(self, t)) {
+                if (tid > 0 && tid != allowedId) {
+                    if (state.allianceSpec.disableHostileTargeting()) {
                         self.setAlternativeTarget(head, 0);
+                    } else {
+                        Entity t = self.level().getEntity(tid);
+                        if (t == null || RevelEntityManager.areEntitiesAllied(self, t)) {
+                            self.setAlternativeTarget(head, 0);
+                        }
                     }
                 }
             }

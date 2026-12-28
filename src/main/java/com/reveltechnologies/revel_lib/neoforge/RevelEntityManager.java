@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.FlyingMob;
@@ -25,19 +26,24 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
+import net.minecraft.world.entity.ai.control.FlyingMoveControl;
 import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
 import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
 import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.animal.Bee;
 import net.minecraft.world.entity.animal.FlyingAnimal;
+import net.minecraft.world.entity.animal.Fox;
+import net.minecraft.world.entity.animal.Panda;
 import net.minecraft.world.entity.animal.Parrot;
 import net.minecraft.world.entity.animal.Turtle;
 import net.minecraft.world.entity.animal.WaterAnimal;
 import net.minecraft.world.entity.animal.axolotl.Axolotl;
+import net.minecraft.world.entity.animal.camel.Camel;
 import net.minecraft.world.entity.animal.frog.Frog;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
@@ -51,6 +57,8 @@ import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.entity.monster.breeze.Breeze;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.EvokerFangs;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpawnEggItem;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -73,7 +81,6 @@ public final class RevelEntityManager {
     public static final String ROOT_NBT_KEY = "revel_lib";
     public static final ResourceId ENTITY_VISUAL_SYNC_PACKET = ResourceId.of("revel_lib", "entity_visual_sync");
 
-    private static final Map<Entity, EntityState> STATE_CACHE = Collections.synchronizedMap(new WeakHashMap<>());
     private static final ConcurrentHashMap<Integer, ClientVisualState> CLIENT_VISUAL_CACHE = new ConcurrentHashMap<>();
 
     private static final Function<Entity, UUID> NO_EXTERNAL_OWNER = e -> null;
@@ -100,7 +107,10 @@ public final class RevelEntityManager {
         public boolean suppressedWitherBar = false;
         public float savedStepUp = -1.0f;
         public boolean stepUpOverridden = false;
+        public boolean savedNoGravity = false;
+        public boolean noGravityOverridden = false;
         public int pathThrottleTicks = 0;
+        public int pathFailBackoffTicks = 0;
     }
 
     public static void registerPackets() {
@@ -134,19 +144,25 @@ public final class RevelEntityManager {
         if (entity == null) {
             return null;
         }
-        EntityState cached = STATE_CACHE.get(entity);
-        if (cached != null) {
-            return cached;
+        if (entity instanceof RevelEntityStateHolder holder && holder.revel$isStateChecked()) {
+            return holder.revel$getState();
         }
         if (entity.level().isClientSide) {
             return null;
         }
         CompoundTag persistent = entity.getPersistentData();
         if (!persistent.contains(ROOT_NBT_KEY, Tag.TAG_COMPOUND)) {
+            if (entity instanceof RevelEntityStateHolder holder) {
+                holder.revel$setState(null);
+                holder.revel$setStateChecked(true);
+            }
             return null;
         }
         EntityState loaded = loadFromCompound(persistent.getCompound(ROOT_NBT_KEY));
-        STATE_CACHE.put(entity, loaded);
+        if (entity instanceof RevelEntityStateHolder holder) {
+            holder.revel$setState(loaded);
+            holder.revel$setStateChecked(true);
+        }
         return loaded;
     }
 
@@ -156,7 +172,10 @@ public final class RevelEntityManager {
             return existing;
         }
         EntityState created = new EntityState();
-        STATE_CACHE.put(entity, created);
+        if (entity instanceof RevelEntityStateHolder holder) {
+            holder.revel$setState(created);
+            holder.revel$setStateChecked(true);
+        }
         return created;
     }
 
@@ -164,7 +183,10 @@ public final class RevelEntityManager {
         if (entity == null || state == null || entity.level().isClientSide) {
             return;
         }
-        STATE_CACHE.put(entity, state);
+        if (entity instanceof RevelEntityStateHolder holder) {
+            holder.revel$setState(state);
+            holder.revel$setStateChecked(true);
+        }
         CompoundTag root = new CompoundTag();
         if (state.allianceSpec.active()) {
             root.put("alliance", encodeAlliance(state.allianceSpec));
@@ -233,8 +255,34 @@ public final class RevelEntityManager {
         if (state.aiProfile.active() && entity instanceof Mob mob && !state.aiGoalsAttached) {
             RevelMobAiController.attachGoals(mob, state);
         }
+        if (state.aiProfile.active()) {
+            applySittingPoseState(entity, state.aiProfile.sitting());
+        }
         if (state.visualProfile.active() && state.visualProfile.hideBossBar()) {
             applyBossBarSuppression(entity);
+        }
+    }
+
+    public static void applySittingPoseState(Entity entity, boolean sitting) {
+        if (entity == null || entity.level().isClientSide) {
+            return;
+        }
+        if (entity instanceof TamableAnimal tamable) {
+            tamable.setOrderedToSit(sitting);
+            tamable.setInSittingPose(sitting);
+        }
+        if (entity instanceof Fox fox) {
+            fox.setSitting(sitting);
+        }
+        if (entity instanceof Panda panda) {
+            panda.sit(sitting);
+        }
+        if (entity instanceof Camel camel) {
+            if (sitting && !camel.isCamelSitting()) {
+                camel.sitDown();
+            } else if (!sitting && camel.isCamelSitting()) {
+                camel.standUp();
+            }
         }
     }
 
@@ -271,22 +319,45 @@ public final class RevelEntityManager {
         return EXTERNAL_OWNER_LOOKUP.get(entity.getClass()).apply(entity);
     }
 
+    private static Entity resolveRootEntity(Entity entity) {
+        Entity cur = entity;
+        for (int i = 0; i < 3 && cur != null; i++) {
+            Entity next = null;
+            if (cur instanceof Projectile proj) {
+                next = proj.getOwner();
+            } else if (cur instanceof Vex vex) {
+                next = vex.getOwner();
+            } else if (cur instanceof EvokerFangs fangs) {
+                next = fangs.getOwner();
+            } else if (cur instanceof AreaEffectCloud cloud) {
+                next = cloud.getOwner();
+            }
+            if (next == null || next == cur) {
+                break;
+            }
+            cur = next;
+        }
+        return cur;
+    }
+
     public static boolean areEntitiesAllied(Entity first, Entity second) {
         if (first == null || second == null) {
             return false;
         }
-        if (first == second || first.hasPassenger(second) || second.hasPassenger(first)) {
+        Entity rootFirst = resolveRootEntity(first);
+        Entity rootSecond = resolveRootEntity(second);
+        if (first == second || rootFirst == rootSecond || first.hasPassenger(second) || second.hasPassenger(first)) {
             return true;
         }
-        EntityState firstState = getStateIfPresent(first);
-        EntityState secondState = getStateIfPresent(second);
+        EntityState firstState = getStateIfPresent(rootFirst);
+        EntityState secondState = getStateIfPresent(rootSecond);
         if (firstState != null && firstState.allianceSpec.active() && firstState.allianceSpec.protectOwner()) {
-            if (second instanceof Player player && firstState.allianceSpec.isAlliedPlayer(player.getUUID())) {
+            if (rootSecond instanceof Player player && firstState.allianceSpec.isAlliedPlayer(player.getUUID())) {
                 return true;
             }
         }
         if (secondState != null && secondState.allianceSpec.active() && secondState.allianceSpec.protectOwner()) {
-            if (first instanceof Player player && secondState.allianceSpec.isAlliedPlayer(player.getUUID())) {
+            if (rootFirst instanceof Player player && secondState.allianceSpec.isAlliedPlayer(player.getUUID())) {
                 return true;
             }
         }
@@ -314,7 +385,10 @@ public final class RevelEntityManager {
                 || entity instanceof WitherBoss
                 || entity instanceof Blaze
                 || entity instanceof Breeze
-                || (entity instanceof Mob mob && mob.getNavigation() instanceof FlyingPathNavigation);
+                || (entity instanceof Mob mob && (
+                        mob.getNavigation() instanceof FlyingPathNavigation
+                        || mob.getMoveControl() instanceof FlyingMoveControl
+                        || mob.getAttribute(Attributes.FLYING_SPEED) != null));
     }
 
     public static boolean isAquaticCapable(Entity entity) {
@@ -569,6 +643,8 @@ public final class RevelEntityManager {
         t.putFloat("jump", p.jumpStrength());
         t.putBoolean("noFall", p.negateFallDamageWhenMounted());
         t.putInt("seats", p.passengerSeatLimit());
+        t.putDouble("fAsc", p.flyAscentSpeed());
+        t.putDouble("fDesc", p.flyDescentSpeed());
         return t;
     }
 
@@ -595,6 +671,10 @@ public final class RevelEntityManager {
                 .jumpStrength(t.contains("jump") ? t.getFloat("jump") : 0.7f)
                 .negateFallDamageWhenMounted(!t.contains("noFall") || t.getBoolean("noFall"))
                 .passengerSeatLimit(Math.max(1, t.getInt("seats")))
+                .flyVerticalSpeeds(
+                        t.contains("fAsc") ? t.getDouble("fAsc") : 0.35,
+                        t.contains("fDesc") ? t.getDouble("fDesc") : 0.35
+                )
                 .build();
     }
 

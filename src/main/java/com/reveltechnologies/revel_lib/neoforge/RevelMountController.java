@@ -93,6 +93,7 @@ public final class RevelMountController {
                 .jumpStrength(oldProfile.jumpStrength())
                 .negateFallDamageWhenMounted(oldProfile.negateFallDamageWhenMounted())
                 .passengerSeatLimit(oldProfile.passengerSeatLimit())
+                .flyVerticalSpeeds(oldProfile.flyAscentSpeed(), oldProfile.flyDescentSpeed())
                 .build();
         RevelEntityManager.saveState(mount, state);
 
@@ -157,11 +158,13 @@ public final class RevelMountController {
         }
         if (!mob.isVehicle() || !state.mountProfile.enabled()) {
             restoreStepUp(mob, state);
+            restoreNoGravity(mob, state);
             return;
         }
         Entity firstPassenger = mob.getFirstPassenger();
         if (!(firstPassenger instanceof Player rider)) {
             restoreStepUp(mob, state);
+            restoreNoGravity(mob, state);
             return;
         }
 
@@ -205,20 +208,23 @@ public final class RevelMountController {
         double sprintMult = input.sprinting() ? 1.35 : 1.0;
 
         if (flyingMode) {
-            double hSpeed = baseSpeed * 1.45 * mount.flySpeedMultiplier() * sprintMult;
+            applyNoGravity(mob, state);
+            double hSpeed = Mth.clamp(baseSpeed, 0.15, 0.45) * 1.45 * mount.flySpeedMultiplier() * sprintMult;
             double vy = 0.0;
             if (input.jumping()) {
-                vy = 0.35 * mount.flySpeedMultiplier();
+                vy = mount.flyAscentSpeed();
             } else if (input.sneaking()) {
                 if (mob.onGround()) {
+                    restoreNoGravity(mob, state);
                     rider.stopRiding();
                     return;
                 }
-                vy = -0.35 * mount.flySpeedMultiplier();
+                vy = -mount.flyDescentSpeed();
             }
             mob.setDeltaMovement(moveX * hSpeed, vy, moveZ * hSpeed);
         } else if (swimmingMode) {
-            double sSpeed = baseSpeed * 1.35 * mount.swimSpeedMultiplier() * sprintMult;
+            restoreNoGravity(mob, state);
+            double sSpeed = Mth.clamp(baseSpeed, 0.15, 0.45) * 1.35 * mount.swimSpeedMultiplier() * sprintMult;
             double vy = 0.0;
             if (input.jumping()) {
                 vy = 0.28 * mount.swimSpeedMultiplier();
@@ -231,11 +237,12 @@ public final class RevelMountController {
             }
             mob.setDeltaMovement(moveX * sSpeed, vy, moveZ * sSpeed);
         } else {
-            // Walk mode (even if swimming mob is on land, use groundSpeedMultiplier cleanly - #41!)
-            double gSpeed = baseSpeed * 1.25 * mount.groundSpeedMultiplier() * sprintMult;
-            if (RevelEntityManager.isAquaticCapable(mob)) {
-                gSpeed *= 0.35;
-            }
+            restoreNoGravity(mob, state);
+            // Walk mode (even if swimming mob is on land, clamp ground speed cleanly - #41!)
+            double safeBase = Mth.clamp(baseSpeed, 0.15, 0.38);
+            double gSpeed = RevelEntityManager.isAquaticCapable(mob)
+                    ? Math.min(safeBase, 0.22) * 0.45 * mount.groundSpeedMultiplier()
+                    : safeBase * 1.25 * mount.groundSpeedMultiplier() * sprintMult;
             Vec3 cur = mob.getDeltaMovement();
             double vy = cur.y;
             if (input.jumping() && mob.onGround()) {
@@ -247,6 +254,24 @@ public final class RevelMountController {
             }
         }
         mob.hasImpulse = true;
+    }
+
+    private static void applyNoGravity(Mob mob, RevelEntityManager.EntityState state) {
+        if (!state.noGravityOverridden) {
+            state.savedNoGravity = mob.isNoGravity();
+            state.noGravityOverridden = true;
+        }
+        if (!mob.isNoGravity()) {
+            mob.setNoGravity(true);
+        }
+    }
+
+    private static void restoreNoGravity(Mob mob, RevelEntityManager.EntityState state) {
+        if (!state.noGravityOverridden) {
+            return;
+        }
+        state.noGravityOverridden = false;
+        mob.setNoGravity(state.savedNoGravity);
     }
 
     private static void applyStepUp(Mob mob, RevelEntityManager.EntityState state) {

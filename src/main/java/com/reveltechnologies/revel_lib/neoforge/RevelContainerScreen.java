@@ -37,6 +37,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -464,7 +465,8 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             drawVanillaPanel(graphics, left, top, this.imageWidth, this.imageHeight);
         }
 
-        if (current.showPlayerInventory() && !customBg) {
+        boolean hidePlayerInv = lastSyncData != null && lastSyncData.getBoolean("revel_hide_player_inv", false);
+        if (current.showPlayerInventory() && !customBg && current.backgroundTexture() == null && !hidePlayerInv) {
             if (this.imageWidth == 176 && current.backgroundTexture() == null) {
                 graphics.blit(VANILLA_CONTAINER_TEX, left, top + this.imageHeight - 96, 0, 126, 176, 96);
             } else {
@@ -890,7 +892,18 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     @Override
     protected void renderSlot(GuiGraphics graphics, Slot slot) {
         if (slot.isActive() && !slot.hasItem() && slot instanceof RevelContainerMenu.RevelMenuSlot rms && rms.emptySprite() != null) {
-            graphics.blitSprite(NeoForgeTypeConverters.toResourceLocation(rms.emptySprite()), slot.x, slot.y, 16, 16);
+            ResourceId sp = rms.emptySprite();
+            if (sp.path().startsWith("item/")) {
+                var sprite = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS)
+                        .apply(NeoForgeTypeConverters.toResourceLocation(sp));
+                graphics.blit(slot.x, slot.y, 0, 16, 16, sprite);
+            } else if ("minecraft".equals(sp.namespace()) && "container/slot/saddle".equals(sp.path())) {
+                graphics.blitSprite(ResourceLocation.withDefaultNamespace("container/horse/saddle_slot"), slot.x - 1, slot.y - 1, 18, 18);
+            } else if ("minecraft".equals(sp.namespace()) && "container/slot/horse_armor".equals(sp.path())) {
+                graphics.blitSprite(ResourceLocation.withDefaultNamespace("container/horse/armor_slot"), slot.x - 1, slot.y - 1, 18, 18);
+            } else {
+                graphics.blitSprite(NeoForgeTypeConverters.toResourceLocation(sp), slot.x, slot.y, 16, 16);
+            }
         }
         if (slot.index < menu.machineSlotCount() && slot.hasItem()) {
             ItemStack stack = slot.getItem();

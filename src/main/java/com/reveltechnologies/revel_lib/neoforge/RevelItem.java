@@ -10,6 +10,7 @@ import com.reveltechnologies.revel_lib.api.item.ItemTooltipLine;
 import com.reveltechnologies.revel_lib.api.item.ItemUseContext;
 import com.reveltechnologies.revel_lib.api.item.UseAnimation;
 import com.reveltechnologies.revel_lib.api.media.ParticleSpawnSpec;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleOptions;
@@ -203,14 +204,17 @@ public class RevelItem extends Item implements Equipable {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         for (String key : settings.tooltipKeys()) {
-            tooltipComponents.add(Component.translatable(key));
+            tooltipComponents.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
         }
         if (settings.tooltipProvider() != null) {
             List<ItemTooltipLine> lines = settings.tooltipProvider().getTooltipLines(NeoForgeTypeConverters.fromItemStack(stack));
             for (ItemTooltipLine line : lines) {
                 MutableComponent comp = Component.empty();
                 for (ItemTooltipLine.Segment seg : line.segments()) {
-                    comp.append(Component.literal(seg.text()).withStyle(style -> style.withColor(TextColor.fromRgb(seg.colorRgb()))));
+                    Component segComp = seg.text().startsWith("key:")
+                            ? Component.translatable(seg.text().substring(4))
+                            : Component.literal(seg.text());
+                    comp.append(segComp.copy().withStyle(style -> style.withColor(TextColor.fromRgb(seg.colorRgb()))));
                 }
                 tooltipComponents.add(comp);
             }

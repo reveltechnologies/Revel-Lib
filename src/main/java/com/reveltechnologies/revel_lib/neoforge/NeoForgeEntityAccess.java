@@ -717,6 +717,13 @@ public final class NeoForgeEntityAccess implements EntityAccess {
     }
 
     @Override
+    public void playAmbientSound() {
+        if (entity instanceof Mob mob) {
+            mob.playAmbientSound();
+        }
+    }
+
+    @Override
     public ResourceId getSpawnEggItem() {
         SpawnEggItem egg = SpawnEggItem.byId(entity.getType());
         return egg != null ? NeoForgeTypeConverters.fromResourceLocation(BuiltInRegistries.ITEM.getKey(egg)) : null;
@@ -777,6 +784,9 @@ public final class NeoForgeEntityAccess implements EntityAccess {
         RevelEntityManager.saveState(entity, state);
         if (state.aiProfile.active() && entity instanceof Mob mob && !state.aiGoalsAttached) {
             RevelMobAiController.attachGoals(mob, state);
+        }
+        if (state.aiProfile.active()) {
+            RevelEntityManager.applySittingPoseState(entity, state.aiProfile.sitting());
         }
         RevelEntityManager.syncVisualToTracking(entity);
     }

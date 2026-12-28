@@ -370,7 +370,8 @@ public final class RevelNeoForgeClient {
         if (event.getMessage().getContents() instanceof TranslatableContents tc) {
             key = tc.getKey();
         }
-        ClientChatReceiveEvent evt = new ClientChatReceiveEvent(key, event.getMessage().getString(), event.isSystem());
+        boolean overlay = event instanceof ClientChatReceivedEvent.System sys && sys.isOverlay();
+        ClientChatReceiveEvent evt = new ClientChatReceiveEvent(key, event.getMessage().getString(), overlay);
         EventBus.INSTANCE.post(evt);
         if (evt.isCancelled()) {
             event.setCanceled(true);

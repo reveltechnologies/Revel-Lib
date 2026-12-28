@@ -14,11 +14,26 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.world.entity.ai.goal.RangedAttackGoal;
 import net.minecraft.world.entity.ai.goal.RangedBowAttackGoal;
+import net.minecraft.world.entity.ai.goal.RangedCrossbowAttackGoal;
+import net.minecraft.world.entity.ai.goal.SwellGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.TargetGoal;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.minecraft.world.entity.monster.Blaze;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.Evoker;
+import net.minecraft.world.entity.monster.Ghast;
+import net.minecraft.world.entity.monster.Guardian;
 import net.minecraft.world.entity.monster.RangedAttackMob;
+import net.minecraft.world.entity.monster.Shulker;
+import net.minecraft.world.entity.monster.Witch;
+import net.minecraft.world.entity.monster.breeze.Breeze;
+import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -118,10 +133,17 @@ public final class RevelMobAiController {
 
     private static void enforceSitVelocityLock(Mob mob, MobAiProfile profile) {
         mob.getNavigation().stop();
+        mob.setZza(0.0f);
+        mob.setXxa(0.0f);
+        mob.setYya(0.0f);
         if (mob.getTarget() != null) {
             mob.setTarget(null);
             mob.setAggressive(false);
         }
+        var brain = mob.getBrain();
+        brain.eraseMemory(MemoryModuleType.WALK_TARGET);
+        brain.eraseMemory(MemoryModuleType.ATTACK_TARGET);
+        brain.eraseMemory(MemoryModuleType.ANGRY_AT);
         Vec3 cur = mob.getDeltaMovement();
         boolean flying = RevelEntityManager.isFlyingCapable(mob);
         boolean aquatic = RevelEntityManager.isAquaticCapable(mob) && mob.isInWater();
@@ -194,7 +216,7 @@ public final class RevelMobAiController {
 
         RevelSitGoal(Mob mob) {
             this.mob = mob;
-            this.setFlags(EnumSet.of(Flag.JUMP, Flag.MOVE));
+            this.setFlags(EnumSet.of(Flag.JUMP, Flag.MOVE, Flag.TARGET));
         }
 
         @Override
@@ -281,12 +303,13 @@ public final class RevelMobAiController {
                     cooldown--;
                     return;
                 }
-                cooldown = RevelEntityManager.isFlyingCapable(mob) ? 15 : 10;
                 double speed = ai.speedModifier() * (RevelEntityManager.isFlyingCapable(mob) ? ai.flySpeedMultiplier() : 1.0);
                 if (RevelEntityManager.isFlyingCapable(mob)) {
+                    cooldown = mob.getBbWidth() > 1.5f ? 20 : 15;
                     mob.getMoveControl().setWantedPosition(owner.getX(), owner.getY() + 1.5, owner.getZ(), speed);
                 } else {
-                    mob.getNavigation().moveTo(owner, speed);
+                    boolean ok = mob.getNavigation().moveTo(owner, speed);
+                    cooldown = nextMoveCooldown(mob, state, ok);
                 }
             } else if (ai.movementMode() == MobAiProfile.MovementMode.ANCHOR || ai.movementMode() == MobAiProfile.MovementMode.WANDER) {
                 double distSq = mob.distanceToSqr(ai.anchorX(), ai.anchorY(), ai.anchorZ());
@@ -297,17 +320,67 @@ public final class RevelMobAiController {
                 }
                 if (distSq > ai.anchorRadius() * ai.anchorRadius()) {
                     if (cooldown-- <= 0) {
-                        cooldown = 15;
-                        mob.getNavigation().moveTo(ai.anchorX(), ai.anchorY(), ai.anchorZ(), ai.speedModifier());
+                        if (RevelEntityManager.isFlyingCapable(mob)) {
+                            cooldown = mob.getBbWidth() > 1.5f ? 20 : 15;
+                            mob.getMoveControl().setWantedPosition(ai.anchorX(), ai.anchorY() + 1.5, ai.anchorZ(), ai.speedModifier() * ai.flySpeedMultiplier());
+                        } else {
+                            boolean ok = mob.getNavigation().moveTo(ai.anchorX(), ai.anchorY(), ai.anchorZ(), ai.speedModifier());
+                            cooldown = nextMoveCooldown(mob, state, ok);
+                        }
                     }
-                } else if (ai.movementMode() == MobAiProfile.MovementMode.WANDER && cooldown-- <= 0 && mob.getNavigation().isDone()) {
-                    cooldown = 40 + mob.getRandom().nextInt(60);
+                } else if (ai.movementMode() == MobAiProfile.MovementMode.WANDER && cooldown-- <= 0
+                        && (RevelEntityManager.isFlyingCapable(mob) || mob.getNavigation().isDone())) {
                     double rx = ai.anchorX() + (mob.getRandom().nextDouble() * 2.0 - 1.0) * Math.max(2.0, ai.anchorRadius() * 0.75);
                     double rz = ai.anchorZ() + (mob.getRandom().nextDouble() * 2.0 - 1.0) * Math.max(2.0, ai.anchorRadius() * 0.75);
-                    mob.getNavigation().moveTo(rx, ai.anchorY(), rz, ai.speedModifier() * 0.8);
+                    if (RevelEntityManager.isFlyingCapable(mob)) {
+                        cooldown = 40 + mob.getRandom().nextInt(60);
+                        double ry = ai.anchorY() + 1.0 + mob.getRandom().nextDouble() * 2.5;
+                        mob.getMoveControl().setWantedPosition(rx, ry, rz, ai.speedModifier() * 0.8 * ai.flySpeedMultiplier());
+                    } else {
+                        boolean ok = mob.getNavigation().moveTo(rx, ai.anchorY(), rz, ai.speedModifier() * 0.8);
+                        cooldown = ok ? (40 + mob.getRandom().nextInt(60)) : nextMoveCooldown(mob, state, false);
+                    }
                 }
             }
         }
+    }
+
+    private static int nextMoveCooldown(Mob mob, RevelEntityManager.EntityState state, boolean pathSuccess) {
+        if (pathSuccess) {
+            state.pathFailBackoffTicks = 0;
+            return mob.getBbWidth() > 1.5f ? 20 : 12;
+        }
+        int base = mob.getBbWidth() > 1.5f ? 30 : 20;
+        state.pathFailBackoffTicks = Math.min(100, Math.max(base, state.pathFailBackoffTicks * 2));
+        return state.pathFailBackoffTicks;
+    }
+
+    private static boolean hasNativeAttackCapability(Mob mob) {
+        if (mob instanceof RangedAttackMob
+                || mob instanceof WitherBoss
+                || mob instanceof EnderDragon
+                || mob instanceof Warden
+                || mob instanceof Creeper
+                || mob instanceof Blaze
+                || mob instanceof Ghast
+                || mob instanceof Guardian
+                || mob instanceof Shulker
+                || mob instanceof Evoker
+                || mob instanceof Witch
+                || mob instanceof Breeze) {
+            return true;
+        }
+        for (var wrapped : mob.goalSelector.getAvailableGoals()) {
+            Goal g = wrapped.getGoal();
+            if (g instanceof MeleeAttackGoal
+                    || g instanceof RangedAttackGoal
+                    || g instanceof RangedBowAttackGoal
+                    || g instanceof RangedCrossbowAttackGoal
+                    || g instanceof SwellGoal) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static final class RevelCombatAttackGoal extends Goal {
@@ -328,6 +401,12 @@ public final class RevelMobAiController {
             RevelEntityManager.EntityState state = RevelEntityManager.getStateIfPresent(mob);
             if (state == null || !state.aiProfile.active() || state.aiProfile.sitting()
                     || state.aiProfile.combatStance() == MobAiProfile.CombatStance.PASSIVE) {
+                return false;
+            }
+            boolean forceBowOverride = state.aiProfile.preferRangedAttack()
+                    && mob.getMainHandItem().getItem() instanceof BowItem
+                    && !(mob instanceof RangedAttackMob);
+            if (hasNativeAttackCapability(mob) && !forceBowOverride) {
                 return false;
             }
             LivingEntity target = mob.getTarget();
@@ -384,8 +463,13 @@ public final class RevelMobAiController {
                         attackCooldown = Math.max(15, ai.meleeCooldownTicks());
                     }
                 } else if (pathCooldown-- <= 0) {
-                    pathCooldown = 12;
-                    mob.getNavigation().moveTo(target, ai.speedModifier());
+                    if (RevelEntityManager.isFlyingCapable(mob)) {
+                        pathCooldown = mob.getBbWidth() > 1.5f ? 20 : 12;
+                        mob.getMoveControl().setWantedPosition(target.getX(), target.getY() + target.getBbHeight() * 0.5, target.getZ(), ai.speedModifier() * ai.flySpeedMultiplier());
+                    } else {
+                        boolean ok = mob.getNavigation().moveTo(target, ai.speedModifier());
+                        pathCooldown = nextMoveCooldown(mob, state, ok);
+                    }
                 }
                 if (attackCooldown > 0) {
                     attackCooldown--;
@@ -406,11 +490,12 @@ public final class RevelMobAiController {
                     }
                 }
             } else if (pathCooldown-- <= 0) {
-                pathCooldown = 10;
                 if (RevelEntityManager.isFlyingCapable(mob)) {
+                    pathCooldown = mob.getBbWidth() > 1.5f ? 20 : 10;
                     mob.getMoveControl().setWantedPosition(target.getX(), target.getY() + target.getBbHeight() * 0.5, target.getZ(), ai.speedModifier() * ai.flySpeedMultiplier());
                 } else {
-                    mob.getNavigation().moveTo(target, ai.speedModifier());
+                    boolean ok = mob.getNavigation().moveTo(target, ai.speedModifier());
+                    pathCooldown = nextMoveCooldown(mob, state, ok);
                 }
             }
             if (attackCooldown > 0) {
@@ -455,25 +540,25 @@ public final class RevelMobAiController {
             }
             LivingEntity owner = resolveOwner(mob, state);
 
-            // 1. Retaliate against direct attacker
+            // 1. Retaliate against direct attacker (fresh within 100 ticks)
             if (ai.retaliateWhenHurt()) {
                 LivingEntity attacker = mob.getLastHurtByMob();
-                if (isValidTarget(attacker, ai)) {
+                if (attacker != null && (mob.tickCount - mob.getLastHurtByMobTimestamp()) <= 100 && isValidTarget(attacker, ai)) {
                     pendingTarget = attacker;
                     return true;
                 }
             }
 
-            // 2. Defend owner or assist owner's strike
-            if (owner != null && owner.level() == mob.level() && mob.distanceToSqr(owner) <= 256.0) {
+            // 2. Defend owner or assist owner's strike (fresh within 100 ticks, within 24 blocks)
+            if (owner != null && owner.level() == mob.level() && mob.distanceToSqr(owner) <= 576.0) {
                 LivingEntity ownerHurtBy = owner.getLastHurtByMob();
-                if (isValidTarget(ownerHurtBy, ai)) {
+                if (ownerHurtBy != null && (owner.tickCount - owner.getLastHurtByMobTimestamp()) <= 100 && isValidTarget(ownerHurtBy, ai)) {
                     pendingTarget = ownerHurtBy;
                     return true;
                 }
                 if (ai.combatStance() == MobAiProfile.CombatStance.ASSIST || ai.combatStance() == MobAiProfile.CombatStance.AGGRESSIVE) {
                     LivingEntity ownerAttacked = owner.getLastHurtMob();
-                    if (isValidTarget(ownerAttacked, ai)) {
+                    if (ownerAttacked != null && (owner.tickCount - owner.getLastHurtMobTimestamp()) <= 100 && isValidTarget(ownerAttacked, ai)) {
                         pendingTarget = ownerAttacked;
                         return true;
                     }

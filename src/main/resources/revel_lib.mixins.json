@@ -10,7 +10,8 @@
     "RevelWitherBossMixin",
     "RevelEnderDragonMixin",
     "RevelDragonHoverPhaseMixin",
-    "RevelEnderDragonFightMixin"
+    "RevelEnderDragonFightMixin",
+    "RevelPlayerMixin"
   ],
   "client": [
     "RevelLivingEntityRendererMixin",

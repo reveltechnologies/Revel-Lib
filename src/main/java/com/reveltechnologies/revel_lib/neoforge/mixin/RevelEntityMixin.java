@@ -3,6 +3,7 @@ package com.reveltechnologies.revel_lib.neoforge.mixin;
 import com.reveltechnologies.revel_lib.neoforge.NeoForgeRegistryService;
 import com.reveltechnologies.revel_lib.neoforge.NeoForgeTypeConverters;
 import com.reveltechnologies.revel_lib.neoforge.RevelEntityManager;
+import com.reveltechnologies.revel_lib.neoforge.RevelEntityStateHolder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
@@ -17,12 +18,39 @@ import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Entity.class)
-public abstract class RevelEntityMixin {
+public abstract class RevelEntityMixin implements RevelEntityStateHolder {
+
+    @Unique
+    private boolean revel$stateChecked;
+
+    @Unique
+    private RevelEntityManager.EntityState revel$state;
+
+    @Override
+    public boolean revel$isStateChecked() {
+        return revel$stateChecked;
+    }
+
+    @Override
+    public void revel$setStateChecked(boolean checked) {
+        this.revel$stateChecked = checked;
+    }
+
+    @Override
+    public RevelEntityManager.EntityState revel$getState() {
+        return revel$state;
+    }
+
+    @Override
+    public void revel$setState(RevelEntityManager.EntityState state) {
+        this.revel$state = state;
+    }
 
     @Inject(method = "isAlliedTo(Lnet/minecraft/world/entity/Entity;)Z", at = @At("HEAD"), cancellable = true)
     private void revel$isAlliedTo(Entity other, CallbackInfoReturnable<Boolean> cir) {

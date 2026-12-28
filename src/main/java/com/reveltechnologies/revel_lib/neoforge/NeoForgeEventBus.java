@@ -235,12 +235,21 @@ public class NeoForgeEventBus implements EventBus {
             Entity attacker = e.getSource().getEntity();
             Entity direct = e.getSource().getDirectEntity();
 
-            // Built-in Revel-Lib alliance & mount fall safety
+            // Built-in Revel-Lib alliance & mount fall safety (protects both mount and rider)
             RevelEntityManager.EntityState state = RevelEntityManager.getStateIfPresent(entity);
-            if (state != null && state.mountProfile.enabled() && state.mountProfile.negateFallDamageWhenMounted()
-                    && entity.isVehicle() && e.getSource().is(DamageTypeTags.IS_FALL)) {
-                e.setCanceled(true);
-                return;
+            if (e.getSource().is(DamageTypeTags.IS_FALL)) {
+                if (state != null && state.mountProfile.enabled() && state.mountProfile.negateFallDamageWhenMounted() && entity.isVehicle()) {
+                    e.setCanceled(true);
+                    return;
+                }
+                Entity veh = entity.getVehicle();
+                if (veh != null) {
+                    RevelEntityManager.EntityState vehState = RevelEntityManager.getStateIfPresent(veh);
+                    if (vehState != null && vehState.mountProfile.enabled() && vehState.mountProfile.negateFallDamageWhenMounted()) {
+                        e.setCanceled(true);
+                        return;
+                    }
+                }
             }
             if (attacker != null && RevelEntityManager.areEntitiesAllied(entity, attacker)) {
                 boolean cancel = true;

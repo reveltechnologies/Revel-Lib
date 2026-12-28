@@ -519,8 +519,25 @@ public class NeoForgeRegistryService implements RegistryService {
                         return;
                     }
                     com.reveltechnologies.revel_lib.api.BlockPos apiPos = new com.reveltechnologies.revel_lib.api.BlockPos(x, y, z);
+                    net.minecraft.core.BlockPos mcPos = NeoForgeTypeConverters.toBlockPos(apiPos);
+                    java.util.UUID senderUuid = payload.getUuid("playerUuid");
                     switch (type) {
-                        case "button" -> handler.onButtonClick(worldAccess, apiPos, actionId);
+                        case "button" -> {
+                            handler.onButtonClick(worldAccess, apiPos, actionId);
+                            if (!actionId.isEmpty()) {
+                                sl.players().forEach(p -> {
+                                    if (senderUuid != null && !senderUuid.equals(p.getUUID())) {
+                                        return;
+                                    }
+                                    if (p.containerMenu instanceof RevelContainerMenu rcm && rcm.pos().equals(mcPos)) {
+                                        var sd = rcm.latestSyncData();
+                                        if (sd != null && actionId.equals(sd.getString("revel_deposit_matching_action", ""))) {
+                                            rcm.depositMatchingFromPlayer(p);
+                                        }
+                                    }
+                                });
+                            }
+                        }
                         case "toggle" -> handler.onToggleChanged(worldAccess, apiPos, actionId, payload.getBoolean("bool", false));
                         case "slider" -> handler.onSliderChanged(worldAccess, apiPos, actionId, payload.getDouble("double", 0.0));
                         case "text" -> handler.onTextChanged(worldAccess, apiPos, actionId, payload.getString("text", ""));
@@ -529,7 +546,10 @@ public class NeoForgeRegistryService implements RegistryService {
                             try {
                                 int slotIdx = Integer.parseInt(actionId);
                                 sl.players().forEach(p -> {
-                                    if (p.containerMenu instanceof RevelContainerMenu rcm && rcm.pos().equals(NeoForgeTypeConverters.toBlockPos(apiPos))) {
+                                    if (senderUuid != null && !senderUuid.equals(p.getUUID())) {
+                                        return;
+                                    }
+                                    if (p.containerMenu instanceof RevelContainerMenu rcm && rcm.pos().equals(mcPos)) {
                                         rcm.takeAllFromMachineSlot(p, slotIdx);
                                     }
                                 });
@@ -540,7 +560,10 @@ public class NeoForgeRegistryService implements RegistryService {
                             try {
                                 int slotIdx = Integer.parseInt(actionId);
                                 sl.players().forEach(p -> {
-                                    if (p.containerMenu instanceof RevelContainerMenu rcm && rcm.pos().equals(NeoForgeTypeConverters.toBlockPos(apiPos))) {
+                                    if (senderUuid != null && !senderUuid.equals(p.getUUID())) {
+                                        return;
+                                    }
+                                    if (p.containerMenu instanceof RevelContainerMenu rcm && rcm.pos().equals(mcPos)) {
                                         rcm.depositAllMatchingFromPlayer(p, slotIdx);
                                     }
                                 });
@@ -551,7 +574,10 @@ public class NeoForgeRegistryService implements RegistryService {
                             try {
                                 int slotIdx = Integer.parseInt(actionId);
                                 sl.players().forEach(p -> {
-                                    if (p.containerMenu instanceof RevelContainerMenu rcm && rcm.pos().equals(NeoForgeTypeConverters.toBlockPos(apiPos))) {
+                                    if (senderUuid != null && !senderUuid.equals(p.getUUID())) {
+                                        return;
+                                    }
+                                    if (p.containerMenu instanceof RevelContainerMenu rcm && rcm.pos().equals(mcPos)) {
                                         rcm.quickMoveStack(p, slotIdx);
                                         rcm.broadcastChanges();
                                     }

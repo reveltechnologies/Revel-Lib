@@ -16,6 +16,10 @@ final class RecipeViewerCompat {
     private RecipeViewerCompat() {
     }
 
+    static boolean isRecipeViewerLoaded() {
+        return EMI_LOADED || JEI_LOADED;
+    }
+
     static String getSearchText() {
         if (EMI_LOADED) {
             try {

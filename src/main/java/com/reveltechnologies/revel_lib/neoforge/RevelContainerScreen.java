@@ -98,8 +98,10 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         this.titleLabelX = 8;
         this.titleLabelY = 6;
         int customInvX = lastSyncData != null ? lastSyncData.getInt("revel_player_inv_x", -1) : -1;
+        int customInvY = lastSyncData != null ? lastSyncData.getInt("revel_player_inv_y", -1) : -1;
+        int customInvLabelY = lastSyncData != null ? lastSyncData.getInt("revel_inv_label_y", -1) : -1;
         this.inventoryLabelX = customInvX >= 0 ? customInvX : Math.max(8, (this.imageWidth - 176) / 2 + 8);
-        this.inventoryLabelY = this.imageHeight - 94;
+        this.inventoryLabelY = customInvLabelY >= 0 ? customInvLabelY : (customInvY >= 0 ? customInvY - 11 : this.imageHeight - 94);
     }
 
     public static void onSyncPacketReceived(int containerId, DataTag data) {
@@ -107,6 +109,13 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         if (mc.screen instanceof RevelContainerScreen rcs && rcs.menu.containerId == containerId && data != null) {
             rcs.menu.applySyncedData(data);
             rcs.lastSyncData = data.copy();
+            int customInvY = data.getInt("revel_player_inv_y", -1);
+            int customInvLabelY = data.getInt("revel_inv_label_y", -1);
+            if (customInvLabelY >= 0) {
+                rcs.inventoryLabelY = customInvLabelY;
+            } else if (customInvY >= 0) {
+                rcs.inventoryLabelY = customInvY - 11;
+            }
             rcs.current = rcs.menu.rebuildSettingsFor(data);
             if (!rcs.draggingSlider && !(rcs.getFocused() instanceof EditBox)) {
                 rcs.rebuildInteractiveWidgets();
@@ -187,6 +196,9 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         }
         tag.putBoolean("bool", boolValue);
         tag.putDouble("double", doubleValue);
+        if (this.minecraft != null && this.minecraft.player != null) {
+            tag.putUuid("playerUuid", this.minecraft.player.getUUID());
+        }
         NetworkService.INSTANCE.sendToServer(NeoForgeNetworkService.SCREEN_ACTION_PACKET, tag);
     }
 
@@ -200,6 +212,13 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     @Override
     protected void init() {
         super.init();
+        int bottomReserve = lastSyncData != null ? lastSyncData.getInt("revel_bottom_margin", -1) : -1;
+        if (bottomReserve < 0 && RecipeViewerCompat.isRecipeViewerLoaded()) {
+            bottomReserve = 24;
+        }
+        if (bottomReserve > 0 && this.topPos + this.imageHeight > this.height - bottomReserve) {
+            this.topPos = Math.max(1, this.height - bottomReserve - this.imageHeight);
+        }
         rebuildInteractiveWidgets();
         int mode = recipeViewerSyncMode();
         if ((mode == 0 || mode == 1) && primarySearchBox != null) {
@@ -586,16 +605,15 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                 if (!sw.active()) {
                     continue;
                 }
+                boolean customSlotTextures = lastSyncData != null && lastSyncData.getBoolean("revel_custom_slot_textures", false);
                 if (has3DSlots) {
                     draw3DSlot(graphics, wx, wy, dark3DSlots);
-                } else if (!customBg) {
-                    if (!sw.allowInsert() && sw.allowExtract()) {
+                } else if (!customSlotTextures) {
+                    if (!customBg && !sw.allowInsert() && sw.allowExtract()) {
                         graphics.blit(VANILLA_FURNACE_TEX, wx - 5, wy - 5, 111, 30, 26, 26);
                     } else {
                         drawSlotFrame(graphics, wx, wy);
                     }
-                } else {
-                    drawSlotFrame(graphics, wx, wy);
                 }
             } else if (widget instanceof EntityRenderWidget ew) {
                 LivingEntity target = findClientLivingEntity(ew.entityUuid());
@@ -792,6 +810,28 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         lastShiftDragSlot = -1;
+        if (button == 1 && primarySearchBox != null) {
+            boolean insideSearch = mouseX >= primarySearchBox.getX()
+                    && mouseX < primarySearchBox.getX() + primarySearchBox.getWidth()
+                    && mouseY >= primarySearchBox.getY()
+                    && mouseY < primarySearchBox.getY() + primarySearchBox.getHeight();
+            if (insideSearch) {
+                primarySearchBox.setValue("");
+                primarySearchBox.setFocused(true);
+                this.setFocused(primarySearchBox);
+                return true;
+            }
+        }
+        if (this.getFocused() instanceof EditBox box) {
+            boolean insideBox = mouseX >= box.getX()
+                    && mouseX < box.getX() + box.getWidth()
+                    && mouseY >= box.getY()
+                    && mouseY < box.getY() + box.getHeight();
+            if (!insideBox) {
+                box.setFocused(false);
+                this.setFocused(null);
+            }
+        }
         if (button == 0 && hasScrollbar() && isOverScrollbar(mouseX, mouseY)) {
             draggingScrollbar = true;
             updateScrollbarFromMouse(mouseY);

@@ -135,6 +135,17 @@ public final class RevelNeoForgeClient {
             }
         });
 
+        RevelClientBridge.setClientRegistryAccess(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null) {
+                return mc.level.registryAccess();
+            }
+            if (mc.getConnection() != null) {
+                return mc.getConnection().registryAccess();
+            }
+            return null;
+        });
+
         NeoForgeClientService.installClientHandlers(
                 id -> {
                     KeyMapping km = REGISTERED_KEYS.get(id);

@@ -19,13 +19,21 @@ import com.reveltechnologies.revel_lib.api.item.ItemRarity;
 import com.reveltechnologies.revel_lib.api.item.ItemStackData;
 import com.reveltechnologies.revel_lib.api.item.StatusEffectSpec;
 import com.reveltechnologies.revel_lib.api.item.UseAnimation;
+import com.mojang.serialization.DataResult;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffect;
@@ -42,12 +50,17 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.common.util.DeferredSoundType;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public final class NeoForgeTypeConverters {
+    public static final String COMPONENTS_SNBT_KEY = "__revel_components_snbt";
+
     private NeoForgeTypeConverters() {
     }
 
@@ -243,35 +256,37 @@ public final class NeoForgeTypeConverters {
             return tag;
         }
         for (Map.Entry<String, Object> entry : data.asMap().entrySet()) {
-            String key = entry.getKey();
-            Object val = entry.getValue();
-            if (val instanceof Integer i) {
-                tag.putInt(key, i);
-            } else if (val instanceof Long l) {
-                tag.putLong(key, l);
-            } else if (val instanceof Float f) {
-                tag.putFloat(key, f);
-            } else if (val instanceof Double d) {
-                tag.putDouble(key, d);
-            } else if (val instanceof Boolean b) {
-                tag.putBoolean(key, b);
-            } else if (val instanceof String s) {
-                tag.putString(key, s);
-            } else if (val instanceof DataTag nested) {
-                tag.put(key, toCompoundTag(nested));
-            } else if (val instanceof List<?> list) {
-                ListTag listTag = new ListTag();
-                for (Object elem : list) {
-                    if (elem instanceof String s) {
-                        listTag.add(StringTag.valueOf(s));
-                    } else if (elem instanceof DataTag dt) {
-                        listTag.add(toCompoundTag(dt));
-                    }
-                }
-                tag.put(key, listTag);
-            }
+            putDataTagEntry(tag, entry.getKey(), entry.getValue());
         }
         return tag;
+    }
+
+    private static void putDataTagEntry(CompoundTag tag, String key, Object val) {
+        if (val instanceof Integer i) {
+            tag.putInt(key, i);
+        } else if (val instanceof Long l) {
+            tag.putLong(key, l);
+        } else if (val instanceof Float f) {
+            tag.putFloat(key, f);
+        } else if (val instanceof Double d) {
+            tag.putDouble(key, d);
+        } else if (val instanceof Boolean b) {
+            tag.putBoolean(key, b);
+        } else if (val instanceof String s) {
+            tag.putString(key, s);
+        } else if (val instanceof DataTag nested) {
+            tag.put(key, toCompoundTag(nested));
+        } else if (val instanceof List<?> list) {
+            ListTag listTag = new ListTag();
+            for (Object elem : list) {
+                if (elem instanceof String s) {
+                    listTag.add(StringTag.valueOf(s));
+                } else if (elem instanceof DataTag dt) {
+                    listTag.add(toCompoundTag(dt));
+                }
+            }
+            tag.put(key, listTag);
+        }
     }
 
     public static DataTag fromCompoundTag(CompoundTag tag) {
@@ -313,17 +328,81 @@ public final class NeoForgeTypeConverters {
         return data;
     }
 
+    public static HolderLookup.Provider resolveRegistryAccess() {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (server != null) {
+            return server.registryAccess();
+        }
+        HolderLookup.Provider clientAccess = RevelClientBridge.getClientRegistryAccess();
+        if (clientAccess != null) {
+            return clientAccess;
+        }
+        return RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+    }
+
+    private static String toCanonicalSnbt(Tag tag) {
+        if (tag == null) {
+            return "";
+        }
+        if (tag instanceof CompoundTag ct) {
+            List<String> keys = new ArrayList<>(ct.getAllKeys());
+            Collections.sort(keys);
+            StringBuilder sb = new StringBuilder("{");
+            for (int i = 0; i < keys.size(); i++) {
+                if (i > 0) {
+                    sb.append(',');
+                }
+                String k = keys.get(i);
+                sb.append(StringTag.quoteAndEscape(k)).append(':').append(toCanonicalSnbt(ct.get(k)));
+            }
+            sb.append('}');
+            return sb.toString();
+        }
+        if (tag instanceof ListTag lt) {
+            StringBuilder sb = new StringBuilder("[");
+            for (int i = 0; i < lt.size(); i++) {
+                if (i > 0) {
+                    sb.append(',');
+                }
+                sb.append(toCanonicalSnbt(lt.get(i)));
+            }
+            sb.append(']');
+            return sb.toString();
+        }
+        return tag.getAsString();
+    }
+
     public static ItemStackData fromItemStack(ItemStack stack) {
+        return fromItemStack(stack, resolveRegistryAccess());
+    }
+
+    public static ItemStackData fromItemStack(ItemStack stack, HolderLookup.Provider registries) {
         if (stack == null || stack.isEmpty()) {
             return ItemStackData.EMPTY;
         }
         ResourceId id = fromResourceLocation(BuiltInRegistries.ITEM.getKey(stack.getItem()));
         CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
         DataTag data = customData != null ? fromCompoundTag(customData.copyTag()) : new DataTag();
+        data.remove(COMPONENTS_SNBT_KEY);
+
+        DataComponentPatch patch = stack.getComponentsPatch();
+        if (!patch.isEmpty()) {
+            HolderLookup.Provider lookup = registries != null ? registries : resolveRegistryAccess();
+            DataResult<Tag> encoded = DataComponentPatch.CODEC.encodeStart(RegistryOps.create(NbtOps.INSTANCE, lookup), patch);
+            encoded.result().ifPresent(tag -> {
+                if (tag instanceof CompoundTag ct && !ct.isEmpty()) {
+                    data.putString(COMPONENTS_SNBT_KEY, toCanonicalSnbt(ct));
+                }
+            });
+        }
         return new ItemStackData(id, stack.getCount(), data);
     }
 
     public static ItemStack toItemStack(ItemStackData data) {
+        return toItemStack(data, resolveRegistryAccess());
+    }
+
+    public static ItemStack toItemStack(ItemStackData data, HolderLookup.Provider registries) {
         if (data == null || data.isEmpty()) {
             return ItemStack.EMPTY;
         }
@@ -332,8 +411,52 @@ public final class NeoForgeTypeConverters {
             return ItemStack.EMPTY;
         }
         ItemStack stack = new ItemStack(item, data.count());
-        if (data.data() != null && !data.data().isEmpty()) {
-            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(toCompoundTag(data.data())));
+        DataTag topLevel = (data.data() != null && !data.data().isEmpty()) ? data.data().copy() : new DataTag();
+        String snbt = topLevel.contains(COMPONENTS_SNBT_KEY) ? topLevel.getString(COMPONENTS_SNBT_KEY, "") : "";
+        topLevel.remove(COMPONENTS_SNBT_KEY);
+
+        boolean patchApplied = false;
+        if (!snbt.isEmpty()) {
+            try {
+                CompoundTag parsed = TagParser.parseTag(snbt);
+                HolderLookup.Provider lookup = registries != null ? registries : resolveRegistryAccess();
+                var decoded = DataComponentPatch.CODEC.parse(RegistryOps.create(NbtOps.INSTANCE, lookup), parsed).result();
+                if (decoded.isPresent()) {
+                    stack.applyComponents(decoded.get());
+                    patchApplied = true;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        if (!patchApplied) {
+            if (!topLevel.isEmpty()) {
+                stack.set(DataComponents.CUSTOM_DATA, CustomData.of(toCompoundTag(topLevel)));
+            }
+        } else {
+            CustomData existingCd = stack.get(DataComponents.CUSTOM_DATA);
+            DataTag existingTop = existingCd != null ? fromCompoundTag(existingCd.copyTag()) : new DataTag();
+            existingTop.remove(COMPONENTS_SNBT_KEY);
+            if (!Objects.equals(existingTop, topLevel)) {
+                if (topLevel.isEmpty()) {
+                    stack.remove(DataComponents.CUSTOM_DATA);
+                } else {
+                    CompoundTag merged = existingCd != null ? existingCd.copyTag() : new CompoundTag();
+                    for (String oldKey : existingTop.keys()) {
+                        if (!topLevel.contains(oldKey)) {
+                            merged.remove(oldKey);
+                        }
+                    }
+                    Map<String, Object> existingMap = existingTop.asMap();
+                    for (Map.Entry<String, Object> entry : topLevel.asMap().entrySet()) {
+                        String key = entry.getKey();
+                        if (!Objects.equals(existingMap.get(key), entry.getValue())) {
+                            putDataTagEntry(merged, key, entry.getValue());
+                        }
+                    }
+                    stack.set(DataComponents.CUSTOM_DATA, CustomData.of(merged));
+                }
+            }
         }
         return stack;
     }

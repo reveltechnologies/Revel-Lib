@@ -4,7 +4,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 public final class ConfigSpec {
@@ -23,10 +25,12 @@ public final class ConfigSpec {
 
     private final ConfigSide side;
     private final List<Entry> entries;
+    private final Map<String, String> sectionComments;
 
-    private ConfigSpec(ConfigSide side, List<Entry> entries) {
+    private ConfigSpec(ConfigSide side, List<Entry> entries, Map<String, String> sectionComments) {
         this.side = Objects.requireNonNull(side, "side");
         this.entries = Collections.unmodifiableList(new ArrayList<>(entries));
+        this.sectionComments = Collections.unmodifiableMap(new LinkedHashMap<>(sectionComments));
     }
 
     public ConfigSide side() {
@@ -37,6 +41,14 @@ public final class ConfigSpec {
         return entries;
     }
 
+    public Map<String, String> sectionComments() {
+        return sectionComments;
+    }
+
+    public String sectionComment(String section) {
+        return sectionComments.get(section);
+    }
+
     public static Builder builder(ConfigSide side) {
         return new Builder(side);
     }
@@ -45,6 +57,7 @@ public final class ConfigSpec {
         private final ConfigSide side;
         private final Deque<String> sectionStack = new ArrayDeque<>();
         private final List<Entry> entries = new ArrayList<>();
+        private final Map<String, String> sectionComments = new LinkedHashMap<>();
         private String pendingComment;
 
         public Builder(ConfigSide side) {
@@ -53,7 +66,14 @@ public final class ConfigSpec {
 
         public Builder push(String section) {
             sectionStack.addLast(Objects.requireNonNull(section, "section"));
+            if (pendingComment != null) {
+                sectionComments.put(String.join(".", sectionStack), consumeComment());
+            }
             return this;
+        }
+
+        public Builder push(String section, String comment) {
+            return comment(comment).push(section);
         }
 
         public Builder pop() {
@@ -97,7 +117,7 @@ public final class ConfigSpec {
         }
 
         public ConfigSpec build() {
-            return new ConfigSpec(side, entries);
+            return new ConfigSpec(side, entries, sectionComments);
         }
 
         private String fullPath(String key) {

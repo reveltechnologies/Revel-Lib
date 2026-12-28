@@ -5,13 +5,17 @@ All notable changes to this project will be documented in this file.
 ## [1.0.1.2] - 2026-12-27
 
 ### Added
-- **Mods-Menu Config Screen**: Added automatic `RevelConfigScreen` registration via `IConfigScreenFactory` for every mod registering a Revel Lib `ConfigSpec` (supports booleans, enums, numbers, strings, tooltips, Reset Defaults, and saving). Categorizes entries into `Client`, `Common`, and `Server` tabs, restricting `Server` configs to singleplayer worlds and disabling `Common` editing while connected to multiplayer servers.
-- **Large Stacked Slot Support & QoL Controls**: Allowed container slots backed by `ItemInventory` with `getMaxStackSize > 64` to hold combined counts above 64, with Left-click taking `1`, Right-click taking half a standard stack, Middle-click (`CLONE`) taking a full stack (`64`) to cursor, Shift+Left-Click performing vanilla instant stack transfer to the player inventory, Shift+Double-Click taking/depositing all matching items, Shift+Drag multi-moving across slots, and `Ctrl+Q` dropping at most one standard stack.
-- **JEI / EMI Search Synchronization**: Added reflective `RecipeViewerCompat` integration in `RevelContainerScreen` supporting all 4 sync modes (`both`, `from JEI/EMI`, `to JEI/EMI`, `none`) via `DataTag` key `"jeiSync"`.
-- **Translatable Action-Bar Messages**: Added `"key:"`-prefixed translation key support rendered in red in `NeoForgePlayerAccess.sendActionBar`.
+- **Mods-Menu Config Screen**: Added automatic `RevelConfigScreen` registration via `IConfigScreenFactory` for mods registering a Revel Lib `ConfigSpec` that do not already define their own config screen (supports booleans, enums, numbers, strings, tooltips, Reset Defaults, and saving). Categorizes entries into `Client`, `Common`, and `Server` tabs, restricting `Server` configs to singleplayer worlds and disabling `Common` editing while connected to multiplayer servers.
+- **Large Stacked Slot Support & Opt-In Container UI Controls**: Allowed container slots backed by `ItemInventory` with `getMaxStackSize > 64` to hold combined counts above 64, safely taking half a standard stack on right-click, up to one standard stack to cursor on middle-click (`CLONE`), and dropping one standard stack on `Ctrl+Q`. Added generic opt-in `DataTag` sync keys for custom containers while keeping default vanilla behavior for existing mods:
+  - `revel_single_item_take`: left-click takes `1`, middle-click takes a full stack.
+  - `revel_slot_bounce`: plays a subtle click bounce animation on machine slots.
+  - `revel_scrollbar_x` / `y` / `w` / `h` / `revel_scrollbar_action`: enables mouse scrollbar hit-testing and dragging for the given bounds.
+  - `revel_count_font_texture` (plus UV/step/height/suffix parameters): renders compact counts (`K`/`M`/`B`) using a custom bitmap font texture.
+  - `revel_recipe_viewer_sync`: enables reflective JEI/EMI search synchronization (fallback `jeiSync`) across all 4 sync modes (`both`, `from viewer`, `to viewer`, `none`).
+- **Color & Translation Prefixes**: Added generic color prefixes (`white:`, `gray:`, `dark_gray:`, `red:`, `gold:`, `green:`) usable before `"key:"` translation keys or literal text in `ButtonWidget` tooltips and `NeoForgePlayerAccess.sendActionBar`.
 
 ### Changed
-- **Dynamic Scrollbar Geometry**: Scaled scrollbar hit-test and drag range with `imageHeight` so shorter container screens (such as 4-row vaults) scroll accurately.
+- **Backwards-Compatible Default Behavior**: Existing Revel Lib mods keep vanilla left-click slot behavior, default item count rendering, and their own `IConfigScreenFactory` if registered.
 
 ### Fixed
 - **In-Place Stack Merge Data Loss**: Added a live `ItemStack[]` cache with dirty writeback in `RevelInventoryContainer.setChanged()` so vanilla `safeInsert`/`moveItemStackTo` in-place mutations are persisted back to `ItemInventory` instead of disappearing when stacking above `64`.
@@ -23,7 +27,7 @@ All notable changes to this project will be documented in this file.
 - **`ButtonWidget` Tooltips**: Added optional `tooltip` field and `withTooltip(String)` helper with multi-line and `"key:"` translation key support; empty-label buttons render as transparent icon hit-targets with hover highlight.
 - **Custom Screen Inventory & Scrolling**: Added `ScreenHandler.onMouseScroll(WorldAccess, BlockPos, double)` and `ScreenHandler.getInventory(WorldAccess, BlockPos)` default hooks so screens can bind interactive slots to non-`RevelBlockEntity` blocks.
 - **Translatable Labels**: Added `"key:"` translation key prefix support in `LabelWidget` rendering (`Component.translatable(...)`).
-- **Create Stock Keeper Visuals & QoL**: Added Create pixel count font rendering (`0123456789.KMB`), 180 ms slot click bounce animation, single-item left-click take on Create-styled container slots, mouse scrollbar drag handling, and Shift+drag quick-move across slots.
+- **Container Visuals & QoL**: Added compact bitmap count font rendering, click bounce animation, optional single-item left-click take, mouse scrollbar drag handling, and Shift+drag quick-move across slots.
 - **Author Metadata**: Added `Revel Technologies` to `build.gradle` POM developers and `neoforge.mods.toml`.
 
 ### Changed

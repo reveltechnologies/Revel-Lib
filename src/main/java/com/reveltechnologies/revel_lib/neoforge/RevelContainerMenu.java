@@ -189,7 +189,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                             return;
                         }
                     }
-                } else if (clickType == ClickType.QUICK_MOVE && button == 0) {
+                } else if (clickType == ClickType.CLONE) {
                     int maxStd = slotStack.getMaxStackSize();
                     if (carried.isEmpty()) {
                         ItemStack taken = slot.remove(Math.min(maxStd, slotStack.getCount()));

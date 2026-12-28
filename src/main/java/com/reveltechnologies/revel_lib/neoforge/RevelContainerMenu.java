@@ -112,6 +112,9 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             if (!level.isClientSide() || data.isEmpty()) {
                 data = new DataTag();
                 handler.writeSyncData(worldAccess, apiPos, data);
+            } else {
+                // Merge client-only visual/layout keys on top of the server's authoritative state
+                handler.writeSyncData(worldAccess, apiPos, data);
             }
             this.latestSyncData = data;
             this.lastSentSyncData = data.copy();
@@ -203,9 +206,13 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         if (data == null) {
             return;
         }
-        this.latestSyncData = data.copy();
-        ScreenSettings rebuilt = rebuildSettingsFor(data);
-        this.playerInvActive = !data.getBoolean("revel_hide_player_inv", false);
+        DataTag merged = data.copy();
+        if (level.isClientSide() && !entityScreen && handler != null) {
+            handler.writeSyncData(new NeoForgeWorldAccess(level), NeoForgeTypeConverters.fromBlockPos(pos), merged);
+        }
+        this.latestSyncData = merged;
+        ScreenSettings rebuilt = rebuildSettingsFor(merged);
+        this.playerInvActive = !merged.getBoolean("revel_hide_player_inv", false);
         Map<String, SlotWidget> byId = new LinkedHashMap<>();
         for (UiWidget w : rebuilt.widgets()) {
             if (w instanceof SlotWidget sw) {
@@ -466,7 +473,12 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                     if (!taken.isEmpty()) {
                         this.setCarried(taken);
                         slot.onTake(player, taken);
+                        if (revelContainer != null) {
+                            revelContainer.refreshAllSlots();
+                        }
                         slot.setChanged();
+                        this.broadcastChanges();
+                        this.syncNow();
                         return;
                     }
                 }

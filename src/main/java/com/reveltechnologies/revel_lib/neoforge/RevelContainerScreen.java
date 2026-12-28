@@ -108,15 +108,20 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof RevelContainerScreen rcs && rcs.menu.containerId == containerId && data != null) {
             rcs.menu.applySyncedData(data);
-            rcs.lastSyncData = data.copy();
-            int customInvY = data.getInt("revel_player_inv_y", -1);
-            int customInvLabelY = data.getInt("revel_inv_label_y", -1);
+            DataTag merged = rcs.menu.latestSyncData() != null ? rcs.menu.latestSyncData().copy() : data.copy();
+            rcs.lastSyncData = merged;
+            int customInvX = merged.getInt("revel_player_inv_x", -1);
+            int customInvY = merged.getInt("revel_player_inv_y", -1);
+            int customInvLabelY = merged.getInt("revel_inv_label_y", -1);
+            if (customInvX >= 0) {
+                rcs.inventoryLabelX = customInvX;
+            }
             if (customInvLabelY >= 0) {
                 rcs.inventoryLabelY = customInvLabelY;
             } else if (customInvY >= 0) {
                 rcs.inventoryLabelY = customInvY - 11;
             }
-            rcs.current = rcs.menu.rebuildSettingsFor(data);
+            rcs.current = rcs.menu.rebuildSettingsFor(merged);
             if (!rcs.draggingSlider && !(rcs.getFocused() instanceof EditBox)) {
                 rcs.rebuildInteractiveWidgets();
             }
@@ -166,7 +171,7 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         if (handler == null) {
             return menu.settings();
         }
-        DataTag data = new DataTag();
+        DataTag data = lastSyncData != null ? lastSyncData.copy() : new DataTag();
         handler.writeSyncData(world, apiPos, data);
         this.lastSyncData = data;
         return handler.buildScreen(world, apiPos, data);
@@ -697,9 +702,11 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
 
         if (current.showPlayerInventory() && has3DSlots) {
             int customInvX = lastSyncData.getInt("revel_player_inv_x", -1);
+            int customInvY = lastSyncData.getInt("revel_player_inv_y", -1);
+            int customHotbarY = lastSyncData.getInt("revel_hotbar_y", -1);
             int invX = customInvX >= 0 ? customInvX : Math.max(8, (this.imageWidth - 176) / 2 + 8);
-            int invY = this.imageHeight - 82;
-            int hotbarY = this.imageHeight - 24;
+            int invY = customInvY >= 0 ? customInvY : this.imageHeight - 82;
+            int hotbarY = customHotbarY >= 0 ? customHotbarY : this.imageHeight - 24;
             for (int row = 0; row < 3; row++) {
                 for (int col = 0; col < 9; col++) {
                     draw3DSlot(graphics, left + invX + col * 18, top + invY + row * 18, dark3DSlots);

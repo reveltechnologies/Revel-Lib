@@ -11,38 +11,89 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Native Minecraft config screen automatically registered in NeoForge's Mods menu
  * for every mod that registers a Revel Lib {@link ConfigSpec}.
+ * Categorizes options by {@link ConfigSide} (Client / Common / Server) and prevents
+ * Server configs from being opened on the main menu or in multiplayer.
  */
 public class RevelConfigScreen extends Screen {
     private final Screen parent;
     private final String modId;
+    private final String displayName;
+    private final ConfigSide selectedSide;
     private final List<ConfigSpec> visibleSpecs = new ArrayList<>();
     private final Map<ConfigSpec.Entry, EditBox> textInputs = new LinkedHashMap<>();
 
     public RevelConfigScreen(Screen parent, String modId, String displayName) {
-        super(Component.literal(displayName + " Config"));
-        this.parent = parent;
-        this.modId = modId;
+        this(parent, modId, displayName, null);
     }
 
-    private List<ConfigSpec> resolveVisibleSpecs() {
-        List<ConfigSpec> specs = new ArrayList<>();
-        boolean allowServer = this.minecraft == null
-                || this.minecraft.level == null
-                || this.minecraft.hasSingleplayerServer();
+    public RevelConfigScreen(Screen parent, String modId, String displayName, ConfigSide selectedSide) {
+        super(Component.literal(selectedSide == null
+                ? displayName + " Config"
+                : displayName + " - " + sideLabel(selectedSide) + " Config"));
+        this.parent = parent;
+        this.modId = modId;
+        this.displayName = displayName;
+        this.selectedSide = selectedSide;
+    }
+
+    private static String sideLabel(ConfigSide side) {
+        return switch (side) {
+            case CLIENT -> "Client";
+            case COMMON -> "Common";
+            case SERVER -> "Server";
+        };
+    }
+
+    private Set<ConfigSide> getRegisteredSides() {
+        Set<ConfigSide> sides = EnumSet.noneOf(ConfigSide.class);
         for (ConfigSpec spec : NeoForgeConfigService.getSpecs(modId)) {
-            if (spec.side() != ConfigSide.SERVER || allowServer) {
-                specs.add(spec);
-            }
+            sides.add(spec.side());
         }
-        return specs;
+        return sides;
+    }
+
+    private boolean isInWorld() {
+        return this.minecraft != null && this.minecraft.level != null;
+    }
+
+    private boolean isSingleplayerWorld() {
+        return isInWorld() && this.minecraft.hasSingleplayerServer();
+    }
+
+    private boolean canEditSide(ConfigSide side) {
+        return switch (side) {
+            case CLIENT -> true;
+            case COMMON -> !isInWorld() || isSingleplayerWorld();
+            case SERVER -> isSingleplayerWorld();
+        };
+    }
+
+    private String disabledReason(ConfigSide side) {
+        return switch (side) {
+            case CLIENT -> null;
+            case COMMON -> (isInWorld() && !isSingleplayerWorld())
+                    ? "Common config cannot be edited on a multiplayer server."
+                    : null;
+            case SERVER -> {
+                if (!isInWorld()) {
+                    yield "Server config can only be edited while in a singleplayer world.";
+                }
+                if (!isSingleplayerWorld()) {
+                    yield "Server config cannot be edited on a multiplayer server.";
+                }
+                yield null;
+            }
+        };
     }
 
     @Override
@@ -50,10 +101,65 @@ public class RevelConfigScreen extends Screen {
         super.init();
         this.clearWidgets();
         this.visibleSpecs.clear();
-        this.visibleSpecs.addAll(resolveVisibleSpecs());
         this.textInputs.clear();
 
         int centerX = this.width / 2;
+        int footerY = this.height - 28;
+
+        // If no side is selected yet, show category picker (unless only one editable side exists)
+        if (this.selectedSide == null) {
+            Set<ConfigSide> sides = getRegisteredSides();
+            if (sides.size() == 1) {
+                ConfigSide onlySide = sides.iterator().next();
+                if (canEditSide(onlySide)) {
+                    initSideEditor(onlySide, centerX, footerY);
+                    return;
+                }
+            }
+            int y = this.height / 2 - (sides.size() * 26) / 2;
+            for (ConfigSide side : List.of(ConfigSide.CLIENT, ConfigSide.COMMON, ConfigSide.SERVER)) {
+                if (!sides.contains(side)) {
+                    continue;
+                }
+                boolean allowed = canEditSide(side);
+                String reason = disabledReason(side);
+                Button btn = Button.builder(
+                        Component.literal(sideLabel(side) + " Config"),
+                        b -> {
+                            if (this.minecraft != null) {
+                                this.minecraft.setScreen(new RevelConfigScreen(this, modId, displayName, side));
+                            }
+                        }
+                ).bounds(centerX - 100, y, 200, 20).build();
+                btn.active = allowed;
+                if (reason != null) {
+                    btn.setTooltip(Tooltip.create(Component.literal(reason)));
+                }
+                this.addRenderableWidget(btn);
+                y += 26;
+            }
+            this.addRenderableWidget(Button.builder(Component.literal("Done"), btn -> this.onClose())
+                    .bounds(centerX - 100, footerY, 200, 20).build());
+            return;
+        }
+
+        // Guard against editing a restricted side if somehow opened directly
+        if (!canEditSide(this.selectedSide)) {
+            this.addRenderableWidget(Button.builder(Component.literal("Back"), btn -> this.onClose())
+                    .bounds(centerX - 100, footerY, 200, 20).build());
+            return;
+        }
+
+        initSideEditor(this.selectedSide, centerX, footerY);
+    }
+
+    private void initSideEditor(ConfigSide side, int centerX, int footerY) {
+        for (ConfigSpec spec : NeoForgeConfigService.getSpecs(modId)) {
+            if (spec.side() == side) {
+                this.visibleSpecs.add(spec);
+            }
+        }
+
         int y = 40;
         int rowWidth = 220;
 
@@ -107,7 +213,6 @@ public class RevelConfigScreen extends Screen {
             }
         }
 
-        int footerY = this.height - 28;
         this.addRenderableWidget(Button.builder(Component.literal("Reset Defaults"), btn -> {
             for (ConfigSpec spec : visibleSpecs) {
                 for (ConfigSpec.Entry entry : spec.entries()) {
@@ -207,6 +312,12 @@ public class RevelConfigScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawCenteredString(this.font, this.title, this.width / 2, 16, 0xFFFFFF);
+        if (this.selectedSide != null && !canEditSide(this.selectedSide)) {
+            String reason = disabledReason(this.selectedSide);
+            if (reason != null) {
+                graphics.drawCenteredString(this.font, reason, this.width / 2, this.height / 2, 0xAAAAAA);
+            }
+        }
     }
 
     @Override

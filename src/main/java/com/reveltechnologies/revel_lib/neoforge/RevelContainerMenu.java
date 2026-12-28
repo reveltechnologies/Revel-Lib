@@ -54,6 +54,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
     private final List<PlayerControlledSlot> playerSlots = new ArrayList<>();
     private boolean playerInvActive = true;
     private int syncTickCounter;
+    private ItemStack lastQuickMovedStack = ItemStack.EMPTY;
 
     public RevelContainerMenu(int containerId, Inventory playerInv, RegistryFriendlyByteBuf buf) {
         this(containerId, playerInv, buf.readBoolean(),
@@ -373,6 +374,45 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             Slot slot = this.slots.get(slotId);
             ItemStack carried = this.getCarried();
             ItemStack slotStack = slot.getItem();
+            boolean isOversized = !slotStack.isEmpty() && slotStack.getCount() > slotStack.getMaxStackSize();
+            if (clickType == ClickType.QUICK_CRAFT && usesDirectDeposit()) {
+                return;
+            }
+            if (clickType == ClickType.SWAP && (usesDirectDeposit() || isOversized)) {
+                if (level.isClientSide()) {
+                    return;
+                }
+                int invSlot = (button == 40) ? Inventory.SLOT_OFFHAND : ((button >= 0 && button < 9) ? button : -1);
+                if (invSlot < 0) {
+                    return;
+                }
+                ItemStack swapStack = player.getInventory().getItem(invSlot);
+                if (swapStack.isEmpty()) {
+                    if (!slotStack.isEmpty() && slot.mayPickup(player)) {
+                        int take = Math.min(slotStack.getMaxStackSize(), slotStack.getCount());
+                        ItemStack taken = slot.remove(take);
+                        if (!taken.isEmpty()) {
+                            player.getInventory().setItem(invSlot, taken);
+                            slot.onTake(player, taken);
+                            slot.setChanged();
+                            this.broadcastChanges();
+                            this.syncNow();
+                        }
+                    }
+                } else if (usesDirectDeposit()) {
+                    ItemStackData rem = apiInv.insertDirect(NeoForgeTypeConverters.fromItemStack(swapStack, level.registryAccess()), false);
+                    if (rem != null) {
+                        player.getInventory().setItem(invSlot, NeoForgeTypeConverters.toItemStack(rem, level.registryAccess()));
+                        if (revelContainer != null) {
+                            revelContainer.refreshAllSlots();
+                        }
+                        slot.setChanged();
+                        this.broadcastChanges();
+                        this.syncNow();
+                    }
+                }
+                return;
+            }
             if (!carried.isEmpty() && usesDirectDeposit() && clickType == ClickType.PICKUP && (button == 0 || button == 1)) {
                 if (level.isClientSide()) {
                     return;
@@ -432,7 +472,6 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                 }
             }
             boolean singleItemTake = usesSingleItemTake();
-            boolean isOversized = !slotStack.isEmpty() && slotStack.getCount() > slotStack.getMaxStackSize();
             if (!slotStack.isEmpty() && slot.mayPickup(player)) {
                 if (clickType == ClickType.PICKUP) {
                     if (button == 0 && singleItemTake) {
@@ -491,7 +530,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
     }
 
     public void takeAllFromMachineSlot(Player player, int slotId) {
-        if (slotId < 0 || slotId >= machineSlotCount || this.slots.size() <= machineSlotCount) {
+        if (level.isClientSide() || slotId < 0 || slotId >= machineSlotCount || this.slots.size() <= machineSlotCount) {
             return;
         }
         int totalSlots = this.slots.size();
@@ -506,37 +545,30 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         for (int iter = 0; iter < 64 && slot.hasItem() && slot.mayPickup(player); iter++) {
             ItemStack stackInSlot = slot.getItem();
             int moveAmt = Math.min(stackInSlot.getMaxStackSize(), stackInSlot.getCount());
-            ItemStack toMove = slot.remove(moveAmt);
-            if (toMove.isEmpty()) {
-                break;
-            }
-            int before = toMove.getCount();
+            ItemStack toMove = stackInSlot.copyWithCount(moveAmt);
             this.moveItemStackTo(toMove, machineSlotCount, totalSlots, true);
-            if (!toMove.isEmpty()) {
-                ItemStack cur = slot.getItem();
-                if (cur.isEmpty()) {
-                    slot.set(toMove);
-                } else {
-                    cur.grow(toMove.getCount());
-                    slot.set(cur);
-                }
+            int actuallyMoved = moveAmt - toMove.getCount();
+            if (actuallyMoved <= 0) {
                 break;
             }
-            if (before == toMove.getCount()) {
-                break;
-            }
+            ItemStack removed = slot.remove(actuallyMoved);
+            slot.onTake(player, removed);
         }
         slot.setChanged();
         this.broadcastChanges();
+        this.syncNow();
     }
 
     public void depositAllMatchingFromPlayer(Player player, int clickedSlotId) {
-        if (machineSlotCount <= 0 || clickedSlotId < machineSlotCount || clickedSlotId >= this.slots.size()) {
+        if (level.isClientSide() || machineSlotCount <= 0 || clickedSlotId < machineSlotCount || clickedSlotId >= this.slots.size()) {
             return;
         }
         ItemStack template = this.slots.get(clickedSlotId).getItem();
         if (template.isEmpty()) {
             template = this.getCarried();
+        }
+        if (template.isEmpty()) {
+            template = this.lastQuickMovedStack;
         }
         if (template.isEmpty()) {
             return;
@@ -549,6 +581,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             }
         }
         this.broadcastChanges();
+        this.syncNow();
     }
 
     public void depositMatchingFromPlayer(Player player) {
@@ -601,28 +634,24 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             result = stackInSlot.copy();
             int totalSlots = this.slots.size();
             if (index < machineSlotCount) {
-                if (stackInSlot.getCount() > stackInSlot.getMaxStackSize()) {
-                    int moveAmt = stackInSlot.getMaxStackSize();
-                    ItemStack toMove = slot.remove(moveAmt);
-                    ItemStack movedCopy = toMove.copy();
-                    if (totalSlots > machineSlotCount) {
-                        this.moveItemStackTo(toMove, machineSlotCount, totalSlots, true);
-                    }
-                    if (!toMove.isEmpty()) {
-                        ItemStack cur = slot.getItem();
-                        if (cur.isEmpty()) {
-                            slot.set(toMove);
-                        } else {
-                            cur.grow(toMove.getCount());
-                            slot.set(cur);
-                        }
-                    }
-                    return movedCopy.getCount() == toMove.getCount() ? ItemStack.EMPTY : movedCopy;
-                }
-                if (totalSlots > machineSlotCount && !this.moveItemStackTo(stackInSlot, machineSlotCount, totalSlots, true)) {
+                if (!slot.mayPickup(player)) {
                     return ItemStack.EMPTY;
                 }
+                int moveAmt = Math.min(stackInSlot.getMaxStackSize(), stackInSlot.getCount());
+                ItemStack toMove = stackInSlot.copyWithCount(moveAmt);
+                if (totalSlots > machineSlotCount) {
+                    this.moveItemStackTo(toMove, machineSlotCount, totalSlots, true);
+                }
+                int actuallyMoved = moveAmt - toMove.getCount();
+                if (actuallyMoved <= 0) {
+                    return ItemStack.EMPTY;
+                }
+                ItemStack removed = slot.remove(actuallyMoved);
+                slot.onTake(player, removed);
+                slot.setChanged();
+                return removed;
             } else if (machineSlotCount > 0) {
+                lastQuickMovedStack = result.copy();
                 if (usesDirectDeposit()) {
                     if (level.isClientSide()) {
                         return ItemStack.EMPTY;

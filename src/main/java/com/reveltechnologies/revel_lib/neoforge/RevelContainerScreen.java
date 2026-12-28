@@ -49,10 +49,6 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             ResourceLocation.withDefaultNamespace("container/furnace/burn_progress");
     private static final ResourceLocation LIT_PROGRESS_SPRITE =
             ResourceLocation.withDefaultNamespace("container/furnace/lit_progress");
-    private static final ResourceLocation CREATE_STOCK_KEEPER_TEX =
-            ResourceLocation.fromNamespaceAndPath("create", "textures/gui/stock_keeper.png");
-    private static final ResourceId CREATE_STOCK_KEEPER_ID =
-            ResourceId.of("create", "textures/gui/stock_keeper.png");
     private final ScreenHandler handler;
     private final NeoForgeWorldAccess world;
     private final BlockPos apiPos;
@@ -106,7 +102,10 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     }
 
     private int recipeViewerSyncMode() {
-        return lastSyncData != null ? lastSyncData.getInt("jeiSync", -1) : -1;
+        if (lastSyncData == null) {
+            return -1;
+        }
+        return lastSyncData.getInt("revel_recipe_viewer_sync", lastSyncData.getInt("jeiSync", -1));
     }
 
     private void sendAction(String type, String actionId, String textValue, boolean boolValue, double doubleValue) {
@@ -449,29 +448,36 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     }
 
     private boolean hasScrollbar() {
-        for (UiWidget widget : current.widgets()) {
-            if (widget instanceof TextureWidget tw && "scrollbar_thumb".equals(tw.id())) {
-                return true;
-            }
+        if (lastSyncData == null) {
+            return false;
         }
-        return false;
+        return lastSyncData.getInt("revel_scrollbar_w", 0) > 0
+                && lastSyncData.getInt("revel_scrollbar_h", 0) > 0;
     }
 
     private boolean isOverScrollbar(double mouseX, double mouseY) {
-        int trackH = Math.max(20, this.imageHeight - 174);
-        return mouseX >= this.leftPos + 194
-                && mouseX <= this.leftPos + 205
-                && mouseY >= this.topPos + 36
-                && mouseY <= this.topPos + 36 + trackH + 22;
+        int sbX = lastSyncData.getInt("revel_scrollbar_x", 0);
+        int sbY = lastSyncData.getInt("revel_scrollbar_y", 0);
+        int sbW = lastSyncData.getInt("revel_scrollbar_w", 0);
+        int sbH = lastSyncData.getInt("revel_scrollbar_h", 0);
+        if (sbW <= 0 || sbH <= 0) {
+            return false;
+        }
+        return mouseX >= this.leftPos + sbX
+                && mouseX <= this.leftPos + sbX + sbW
+                && mouseY >= this.topPos + sbY
+                && mouseY <= this.topPos + sbY + sbH;
     }
 
     private void updateScrollbarFromMouse(double mouseY) {
-        double trackH = Math.max(20.0, this.imageHeight - 174.0);
-        double ratio = Math.max(0.0, Math.min(1.0, (mouseY - (this.topPos + 46.0)) / trackH));
+        int sbY = lastSyncData.getInt("revel_scrollbar_y", 0);
+        int sbH = Math.max(1, lastSyncData.getInt("revel_scrollbar_h", 1));
+        String action = lastSyncData.getString("revel_scrollbar_action", "scrollbar");
+        double ratio = Math.max(0.0, Math.min(1.0, (mouseY - (this.topPos + sbY)) / (double) sbH));
         if (handler != null) {
-            handler.onSliderChanged(world, apiPos, "scrollbar", ratio);
+            handler.onSliderChanged(world, apiPos, action, ratio);
         }
-        sendAction("slider", "scrollbar", null, false, ratio);
+        sendAction("slider", action, null, false, ratio);
         this.current = rebuildSettings();
     }
 
@@ -503,7 +509,7 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                         animatedSlotIndex = s.index;
                         slotAnimStartMs = now;
                         if (this.minecraft != null && this.minecraft.player != null) {
-                            menu.takeAllFromVaultSlot(this.minecraft.player, s.index);
+                            menu.takeAllFromMachineSlot(this.minecraft.player, s.index);
                         }
                         sendAction("take_all", String.valueOf(s.index), null, false, 0.0);
                         return true;
@@ -567,18 +573,17 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    private boolean usesCreateStockKeeperStyle() {
-        for (UiWidget widget : current.widgets()) {
-            if (widget instanceof TextureWidget tw && CREATE_STOCK_KEEPER_ID.equals(tw.texture())) {
-                return true;
-            }
-        }
-        return false;
+    private boolean usesSlotBounce() {
+        return lastSyncData != null && lastSyncData.getBoolean("revel_slot_bounce", false);
+    }
+
+    private String countFontTexture() {
+        return lastSyncData != null ? lastSyncData.getString("revel_count_font_texture", "") : "";
     }
 
     @Override
     protected void slotClicked(Slot slot, int slotId, int mouseButton, ClickType type) {
-        if (slot != null && slot.index < menu.machineSlotCount()) {
+        if (usesSlotBounce() && slot != null && slot.index < menu.machineSlotCount()) {
             animatedSlotIndex = slot.index;
             slotAnimStartMs = Util.getMillis();
         }
@@ -587,10 +592,18 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
 
     @Override
     protected void renderSlot(GuiGraphics graphics, Slot slot) {
-        if (usesCreateStockKeeperStyle() && slot.index < menu.machineSlotCount() && slot.hasItem()) {
+        if (slot.index < menu.machineSlotCount() && slot.hasItem()) {
             ItemStack stack = slot.getItem();
+            boolean bounce = usesSlotBounce();
+            String fontTex = countFontTexture();
+            boolean hasBitmapFont = !fontTex.isEmpty();
+            boolean isOversized = stack.getCount() > 64;
+            if (!bounce && !hasBitmapFont && !isOversized) {
+                super.renderSlot(graphics, slot);
+                return;
+            }
             float scale = 1.0f;
-            if (slot.index == animatedSlotIndex) {
+            if (bounce && slot.index == animatedSlotIndex) {
                 long elapsed = Util.getMillis() - slotAnimStartMs;
                 if (elapsed < 180L) {
                     float t = elapsed / 180.0f;
@@ -615,16 +628,22 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                 graphics.renderItem(stack, slot.x, slot.y);
             }
             graphics.pose().popPose();
-            graphics.renderItemDecorations(this.font, stack, slot.x, slot.y, "");
-            if (stack.getCount() > 1) {
-                drawCreateItemCount(graphics, formatCreateCount(stack.getCount()), slot.x, slot.y);
+            if (hasBitmapFont) {
+                graphics.renderItemDecorations(this.font, stack, slot.x, slot.y, "");
+                if (stack.getCount() > 1) {
+                    drawBitmapItemCount(graphics, fontTex, formatCompactCount(stack.getCount()), slot.x, slot.y);
+                }
+            } else if (isOversized) {
+                graphics.renderItemDecorations(this.font, stack, slot.x, slot.y, formatCompactCount(stack.getCount()));
+            } else {
+                graphics.renderItemDecorations(this.font, stack, slot.x, slot.y);
             }
         } else {
             super.renderSlot(graphics, slot);
         }
     }
 
-    private static String formatCreateCount(int count) {
+    private static String formatCompactCount(int count) {
         if (count >= 1_000_000) {
             double v = count / 1_000_000.0;
             return v >= 10.0 || v == Math.floor(v) ? String.format("%.0fM", v) : String.format("%.1fM", v);
@@ -636,20 +655,22 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         return String.valueOf(count);
     }
 
-    private static int glyphU(char ch) {
+    private int bitmapGlyphU(char ch) {
         if (ch >= '0' && ch <= '9') {
-            return 48 + (ch - '0') * 6;
+            int baseU = lastSyncData.getInt("revel_count_font_u", 48);
+            int step = lastSyncData.getInt("revel_count_font_step", 6);
+            return baseU + (ch - '0') * step;
         }
         return switch (ch) {
-            case '.' -> 108;
-            case 'K' -> 112;
-            case 'M' -> 118;
-            case 'B' -> 126;
+            case '.' -> lastSyncData.getInt("revel_count_font_dot_u", -1);
+            case 'K' -> lastSyncData.getInt("revel_count_font_k_u", -1);
+            case 'M' -> lastSyncData.getInt("revel_count_font_m_u", -1);
+            case 'B' -> lastSyncData.getInt("revel_count_font_b_u", -1);
             default -> -1;
         };
     }
 
-    private static int glyphWidth(char ch) {
+    private static int bitmapGlyphWidth(char ch) {
         return switch (ch) {
             case '.' -> 3;
             case 'M' -> 7;
@@ -657,12 +678,20 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         };
     }
 
-    private static void drawCreateItemCount(GuiGraphics graphics, String text, int slotX, int slotY) {
+    private void drawBitmapItemCount(GuiGraphics graphics, String textureStr, String text, int slotX, int slotY) {
+        ResourceLocation tex = ResourceLocation.tryParse(textureStr);
+        if (tex == null) {
+            return;
+        }
+        int v = lastSyncData.getInt("revel_count_font_v", 177);
+        int h = lastSyncData.getInt("revel_count_font_h", 7);
+        int texW = lastSyncData.getInt("revel_count_font_tex_w", 256);
+        int texH = lastSyncData.getInt("revel_count_font_tex_h", 256);
         int totalWidth = 0;
         for (int i = 0; i < text.length(); i++) {
             char ch = text.charAt(i);
-            if (glyphU(ch) < 0) continue;
-            totalWidth += (i == 0 ? glyphWidth(ch) : glyphWidth(ch) - 1);
+            if (bitmapGlyphU(ch) < 0) continue;
+            totalWidth += (i == 0 ? bitmapGlyphWidth(ch) : bitmapGlyphWidth(ch) - 1);
         }
         int drawX = slotX + 17 - totalWidth;
         int drawY = slotY + 10;
@@ -670,10 +699,10 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         graphics.pose().translate(0.0f, 0.0f, 200.0f);
         for (int i = 0; i < text.length(); i++) {
             char ch = text.charAt(i);
-            int u = glyphU(ch);
+            int u = bitmapGlyphU(ch);
             if (u < 0) continue;
-            int w = glyphWidth(ch);
-            graphics.blit(CREATE_STOCK_KEEPER_TEX, drawX, drawY, u, 177, w, 7, 256, 256);
+            int w = bitmapGlyphWidth(ch);
+            graphics.blit(tex, drawX, drawY, u, v, w, h, texW, texH);
             drawX += w - 1;
         }
         graphics.pose().popPose();
@@ -694,15 +723,29 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                         List<Component> lines = new ArrayList<>(rawLines.length);
                         for (int i = 0; i < rawLines.length; i++) {
                             String raw = rawLines[i];
+                            ChatFormatting color = (i == 0) ? ChatFormatting.WHITE : ChatFormatting.GRAY;
+                            if (raw.startsWith("white:")) {
+                                color = ChatFormatting.WHITE;
+                                raw = raw.substring(6);
+                            } else if (raw.startsWith("gray:")) {
+                                color = ChatFormatting.GRAY;
+                                raw = raw.substring(5);
+                            } else if (raw.startsWith("dark_gray:")) {
+                                color = ChatFormatting.DARK_GRAY;
+                                raw = raw.substring(10);
+                            } else if (raw.startsWith("red:")) {
+                                color = ChatFormatting.RED;
+                                raw = raw.substring(4);
+                            } else if (raw.startsWith("gold:")) {
+                                color = ChatFormatting.GOLD;
+                                raw = raw.substring(5);
+                            } else if (raw.startsWith("green:")) {
+                                color = ChatFormatting.GREEN;
+                                raw = raw.substring(6);
+                            }
                             boolean isKey = raw.startsWith("key:");
                             Component comp = isKey ? Component.translatable(raw.substring(4)) : Component.literal(raw);
-                            if (i == 0) {
-                                lines.add(comp.copy().withStyle(ChatFormatting.WHITE));
-                            } else if (raw.contains("click_to_cycle")) {
-                                lines.add(comp.copy().withStyle(ChatFormatting.DARK_GRAY));
-                            } else {
-                                lines.add(comp.copy().withStyle(ChatFormatting.GRAY));
-                            }
+                            lines.add(comp.copy().withStyle(color));
                         }
                         hoveredTooltipLines = lines;
                         break;

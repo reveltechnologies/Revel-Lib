@@ -7,7 +7,6 @@ import com.reveltechnologies.revel_lib.api.item.ItemStackData;
 import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
 import com.reveltechnologies.revel_lib.api.ui.ScreenSettings;
 import com.reveltechnologies.revel_lib.api.ui.SlotWidget;
-import com.reveltechnologies.revel_lib.api.ui.TextureWidget;
 import com.reveltechnologies.revel_lib.api.ui.UiWidget;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.core.BlockPos;
@@ -31,6 +30,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
     private final Level level;
     private final ScreenHandler handler;
     private final ScreenSettings initialSettings;
+    private final DataTag initialSyncData;
     private final int machineSlotCount;
     private int syncTickCounter;
 
@@ -50,8 +50,10 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         if (handler != null) {
             DataTag data = new DataTag();
             handler.writeSyncData(worldAccess, apiPos, data);
+            this.initialSyncData = data;
             this.initialSettings = handler.buildScreen(worldAccess, apiPos, data);
         } else {
+            this.initialSyncData = new DataTag();
             this.initialSettings = ScreenSettings.builder("screen.revel_lib.empty").build();
         }
 
@@ -142,25 +144,21 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         return machineSlotCount;
     }
 
-    private boolean usesCreateStockKeeperStyle() {
-        ResourceId createStockKeeper = ResourceId.of("create", "textures/gui/stock_keeper.png");
-        for (UiWidget widget : initialSettings.widgets()) {
-            if (widget instanceof TextureWidget tw && createStockKeeper.equals(tw.texture())) {
-                return true;
-            }
-        }
-        return false;
+    private boolean usesSingleItemTake() {
+        return initialSyncData != null && initialSyncData.getBoolean("revel_single_item_take", false);
     }
 
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        if (usesCreateStockKeeperStyle() && slotId >= 0 && slotId < machineSlotCount) {
+        if (slotId >= 0 && slotId < machineSlotCount) {
             Slot slot = this.slots.get(slotId);
             ItemStack carried = this.getCarried();
             ItemStack slotStack = slot.getItem();
+            boolean singleItemTake = usesSingleItemTake();
+            boolean isOversized = !slotStack.isEmpty() && slotStack.getCount() > slotStack.getMaxStackSize();
             if (!slotStack.isEmpty() && slot.mayPickup(player)) {
                 if (clickType == ClickType.PICKUP) {
-                    if (button == 0) {
+                    if (button == 0 && singleItemTake) {
                         if (carried.isEmpty()) {
                             ItemStack taken = slot.remove(1);
                             if (!taken.isEmpty()) {
@@ -179,7 +177,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                                 return;
                             }
                         }
-                    } else if (button == 1 && carried.isEmpty() && slotStack.getCount() > slotStack.getMaxStackSize()) {
+                    } else if (button == 1 && carried.isEmpty() && isOversized) {
                         int half = Math.max(1, slotStack.getMaxStackSize() / 2);
                         ItemStack taken = slot.remove(half);
                         if (!taken.isEmpty()) {
@@ -189,7 +187,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                             return;
                         }
                     }
-                } else if (clickType == ClickType.CLONE) {
+                } else if (clickType == ClickType.CLONE && (isOversized || singleItemTake)) {
                     int maxStd = slotStack.getMaxStackSize();
                     if (carried.isEmpty()) {
                         ItemStack taken = slot.remove(Math.min(maxStd, slotStack.getCount()));
@@ -210,7 +208,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                             return;
                         }
                     }
-                } else if (clickType == ClickType.THROW && button == 1 && slotStack.getCount() > slotStack.getMaxStackSize()) {
+                } else if (clickType == ClickType.THROW && button == 1 && isOversized) {
                     ItemStack dropped = slot.remove(slotStack.getMaxStackSize());
                     if (!dropped.isEmpty()) {
                         slot.onTake(player, dropped);
@@ -224,7 +222,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         super.clicked(slotId, button, clickType, player);
     }
 
-    public void takeAllFromVaultSlot(Player player, int slotId) {
+    public void takeAllFromMachineSlot(Player player, int slotId) {
         if (slotId < 0 || slotId >= machineSlotCount || this.slots.size() <= machineSlotCount) {
             return;
         }

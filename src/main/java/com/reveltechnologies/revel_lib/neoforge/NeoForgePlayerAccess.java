@@ -129,11 +129,38 @@ public final class NeoForgePlayerAccess implements PlayerAccess {
 
     @Override
     public void sendActionBar(String text) {
-        if (text != null && text.startsWith("key:")) {
-            player.displayClientMessage(Component.translatable(text.substring(4)).withStyle(net.minecraft.ChatFormatting.RED), true);
-        } else {
-            player.displayClientMessage(Component.literal(text == null ? "" : text), true);
+        if (text == null || text.isEmpty()) {
+            player.displayClientMessage(Component.empty(), true);
+            return;
         }
+        String remaining = text;
+        net.minecraft.ChatFormatting color = null;
+        if (remaining.startsWith("red:")) {
+            color = net.minecraft.ChatFormatting.RED;
+            remaining = remaining.substring(4);
+        } else if (remaining.startsWith("green:")) {
+            color = net.minecraft.ChatFormatting.GREEN;
+            remaining = remaining.substring(6);
+        } else if (remaining.startsWith("gold:")) {
+            color = net.minecraft.ChatFormatting.GOLD;
+            remaining = remaining.substring(5);
+        } else if (remaining.startsWith("gray:")) {
+            color = net.minecraft.ChatFormatting.GRAY;
+            remaining = remaining.substring(5);
+        } else if (remaining.startsWith("dark_gray:")) {
+            color = net.minecraft.ChatFormatting.DARK_GRAY;
+            remaining = remaining.substring(10);
+        } else if (remaining.startsWith("white:")) {
+            color = net.minecraft.ChatFormatting.WHITE;
+            remaining = remaining.substring(6);
+        }
+        Component comp = remaining.startsWith("key:")
+                ? Component.translatable(remaining.substring(4))
+                : Component.literal(remaining);
+        if (color != null) {
+            comp = comp.copy().withStyle(color);
+        }
+        player.displayClientMessage(comp, true);
     }
 
     @Override

@@ -153,12 +153,14 @@ public final class RevelNeoForgeClient {
     private static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             for (String modId : NeoForgeConfigService.getRegisteredModIds()) {
-                net.neoforged.fml.ModList.get().getModContainerById(modId).ifPresent(container ->
+                net.neoforged.fml.ModList.get().getModContainerById(modId).ifPresent(container -> {
+                    if (container.getCustomExtension(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class).isEmpty()) {
                         container.registerExtensionPoint(
                                 net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
                                 (mc, parent) -> new RevelConfigScreen(parent, modId, container.getModInfo().getDisplayName())
-                        )
-                );
+                        );
+                    }
+                });
             }
 
             for (Map.Entry<ResourceId, DeferredHolder<Block, Block>> entry : NeoForgeRegistryService.getRegisteredBlocks().entrySet()) {

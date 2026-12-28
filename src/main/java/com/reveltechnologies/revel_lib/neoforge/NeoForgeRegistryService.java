@@ -472,7 +472,7 @@ public class NeoForgeRegistryService implements RegistryService {
                                 int slotIdx = Integer.parseInt(actionId);
                                 sl.players().forEach(p -> {
                                     if (p.containerMenu instanceof RevelContainerMenu rcm && rcm.pos().equals(NeoForgeTypeConverters.toBlockPos(apiPos))) {
-                                        rcm.takeAllFromVaultSlot(p, slotIdx);
+                                        rcm.takeAllFromMachineSlot(p, slotIdx);
                                     }
                                 });
                             } catch (NumberFormatException ignored) {

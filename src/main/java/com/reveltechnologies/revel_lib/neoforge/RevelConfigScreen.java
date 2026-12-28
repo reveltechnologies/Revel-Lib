@@ -27,7 +27,7 @@ import java.util.Set;
  * menu or in multiplayer.
  */
 public class RevelConfigScreen extends Screen {
-    private record RowLabel(String text, int x, int baseY, int maxWidth) {}
+    private record RowLabel(String text, int x, int baseY, int maxWidth, Tooltip tooltip) {}
 
     private final Screen parent;
     private final String modId;
@@ -332,7 +332,7 @@ public class RevelConfigScreen extends Screen {
                     box.setTooltip(tooltip);
                 }
                 this.addScrollWidget(box, y);
-                this.rowLabels.add(new RowLabel(label, rowLeft, y, rowWidth - boxWidth - 8));
+                this.rowLabels.add(new RowLabel(label, rowLeft, y, rowWidth - boxWidth - 8, tooltip));
                 textInputs.put(entry, box);
             }
             y += 24;
@@ -349,6 +349,13 @@ public class RevelConfigScreen extends Screen {
                             }
                         }
                 ).bounds(rowLeft, y, rowWidth, 20).build();
+                for (ConfigSpec spec : visibleSpecs) {
+                    String sectionComment = spec.sectionComment(section);
+                    if (sectionComment != null && !sectionComment.isBlank()) {
+                        btn.setTooltip(Tooltip.create(Component.literal(sectionComment)));
+                        break;
+                    }
+                }
                 this.addScrollWidget(btn, y);
                 y += 24;
             }
@@ -619,6 +626,11 @@ public class RevelConfigScreen extends Screen {
                 if (ly >= this.listTop - 10 && ly < this.listBottom) {
                     String clipped = this.font.plainSubstrByWidth(label.text(), label.maxWidth());
                     graphics.drawString(this.font, clipped, label.x(), ly, 0xFFE0E0E0);
+                    if (inList && label.tooltip() != null && this.minecraft != null
+                            && mouseX >= label.x() && mouseX < label.x() + label.maxWidth()
+                            && mouseY >= ly - 6 && mouseY < ly + 14) {
+                        this.setTooltipForNextRenderPass(label.tooltip().toCharSequence(this.minecraft));
+                    }
                 }
             }
             graphics.disableScissor();

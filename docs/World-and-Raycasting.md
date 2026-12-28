@@ -196,6 +196,7 @@ Interface: `com.reveltechnologies.revel_lib.api.world.PlayerAccess`
 | `sendMessage(String text)` | `void` | — | Sends a chat message to the player (`sendTranslatableMessage(key, args...)` for localized messages). |
 | `sendActionBar(String text)` | `void` | — | Displays text on the player's action bar (`sendTranslatableActionBar(key, args...)` for localized text). |
 | `openEntityScreen(ResourceId screenId, EntityAccess entity)` | `void` | No-op | Opens a registered `EntityScreenHandler` bound to `entity`. |
+| `EntityAccess.playAmbientSound()` | `void` | No-op | Plays the mob's natural ambient sound on platforms that support it. |
 | `respawnDimension()` / `respawnPosition()` | `ResourceId` / `BlockPos` | Overworld / `null` | Queries the player's bed/respawn anchor dimension and coordinates. |
 | `asEntity()` / `getVehicle()` | `EntityAccess` / `Optional<EntityAccess>` | — / `empty` | Returns the player's `EntityAccess` handle or current mounted vehicle. |
 | `addEffect(StatusEffectSpec effect)` | `void` | — | Applies a status effect to the player. |

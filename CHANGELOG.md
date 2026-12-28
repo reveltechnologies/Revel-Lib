@@ -5,12 +5,16 @@ All notable changes to this project will be documented in this file.
 ## [1.0.1.2] - 2026-12-27
 
 ### Added
-- **Mods-Menu Config Screen**: Added automatic `RevelConfigScreen` registration via `IConfigScreenFactory` for every mod registering a Revel Lib `ConfigSpec` (supports booleans, enums, numbers, strings, tooltips, Reset Defaults, and saving).
-- **Large Stacked Slot Support**: Allowed container slots backed by `ItemInventory` with `getMaxStackSize > 64` to hold combined counts above 64, safely moving at most one standard stack on Shift+click and half a standard stack on right-click.
+- **Mods-Menu Config Screen**: Added automatic `RevelConfigScreen` registration via `IConfigScreenFactory` for every mod registering a Revel Lib `ConfigSpec` (supports booleans, enums, numbers, strings, tooltips, Reset Defaults, and saving). Categorizes entries into `Client`, `Common`, and `Server` tabs, restricting `Server` configs to singleplayer worlds and disabling `Common` editing while connected to multiplayer servers.
+- **Large Stacked Slot Support & QoL Controls**: Allowed container slots backed by `ItemInventory` with `getMaxStackSize > 64` to hold combined counts above 64, with Left-click taking `1`, Right-click taking half a standard stack, Middle-click (`CLONE`) taking a full stack (`64`) to cursor, Shift+Left-Click performing vanilla instant stack transfer to the player inventory, Shift+Double-Click taking/depositing all matching items, Shift+Drag multi-moving across slots, and `Ctrl+Q` dropping at most one standard stack.
 - **JEI / EMI Search Synchronization**: Added reflective `RecipeViewerCompat` integration in `RevelContainerScreen` supporting all 4 sync modes (`both`, `from JEI/EMI`, `to JEI/EMI`, `none`) via `DataTag` key `"jeiSync"`.
+- **Translatable Action-Bar Messages**: Added `"key:"`-prefixed translation key support rendered in red in `NeoForgePlayerAccess.sendActionBar`.
 
 ### Changed
 - **Dynamic Scrollbar Geometry**: Scaled scrollbar hit-test and drag range with `imageHeight` so shorter container screens (such as 4-row vaults) scroll accurately.
+
+### Fixed
+- **In-Place Stack Merge Data Loss**: Added a live `ItemStack[]` cache with dirty writeback in `RevelInventoryContainer.setChanged()` so vanilla `safeInsert`/`moveItemStackTo` in-place mutations are persisted back to `ItemInventory` instead of disappearing when stacking above `64`.
 
 ## [1.0.1.1] - 2026-12-27
 

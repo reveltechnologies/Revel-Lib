@@ -81,6 +81,14 @@ Specifies which side/scope a `ConfigSpec` targets.
 | `CLIENT` | Client-only configuration (rendering, UI, client preferences). |
 | `SERVER` | Server-side / world configuration. |
 
+### Automatic Mods-Menu Config Screen
+
+On supported platforms (such as NeoForge via `IConfigScreenFactory`), registering any `ConfigSpec` automatically provides an in-game Mods-menu config screen categorized into `Client`, `Common`, and `Server`:
+
+- **Client**: Editable anywhere (title screen, singleplayer, multiplayer).
+- **Common**: Editable on the title screen and in singleplayer; disabled on multiplayer servers.
+- **Server**: Editable only while loaded into a singleplayer world; disabled on the title screen and on multiplayer servers.
+
 ### `ConfigService`
 
 `ConfigService.INSTANCE` is loaded via `ServiceLoader.load(ConfigService.class).findFirst()`. If no platform implementation is present, it falls back to `ConfigService.InMemoryConfigService`, which keeps reload listeners in a `ConcurrentHashMap<String, CopyOnWriteArrayList<Runnable>>` and invokes them on `reload(modId)` without reading or writing disk files.

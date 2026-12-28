@@ -129,7 +129,11 @@ public final class NeoForgePlayerAccess implements PlayerAccess {
 
     @Override
     public void sendActionBar(String text) {
-        player.displayClientMessage(Component.literal(text), true);
+        if (text != null && text.startsWith("key:")) {
+            player.displayClientMessage(Component.translatable(text.substring(4)).withStyle(net.minecraft.ChatFormatting.RED), true);
+        } else {
+            player.displayClientMessage(Component.literal(text == null ? "" : text), true);
+        }
     }
 
     @Override

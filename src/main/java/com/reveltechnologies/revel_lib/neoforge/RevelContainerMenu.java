@@ -266,23 +266,59 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         private final Level level;
         private final BlockPos pos;
         private final BlockEntity be;
+        private final ItemStack[] liveStacks;
+        private final ItemStack[] syncedSnapshots;
 
         private RevelInventoryContainer(ItemInventory inv, Level level, BlockPos pos, BlockEntity be) {
             this.inv = inv;
             this.level = level;
             this.pos = pos;
             this.be = be;
+            int size = Math.max(0, inv.getSlotCount());
+            this.liveStacks = new ItemStack[size];
+            this.syncedSnapshots = new ItemStack[size];
+            for (int i = 0; i < size; i++) {
+                this.liveStacks[i] = ItemStack.EMPTY;
+                this.syncedSnapshots[i] = ItemStack.EMPTY;
+            }
+        }
+
+        private boolean isDirty(int slot) {
+            ItemStack live = liveStacks[slot];
+            ItemStack snap = syncedSnapshots[slot];
+            if (live.getCount() != snap.getCount()) {
+                return true;
+            }
+            if (live.isEmpty() && snap.isEmpty()) {
+                return false;
+            }
+            return !ItemStack.isSameItemSameComponents(live, snap);
+        }
+
+        private void refreshSlot(int slot) {
+            ItemStack fresh = NeoForgeTypeConverters.toItemStack(inv.getStack(slot));
+            liveStacks[slot] = fresh;
+            syncedSnapshots[slot] = fresh.copy();
+        }
+
+        private void flushDirtySlots() {
+            for (int i = 0; i < liveStacks.length; i++) {
+                if (isDirty(i)) {
+                    inv.setStack(i, NeoForgeTypeConverters.fromItemStack(liveStacks[i]));
+                    refreshSlot(i);
+                }
+            }
         }
 
         @Override
         public int getContainerSize() {
-            return inv.getSlotCount();
+            return liveStacks.length;
         }
 
         @Override
         public boolean isEmpty() {
-            for (int i = 0; i < inv.getSlotCount(); i++) {
-                if (!inv.getStack(i).isEmpty()) {
+            for (int i = 0; i < liveStacks.length; i++) {
+                if (!getItem(i).isEmpty()) {
                     return false;
                 }
             }
@@ -291,16 +327,27 @@ public class RevelContainerMenu extends AbstractContainerMenu {
 
         @Override
         public ItemStack getItem(int slot) {
-            if (slot < 0 || slot >= inv.getSlotCount()) {
+            if (slot < 0 || slot >= liveStacks.length) {
                 return ItemStack.EMPTY;
             }
-            return NeoForgeTypeConverters.toItemStack(inv.getStack(slot));
+            if (!isDirty(slot)) {
+                refreshSlot(slot);
+            }
+            return liveStacks[slot];
         }
 
         @Override
         public ItemStack removeItem(int slot, int amount) {
-            ItemStack current = getItem(slot);
-            if (current.isEmpty() || amount <= 0) {
+            if (slot < 0 || slot >= liveStacks.length || amount <= 0) {
+                return ItemStack.EMPTY;
+            }
+            if (isDirty(slot)) {
+                flushDirtySlots();
+            } else {
+                refreshSlot(slot);
+            }
+            ItemStack current = liveStacks[slot];
+            if (current.isEmpty()) {
                 return ItemStack.EMPTY;
             }
             ItemStack split = current.split(amount);
@@ -310,22 +357,28 @@ public class RevelContainerMenu extends AbstractContainerMenu {
 
         @Override
         public ItemStack removeItemNoUpdate(int slot) {
-            ItemStack current = getItem(slot);
+            if (slot < 0 || slot >= liveStacks.length) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack current = getItem(slot).copy();
             inv.setStack(slot, ItemStackData.EMPTY);
+            refreshSlot(slot);
             return current;
         }
 
         @Override
         public void setItem(int slot, ItemStack stack) {
-            if (slot < 0 || slot >= inv.getSlotCount()) {
+            if (slot < 0 || slot >= liveStacks.length) {
                 return;
             }
             inv.setStack(slot, NeoForgeTypeConverters.fromItemStack(stack));
+            refreshSlot(slot);
             setChanged();
         }
 
         @Override
         public void setChanged() {
+            flushDirtySlots();
             if (be != null) {
                 be.setChanged();
             }

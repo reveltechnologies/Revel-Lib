@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.1.4] - 2026-12-28
+
+### Added
+- **Section Comments in `ConfigSpec` (`common-api`)**: Added `sectionComments()`, `sectionComment(String)`, and `Builder.push(String, String)` (plus `.comment(...).push(...)` support) so config sections can carry hover tooltips.
+- **Scrollable & Labeled `RevelConfigScreen` (`1.21.1-neoforge`)**: Replaced the fixed config list with a scissor-clipped scrollable viewport (mouse wheel and draggable `6px` scrollbar), responsive row width (`200–280px`), click protection outside viewport bounds, scroll preservation on toggle, section button tooltips, labeled `EditBox` rows with hover tooltips, and comma-separated `List<?>` editing.
+
+### Fixed
+- **Client Layout Flag Merging & 3D Slot Positioning (`1.21.1-neoforge`)**: `RevelContainerMenu` now merges client-only visual/layout keys on top of server sync data during construction and `applySyncedData`, `RevelContainerScreen.rebuildSettings` preserves server-synced metadata, `renderBg` honors custom `revel_player_inv_y` / `revel_hotbar_y` for 3D player slots, and `revel_bulk_slot_clicks` refreshes and syncs slots after taking items.
+
 ## [1.0.1.3] - 2026-12-28
 
 ### Added

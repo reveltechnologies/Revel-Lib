@@ -151,6 +151,10 @@ public class RevelBlock extends Block implements EntityBlock, SimpleWaterloggedB
 
     private static BlockBehaviour.Properties prepareProperties(BlockSettings settings) {
         PENDING_SETTINGS.set(settings);
+        return buildProperties(settings);
+    }
+
+    public static BlockBehaviour.Properties buildProperties(BlockSettings settings) {
         BlockBehaviour.Properties props = BlockBehaviour.Properties.of()
                 .strength(settings.destroyTime(), settings.explosionResistance())
                 .friction(settings.friction())
@@ -192,6 +196,10 @@ public class RevelBlock extends Block implements EntityBlock, SimpleWaterloggedB
             props.dynamicShape();
         }
         return props;
+    }
+
+    public static BlockSettings peekPendingSettings() {
+        return PENDING_SETTINGS.get();
     }
 
     public static boolean isSurfaceWire(BlockSettings s) {
@@ -674,6 +682,16 @@ public class RevelBlock extends Block implements EntityBlock, SimpleWaterloggedB
                     : ItemInteractionResult.sidedSuccess(level.isClientSide());
         }
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
+
+    @Override
+    protected void attack(BlockState state, Level level, BlockPos pos, Player player) {
+        settings.behavior().onAttack(new BlockEventContext(
+                new NeoForgeWorldAccess(level),
+                blockId,
+                NeoForgeTypeConverters.fromBlockPos(pos),
+                level.isClientSide()
+        ));
     }
 
     @Override

@@ -4,6 +4,8 @@ import com.reveltechnologies.revel_lib.api.BlockPos;
 import com.reveltechnologies.revel_lib.api.data.DataTag;
 import com.reveltechnologies.revel_lib.api.network.NetworkService;
 import com.reveltechnologies.revel_lib.api.ui.ButtonWidget;
+import com.reveltechnologies.revel_lib.api.ui.EntityRenderWidget;
+import com.reveltechnologies.revel_lib.api.ui.EntityScreenHandler;
 import com.reveltechnologies.revel_lib.api.ui.FluidTankWidget;
 import com.reveltechnologies.revel_lib.api.ui.ItemIconWidget;
 import com.reveltechnologies.revel_lib.api.ui.LabelWidget;
@@ -13,17 +15,27 @@ import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
 import com.reveltechnologies.revel_lib.api.ui.ScreenSettings;
 import com.reveltechnologies.revel_lib.api.ui.SliderWidget;
 import com.reveltechnologies.revel_lib.api.ui.SlotWidget;
+import com.reveltechnologies.revel_lib.api.ui.TabButtonWidget;
 import com.reveltechnologies.revel_lib.api.ui.TextFieldWidget;
 import com.reveltechnologies.revel_lib.api.ui.TextureWidget;
 import com.reveltechnologies.revel_lib.api.ui.ToggleWidget;
 import com.reveltechnologies.revel_lib.api.ui.UiWidget;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -33,8 +45,10 @@ import com.reveltechnologies.revel_lib.api.ResourceId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.world.inventory.ClickType;
@@ -50,6 +64,7 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     private static final ResourceLocation LIT_PROGRESS_SPRITE =
             ResourceLocation.withDefaultNamespace("container/furnace/lit_progress");
     private final ScreenHandler handler;
+    private final EntityScreenHandler entityHandler;
     private final NeoForgeWorldAccess world;
     private final BlockPos apiPos;
     private ScreenSettings current;
@@ -59,6 +74,7 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     private int animatedSlotIndex = -1;
     private long slotAnimStartMs = 0L;
     private boolean draggingScrollbar = false;
+    private boolean draggingSlider = false;
     private int lastShiftDragSlot = -1;
     private long lastShiftClickMs = 0L;
     private int lastShiftClickSlot = -1;
@@ -71,8 +87,10 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     public RevelContainerScreen(RevelContainerMenu menu, Inventory playerInv, Component title) {
         super(menu, playerInv, title);
         this.handler = menu.handler();
+        this.entityHandler = menu.entityHandler();
         this.world = new NeoForgeWorldAccess(menu.level());
         this.apiPos = NeoForgeTypeConverters.fromBlockPos(menu.pos());
+        this.lastSyncData = menu.latestSyncData() != null ? menu.latestSyncData().copy() : new DataTag();
         this.current = rebuildSettings();
         this.imageWidth = current.width();
         this.imageHeight = current.height();
@@ -81,6 +99,18 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         int customInvX = lastSyncData != null ? lastSyncData.getInt("revel_player_inv_x", -1) : -1;
         this.inventoryLabelX = customInvX >= 0 ? customInvX : Math.max(8, (this.imageWidth - 176) / 2 + 8);
         this.inventoryLabelY = this.imageHeight - 94;
+    }
+
+    public static void onSyncPacketReceived(int containerId, DataTag data) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof RevelContainerScreen rcs && rcs.menu.containerId == containerId && data != null) {
+            rcs.menu.applySyncedData(data);
+            rcs.lastSyncData = data.copy();
+            rcs.current = rcs.menu.rebuildSettingsFor(data);
+            if (!rcs.draggingSlider && !(rcs.getFocused() instanceof EditBox)) {
+                rcs.rebuildInteractiveWidgets();
+            }
+        }
     }
 
     private boolean hasCustomBackground() {
@@ -114,6 +144,15 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     }
 
     private ScreenSettings rebuildSettings() {
+        if (menu.isEntityScreen() && entityHandler != null && menu.targetEntity() != null) {
+            Minecraft mc = Minecraft.getInstance();
+            DataTag data = lastSyncData != null ? lastSyncData.copy() : new DataTag();
+            if (mc.player != null && data.isEmpty()) {
+                entityHandler.writeSyncData(new NeoForgePlayerAccess(mc.player), new NeoForgeEntityAccess(menu.targetEntity()), data);
+                this.lastSyncData = data;
+            }
+            return menu.rebuildSettingsFor(this.lastSyncData);
+        }
         if (handler == null) {
             return menu.settings();
         }
@@ -137,6 +176,9 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         tag.putInt("x", apiPos.x());
         tag.putInt("y", apiPos.y());
         tag.putInt("z", apiPos.z());
+        if (menu.isEntityScreen()) {
+            tag.putInt("entityId", menu.entityId());
+        }
         tag.putString("type", type);
         tag.putString("actionId", actionId);
         if (textValue != null) {
@@ -145,6 +187,13 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         tag.putBoolean("bool", boolValue);
         tag.putDouble("double", doubleValue);
         NetworkService.INSTANCE.sendToServer(NeoForgeNetworkService.SCREEN_ACTION_PACKET, tag);
+    }
+
+    private static Component resolveTextComponent(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return Component.empty();
+        }
+        return raw.startsWith("key:") ? Component.translatable(raw.substring(4)) : Component.literal(raw);
     }
 
     @Override
@@ -169,9 +218,47 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         this.clearWidgets();
         primarySearchBox = null;
         for (UiWidget widget : current.widgets()) {
-            if (widget instanceof ButtonWidget bw) {
+            if (widget instanceof TabButtonWidget tabW) {
+                int tx = this.leftPos + tabW.x();
+                int ty = this.topPos + tabW.y();
+                AbstractWidget tabBtn = new AbstractWidget(tx, ty, tabW.width(), tabW.height(), resolveTextComponent(tabW.tooltip())) {
+                    @Override
+                    protected void renderWidget(GuiGraphics g, int mx, int my, float pt) {
+                        ResourceLocation sprite = NeoForgeTypeConverters.toResourceLocation(
+                                tabW.selected() ? tabW.selectedSprite() : tabW.normalSprite());
+                        g.blitSprite(sprite, getX(), getY(), getWidth(), getHeight());
+                        Item item = BuiltInRegistries.ITEM.get(NeoForgeTypeConverters.toResourceLocation(tabW.iconItemId()));
+                        if (item != null) {
+                            int iconX = getX() + (tabW.selected() ? 9 : 8);
+                            int iconY = getY() + Math.max(0, (getHeight() - 16) / 2);
+                            g.renderItem(new ItemStack(item), iconX, iconY);
+                        }
+                    }
+
+                    @Override
+                    public void onClick(double mx, double my) {
+                        playDownSound(Minecraft.getInstance().getSoundManager());
+                        if (menu.isEntityScreen() && entityHandler != null && menu.targetEntity() != null && Minecraft.getInstance().player != null) {
+                            entityHandler.onButtonClick(new NeoForgePlayerAccess(Minecraft.getInstance().player), new NeoForgeEntityAccess(menu.targetEntity()), tabW.actionId());
+                        } else if (handler != null) {
+                            handler.onButtonClick(world, apiPos, tabW.actionId());
+                        }
+                        sendAction("button", tabW.actionId(), null, false, 0.0);
+                    }
+
+                    @Override
+                    protected void updateWidgetNarration(NarrationElementOutput output) {
+                    }
+                };
+                if (!tabW.tooltip().isEmpty()) {
+                    tabBtn.setTooltip(Tooltip.create(resolveTextComponent(tabW.tooltip())));
+                }
+                this.addRenderableWidget(tabBtn);
+            } else if (widget instanceof ButtonWidget bw) {
                 Button.OnPress onPress = b -> {
-                    if (handler != null) {
+                    if (menu.isEntityScreen() && entityHandler != null && menu.targetEntity() != null && Minecraft.getInstance().player != null) {
+                        entityHandler.onButtonClick(new NeoForgePlayerAccess(Minecraft.getInstance().player), new NeoForgeEntityAccess(menu.targetEntity()), bw.actionId());
+                    } else if (handler != null) {
                         handler.onButtonClick(world, apiPos, bw.actionId());
                     }
                     sendAction("button", bw.actionId(), null, false, 0.0);
@@ -189,22 +276,29 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                         }
                     };
                 } else {
-                    btn = Button.builder(Component.literal(bw.label()), onPress)
+                    btn = Button.builder(resolveTextComponent(bw.label()), onPress)
                             .bounds(this.leftPos + bw.x(), this.topPos + bw.y(), bw.width(), bw.height()).build();
                 }
                 btn.active = bw.enabled();
                 this.addRenderableWidget(btn);
             } else if (widget instanceof ToggleWidget tw) {
-                String label = tw.label() + ": " + (tw.checked() ? "ON" : "OFF");
-                Button btn = Button.builder(Component.literal(label), b -> {
+                Component base = resolveTextComponent(tw.label());
+                Component labelComp = base.copy().append(": " + (tw.checked() ? "ON" : "OFF"));
+                Button btn = Button.builder(labelComp, b -> {
                     boolean next = !tw.checked();
-                    if (handler != null) {
+                    if (menu.isEntityScreen() && entityHandler != null && menu.targetEntity() != null && Minecraft.getInstance().player != null) {
+                        entityHandler.onToggleChanged(new NeoForgePlayerAccess(Minecraft.getInstance().player), new NeoForgeEntityAccess(menu.targetEntity()), tw.actionId(), next);
+                    } else if (handler != null) {
                         handler.onToggleChanged(world, apiPos, tw.actionId(), next);
                     }
                     sendAction("toggle", tw.actionId(), null, next, 0.0);
                     this.current = rebuildSettings();
                     rebuildInteractiveWidgets();
                 }).bounds(this.leftPos + tw.x(), this.topPos + tw.y(), tw.width(), tw.height()).build();
+                btn.active = tw.enabled();
+                if (!tw.tooltip().isEmpty()) {
+                    btn.setTooltip(Tooltip.create(resolveTextComponent(tw.tooltip())));
+                }
                 this.addRenderableWidget(btn);
             } else if (widget instanceof TextFieldWidget tf) {
                 EditBox box = new EditBox(this.font, this.leftPos + tf.x(), this.topPos + tf.y(), tf.width(), tf.height(), Component.literal(tf.placeholder()));
@@ -216,7 +310,9 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                 box.setValue(textCache.getOrDefault(tf.id(), tf.value()));
                 box.setResponder(val -> {
                     textCache.put(tf.id(), val);
-                    if (handler != null) {
+                    if (menu.isEntityScreen() && entityHandler != null && menu.targetEntity() != null && Minecraft.getInstance().player != null) {
+                        entityHandler.onTextChanged(new NeoForgePlayerAccess(Minecraft.getInstance().player), new NeoForgeEntityAccess(menu.targetEntity()), tf.actionId(), val);
+                    } else if (handler != null) {
                         handler.onTextChanged(world, apiPos, tf.actionId(), val);
                     }
                     sendAction("text", tf.actionId(), val, false, 0.0);
@@ -233,19 +329,69 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                 }
                 this.addRenderableWidget(box);
             } else if (widget instanceof SliderWidget sw) {
-                Button btn = Button.builder(Component.literal(sw.label()), b -> {
-                    double next = sw.value() + (sw.max() - sw.min()) * 0.1;
-                    if (next > sw.max()) {
-                        next = sw.min();
+                if (!sw.visible()) {
+                    continue;
+                }
+                double span = Math.max(1e-6, sw.max() - sw.min());
+                double ratio = Mth.clamp((sw.value() - sw.min()) / span, 0.0, 1.0);
+                AbstractSliderButton slider = new AbstractSliderButton(
+                        this.leftPos + sw.x(), this.topPos + sw.y(), sw.width(), sw.height(), Component.empty(), ratio
+                ) {
+                    private double lastApplied = Double.NaN;
+
+                    {
+                        updateMessage();
                     }
-                    if (handler != null) {
-                        handler.onSliderChanged(world, apiPos, sw.actionId(), next);
+
+                    private double steppedValue() {
+                        double raw = sw.min() + this.value * span;
+                        if (sw.precision() == 0) {
+                            return Math.round(raw);
+                        }
+                        double pow = Math.pow(10.0, sw.precision());
+                        return Math.round(raw * pow) / pow;
                     }
-                    sendAction("slider", sw.actionId(), null, false, next);
-                    this.current = rebuildSettings();
-                    rebuildInteractiveWidgets();
-                }).bounds(this.leftPos + sw.x(), this.topPos + sw.y(), sw.width(), sw.height()).build();
-                this.addRenderableWidget(btn);
+
+                    @Override
+                    protected void updateMessage() {
+                        double val = steppedValue();
+                        String formatted = sw.precision() == 0
+                                ? String.valueOf(Math.round(val))
+                                : String.format(Locale.ROOT, "%." + sw.precision() + "f", val);
+                        String suffix = sw.unit().isEmpty() ? "" : " " + sw.unit();
+                        setMessage(resolveTextComponent(sw.label()).copy().append(": " + formatted + suffix));
+                    }
+
+                    @Override
+                    public void onClick(double mx, double my) {
+                        draggingSlider = true;
+                        super.onClick(mx, my);
+                    }
+
+                    @Override
+                    public void onRelease(double mx, double my) {
+                        draggingSlider = false;
+                        super.onRelease(mx, my);
+                    }
+
+                    @Override
+                    protected void applyValue() {
+                        double next = steppedValue();
+                        if (Double.isNaN(lastApplied) || Math.abs(next - lastApplied) > 1e-6) {
+                            lastApplied = next;
+                            if (menu.isEntityScreen() && entityHandler != null && menu.targetEntity() != null && Minecraft.getInstance().player != null) {
+                                entityHandler.onSliderChanged(new NeoForgePlayerAccess(Minecraft.getInstance().player), new NeoForgeEntityAccess(menu.targetEntity()), sw.actionId(), next);
+                            } else if (handler != null) {
+                                handler.onSliderChanged(world, apiPos, sw.actionId(), next);
+                            }
+                            sendAction("slider", sw.actionId(), null, false, next);
+                        }
+                    }
+                };
+                if (!sw.tooltip().isEmpty()) {
+                    slider.setTooltip(Tooltip.create(resolveTextComponent(sw.tooltip())));
+                }
+                this.addRenderableWidget(slider);
             }
         }
     }
@@ -268,9 +414,11 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         tickCounter++;
         if (tickCounter >= Math.max(1, current.syncIntervalTicks())) {
             tickCounter = 0;
-            this.current = rebuildSettings();
-            if (!(this.getFocused() instanceof EditBox)) {
-                rebuildInteractiveWidgets();
+            if (!menu.isEntityScreen()) {
+                this.current = rebuildSettings();
+                if (!draggingSlider && !(this.getFocused() instanceof EditBox)) {
+                    rebuildInteractiveWidgets();
+                }
             }
         }
     }
@@ -433,6 +581,9 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                     hoveredTooltip = fw.amountMb() + " / " + fw.capacityMb() + " mB";
                 }
             } else if (widget instanceof SlotWidget sw) {
+                if (!sw.active()) {
+                    continue;
+                }
                 if (has3DSlots) {
                     draw3DSlot(graphics, wx, wy, dark3DSlots);
                 } else if (!customBg) {
@@ -441,6 +592,23 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                     } else {
                         drawSlotFrame(graphics, wx, wy);
                     }
+                } else {
+                    drawSlotFrame(graphics, wx, wy);
+                }
+            } else if (widget instanceof EntityRenderWidget ew) {
+                LivingEntity target = findClientLivingEntity(ew.entityUuid());
+                if (target != null) {
+                    int scale = ew.scale() > 0
+                            ? ew.scale()
+                            : Mth.clamp(Math.round(26.0f / Math.max(0.6f, Math.max(target.getBbWidth(), target.getBbHeight()))), 14, 36);
+                    float lookX = ew.followMouse() ? (float) mouseX : (wx + ew.width() * 0.5f);
+                    float lookY = ew.followMouse() ? (float) mouseY : (wy + ew.height() * 0.5f);
+                    graphics.enableScissor(wx, wy, wx + ew.width(), wy + ew.height());
+                    InventoryScreen.renderEntityInInventoryFollowsMouse(
+                            graphics, wx, wy, wx + ew.width(), wy + ew.height(),
+                            scale, ew.yOffset(), lookX, lookY, target
+                    );
+                    graphics.disableScissor();
                 }
             } else if (widget instanceof LabelWidget lw) {
                 String raw = lw.text();
@@ -523,11 +691,30 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         }
     }
 
+    private LivingEntity findClientLivingEntity(UUID uuid) {
+        if (uuid == null) {
+            return null;
+        }
+        if (menu.targetEntity() instanceof LivingEntity le && uuid.equals(le.getUUID())) {
+            return le;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null) {
+            for (Entity e : mc.level.entitiesForRendering()) {
+                if (e instanceof LivingEntity le && uuid.equals(le.getUUID())) {
+                    return le;
+                }
+            }
+        }
+        return null;
+    }
+
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         boolean hasTitle = current.titleKey() != null && !current.titleKey().isEmpty();
+        boolean hidePlayerInv = lastSyncData != null && lastSyncData.getBoolean("revel_hide_player_inv", false);
         int invLabelColor = lastSyncData != null ? lastSyncData.getInt("revel_inv_label_color", 0x404040) : 0x404040;
-        if (current.showPlayerInventory()) {
+        if (current.showPlayerInventory() && !hidePlayerInv) {
             if (hasTitle) {
                 Component titleComp = Component.translatable(current.titleKey());
                 int titleX = (this.imageWidth - this.font.width(titleComp)) / 2;
@@ -702,6 +889,9 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
 
     @Override
     protected void renderSlot(GuiGraphics graphics, Slot slot) {
+        if (slot.isActive() && !slot.hasItem() && slot instanceof RevelContainerMenu.RevelMenuSlot rms && rms.emptySprite() != null) {
+            graphics.blitSprite(NeoForgeTypeConverters.toResourceLocation(rms.emptySprite()), slot.x, slot.y, 16, 16);
+        }
         if (slot.index < menu.machineSlotCount() && slot.hasItem()) {
             ItemStack stack = slot.getItem();
             boolean bounce = usesSlotBounce();

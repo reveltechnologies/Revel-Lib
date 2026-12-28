@@ -8,11 +8,13 @@ import com.reveltechnologies.revel_lib.api.block.BlockStateProperty;
 import com.reveltechnologies.revel_lib.api.block.BlockStateSnapshot;
 import com.reveltechnologies.revel_lib.api.blockentity.BlockEntityInstance;
 import com.reveltechnologies.revel_lib.api.data.DataTag;
+import com.reveltechnologies.revel_lib.api.entity.EntityTypeSummary;
 import com.reveltechnologies.revel_lib.api.item.EquipmentSlot;
 import com.reveltechnologies.revel_lib.api.item.ItemStackData;
 import com.reveltechnologies.revel_lib.api.item.StatusEffectSpec;
 import com.reveltechnologies.revel_lib.api.media.BeamEffectSpec;
 import com.reveltechnologies.revel_lib.api.world.DamageSpec;
+import com.reveltechnologies.revel_lib.api.world.EntityAccess;
 import com.reveltechnologies.revel_lib.api.world.EntitySnapshot;
 import com.reveltechnologies.revel_lib.api.world.PlayerAccess;
 import com.reveltechnologies.revel_lib.api.world.RayFilter;
@@ -25,18 +27,32 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.DragonFireball;
+import net.minecraft.world.entity.projectile.LargeFireball;
+import net.minecraft.world.entity.projectile.LlamaSpit;
+import net.minecraft.world.entity.projectile.ShulkerBullet;
+import net.minecraft.world.entity.projectile.SmallFireball;
+import net.minecraft.world.entity.projectile.WitherSkull;
+import net.minecraft.world.entity.projectile.windcharge.WindCharge;
 import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -576,5 +592,252 @@ public final class NeoForgeWorldAccess implements WorldAccess {
             tag.merge(NeoForgeTypeConverters.toCompoundTag(data));
             return tag;
         }
+    }
+
+    @Override
+    public Optional<EntityAccess> getEntity(UUID uuid) {
+        if (uuid == null) {
+            return Optional.empty();
+        }
+        if (level instanceof ServerLevel sl) {
+            Entity e = sl.getEntity(uuid);
+            return e != null ? Optional.of(new NeoForgeEntityAccess(e)) : Optional.empty();
+        }
+        return Optional.empty();
+    }
+
+    @Override
+    public Optional<EntityAccess> getEntity(int entityId) {
+        Entity e = level.getEntity(entityId);
+        return e != null ? Optional.of(new NeoForgeEntityAccess(e)) : Optional.empty();
+    }
+
+    @Override
+    public List<EntityAccess> findEntities(Vec3 min, Vec3 max) {
+        AABB box = new AABB(min.x(), min.y(), min.z(), max.x(), max.y(), max.z());
+        List<EntityAccess> out = new ArrayList<>();
+        for (Entity e : level.getEntities((Entity) null, box, ent -> true)) {
+            out.add(new NeoForgeEntityAccess(e));
+        }
+        return out;
+    }
+
+    @Override
+    public Optional<EntityAccess> spawnLiveEntity(ResourceId entityType, Vec3 position, DataTag nbt) {
+        if (!(level instanceof ServerLevel sl)) {
+            return Optional.empty();
+        }
+        Optional<EntityType<?>> optType = BuiltInRegistries.ENTITY_TYPE.getOptional(NeoForgeTypeConverters.toResourceLocation(entityType));
+        if (optType.isEmpty()) {
+            return Optional.empty();
+        }
+        CompoundTag compound = new CompoundTag();
+        if (nbt != null) {
+            String rawSnbt = nbt.getString("revel_raw_snbt", "");
+            if (!rawSnbt.isBlank()) {
+                try {
+                    compound = TagParser.parseTag(rawSnbt);
+                } catch (Exception ignored) {
+                }
+            } else if (!nbt.isEmpty()) {
+                compound = NeoForgeTypeConverters.toCompoundTag(nbt);
+            }
+        }
+        compound.putString("id", NeoForgeTypeConverters.toResourceLocation(entityType).toString());
+        Entity spawned = EntityType.loadEntityRecursive(compound, sl, e -> {
+            e.moveTo(position.x(), position.y(), position.z(), e.getYRot(), e.getXRot());
+            return e;
+        });
+        if (spawned == null) {
+            return Optional.empty();
+        }
+        if (sl.addFreshEntity(spawned)) {
+            return Optional.of(new NeoForgeEntityAccess(spawned));
+        }
+        return Optional.empty();
+    }
+
+    @Override
+    public Optional<WorldAccess> getDimensionWorld(ResourceId dimensionId) {
+        if (dimensionId().equals(dimensionId)) {
+            return Optional.of(this);
+        }
+        if (level.getServer() == null) {
+            return Optional.empty();
+        }
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, NeoForgeTypeConverters.toResourceLocation(dimensionId));
+        ServerLevel sl = level.getServer().getLevel(key);
+        return sl != null ? Optional.of(new NeoForgeWorldAccess(sl)) : Optional.empty();
+    }
+
+    @Override
+    public boolean spawnProjectile(ResourceId projectileType, EntityAccess shooter, Vec3 origin, Vec3 direction, float speed, float inaccuracy) {
+        if (!(level instanceof ServerLevel sl)) {
+            return false;
+        }
+        Entity owner = shooter instanceof NeoForgeEntityAccess ea ? ea.entity() : null;
+        LivingEntity livingOwner = owner instanceof LivingEntity le ? le : null;
+        net.minecraft.world.phys.Vec3 mcDir = NeoForgeTypeConverters.toVec3(direction.normalize());
+        Entity proj = null;
+        String path = projectileType.path();
+        if ("dragon_fireball".equals(path) && livingOwner != null) {
+            proj = new DragonFireball(sl, livingOwner, mcDir);
+        } else if ("fireball".equals(path) && livingOwner != null) {
+            LargeFireball fb = new LargeFireball(sl, livingOwner, mcDir, 1);
+            proj = fb;
+        } else if ("small_fireball".equals(path) && livingOwner != null) {
+            proj = new SmallFireball(sl, livingOwner, mcDir);
+        } else if ("wither_skull".equals(path) && livingOwner != null) {
+            proj = new WitherSkull(sl, livingOwner, mcDir);
+        } else if ("wind_charge".equals(path) || "breeze_wind_charge".equals(path)) {
+            WindCharge wc = new WindCharge(EntityType.WIND_CHARGE, sl);
+            wc.setOwner(livingOwner);
+            wc.shoot(mcDir.x, mcDir.y, mcDir.z, speed, inaccuracy);
+            proj = wc;
+        } else if ("llama_spit".equals(path)) {
+            LlamaSpit spit = new LlamaSpit(EntityType.LLAMA_SPIT, sl);
+            spit.setOwner(livingOwner);
+            spit.shoot(mcDir.x, mcDir.y, mcDir.z, speed, inaccuracy);
+            proj = spit;
+        } else if ("shulker_bullet".equals(path) && livingOwner != null) {
+            Entity target = livingOwner instanceof Mob mob ? mob.getTarget() : null;
+            proj = new ShulkerBullet(sl, livingOwner, target, net.minecraft.core.Direction.UP.getAxis());
+        } else {
+            EntityType<?> et = BuiltInRegistries.ENTITY_TYPE.get(NeoForgeTypeConverters.toResourceLocation(projectileType));
+            if (et != null) {
+                Entity created = et.create(sl);
+                if (created instanceof net.minecraft.world.entity.projectile.Projectile p) {
+                    p.setOwner(owner);
+                    p.shoot(mcDir.x, mcDir.y, mcDir.z, speed, inaccuracy);
+                    proj = p;
+                }
+            }
+        }
+        if (proj == null) {
+            return false;
+        }
+        proj.setPos(origin.x(), origin.y(), origin.z());
+        return sl.addFreshEntity(proj);
+    }
+
+    @Override
+    public void explode(EntityAccess source, Vec3 position, float power, boolean causesFire, boolean breaksBlocks) {
+        Entity src = source instanceof NeoForgeEntityAccess ea ? ea.entity() : null;
+        Level.ExplosionInteraction interaction = breaksBlocks ? Level.ExplosionInteraction.MOB : Level.ExplosionInteraction.NONE;
+        level.explode(src, position.x(), position.y(), position.z(), power, causesFire, interaction);
+    }
+
+    @Override
+    public List<EntityTypeSummary> listEntityTypes() {
+        return RevelEntityManager.listEntityTypes();
+    }
+
+    @Override
+    public boolean isEntityInTag(ResourceId entityType, ResourceId tagId) {
+        return RevelEntityManager.isEntityInTag(entityType, tagId);
+    }
+
+    @Override
+    public void openEntityScreen(ResourceId screenId, EntityAccess entity) {
+        // Server-side callers typically open via PlayerAccess.openEntityScreen
+    }
+
+    @Override
+    public void broadcastServerMessage(String text) {
+        if (level instanceof ServerLevel sl && text != null) {
+            Component comp = text.startsWith("key:") ? Component.translatable(text.substring(4)) : Component.literal(text);
+            for (var sp : sl.getServer().getPlayerList().getPlayers()) {
+                sp.sendSystemMessage(comp);
+            }
+        }
+    }
+
+    @Override
+    public String translateKey(String key) {
+        return Component.translatable(key).getString();
+    }
+
+    @Override
+    public List<PlayerAccess> onlinePlayers() {
+        if (!(level instanceof ServerLevel sl)) {
+            return List.of();
+        }
+        List<PlayerAccess> out = new ArrayList<>();
+        for (var sp : sl.getServer().getPlayerList().getPlayers()) {
+            out.add(new NeoForgePlayerAccess(sp));
+        }
+        return out;
+    }
+
+    @Override
+    public String resolvePlayerName(UUID playerUuid) {
+        if (playerUuid == null) {
+            return null;
+        }
+        var opt = getPlayerByUuid(playerUuid);
+        if (opt.isPresent()) {
+            return opt.get().name();
+        }
+        if (level.getServer() != null && level.getServer().getProfileCache() != null) {
+            var profile = level.getServer().getProfileCache().get(playerUuid);
+            if (profile.isPresent()) {
+                return profile.get().getName();
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public boolean isBlockInTag(BlockPos pos, ResourceId tagId) {
+        if (tagId == null) {
+            return false;
+        }
+        TagKey<Block> key = TagKey.create(Registries.BLOCK, NeoForgeTypeConverters.toResourceLocation(tagId));
+        return level.getBlockState(NeoForgeTypeConverters.toBlockPos(pos)).is(key);
+    }
+
+    @Override
+    public String getDyeColor(ResourceId itemId) {
+        if (itemId == null) {
+            return null;
+        }
+        Item item = BuiltInRegistries.ITEM.get(NeoForgeTypeConverters.toResourceLocation(itemId));
+        if (item instanceof DyeItem dye) {
+            return dye.getDyeColor().getName();
+        }
+        return null;
+    }
+
+    @Override
+    public Optional<EntityAccess> respawnFromNbt(Vec3 position, DataTag entityNbt) {
+        if (!(level instanceof ServerLevel sl) || entityNbt == null) {
+            return Optional.empty();
+        }
+        String snbt = entityNbt.getString("revel_raw_snbt", "");
+        if (snbt.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            CompoundTag tag = TagParser.parseTag(snbt);
+            if (tag.hasUUID("UUID") && sl.getEntity(tag.getUUID("UUID")) != null) {
+                tag.putUUID("UUID", UUID.randomUUID());
+            }
+            tag.putShort("Fire", (short) 0);
+            tag.putFloat("FallDistance", 0f);
+            Entity spawned = EntityType.loadEntityRecursive(tag, sl, e -> {
+                e.moveTo(position.x(), position.y(), position.z(), e.getYRot(), e.getXRot());
+                if (e instanceof LivingEntity le) {
+                    le.setHealth(le.getMaxHealth());
+                    le.removeAllEffects();
+                    le.setAirSupply(le.getMaxAirSupply());
+                }
+                return e;
+            });
+            if (spawned != null && sl.addFreshEntity(spawned)) {
+                return Optional.of(new NeoForgeEntityAccess(spawned));
+            }
+        } catch (Exception ignored) {
+        }
+        return Optional.empty();
     }
 }

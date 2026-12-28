@@ -10,9 +10,11 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.reveltechnologies.revel_lib.api.ItemSettings;
 import com.reveltechnologies.revel_lib.api.RegistryService;
 import com.reveltechnologies.revel_lib.api.ResourceId;
+import com.reveltechnologies.revel_lib.api.Vec3;
 import com.reveltechnologies.revel_lib.api.block.BlockSettings;
 import com.reveltechnologies.revel_lib.api.blockentity.BlockEntityTypeSettings;
 import com.reveltechnologies.revel_lib.api.client.KeyMappingSpec;
+import com.reveltechnologies.revel_lib.api.command.CommandArgType;
 import com.reveltechnologies.revel_lib.api.command.CommandContext;
 import com.reveltechnologies.revel_lib.api.command.CommandSpec;
 import com.reveltechnologies.revel_lib.api.compat.RecipeViewerInfoSpec;
@@ -31,29 +33,39 @@ import com.reveltechnologies.revel_lib.api.media.ParticleSettings;
 import com.reveltechnologies.revel_lib.api.media.SoundEventSettings;
 import com.reveltechnologies.revel_lib.api.resource.AdvancementSpec;
 import com.reveltechnologies.revel_lib.api.resource.BlockTagSpec;
+import com.reveltechnologies.revel_lib.api.resource.EntityTagSpec;
 import com.reveltechnologies.revel_lib.api.resource.ItemTagSpec;
 import com.reveltechnologies.revel_lib.api.resource.OreGenerationSpec;
 import com.reveltechnologies.revel_lib.api.resource.RecipeSpec;
 import com.reveltechnologies.revel_lib.api.trade.VillagerProfessionSpec;
 import com.reveltechnologies.revel_lib.api.trade.VillagerTradeSpec;
 import com.reveltechnologies.revel_lib.api.data.DataTag;
+import com.reveltechnologies.revel_lib.api.ui.EntityScreenHandler;
 import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
 import com.reveltechnologies.revel_lib.api.ui.ScreenSettings;
+import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.CompoundTagArgument;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+import net.minecraft.commands.synchronization.SuggestionProviders;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -122,14 +134,17 @@ public class NeoForgeRegistryService implements RegistryService {
     private static final Map<ResourceId, DeferredHolder<BlockEntityType<?>, BlockEntityType<RevelBlockEntity>>> REGISTERED_BE_TYPES = new LinkedHashMap<>();
     private static final Map<ResourceId, BlockEntityTypeSettings> BE_SETTINGS = new LinkedHashMap<>();
     private static final Map<ResourceId, ScreenHandler> SCREEN_HANDLERS = new LinkedHashMap<>();
+    private static final Map<ResourceId, EntityScreenHandler> ENTITY_SCREEN_HANDLERS = new LinkedHashMap<>();
     private static final Map<ResourceId, HudOverlayProvider> HUD_OVERLAYS = new LinkedHashMap<>();
     private static final Map<ResourceId, List<CreativeTabEntry>> EXTRA_TAB_ENTRIES = new LinkedHashMap<>();
     private static final List<RecipeSpec> RECIPES = new ArrayList<>();
     private static final List<OreGenerationSpec> ORE_GENERATIONS = new ArrayList<>();
     private static final List<ItemTagSpec> ITEM_TAGS = new ArrayList<>();
     private static final List<BlockTagSpec> BLOCK_TAGS = new ArrayList<>();
+    private static final List<EntityTagSpec> ENTITY_TAGS = new ArrayList<>();
     private static final List<AdvancementSpec> ADVANCEMENTS = new ArrayList<>();
     private static final List<RecipeViewerInfoSpec> VIEWER_INFOS = new ArrayList<>();
+    private static final List<java.util.function.Supplier<List<RecipeViewerInfoSpec>>> DYNAMIC_VIEWER_INFO_PROVIDERS = new ArrayList<>();
     private static final List<CommandSpec> COMMANDS = new ArrayList<>();
     private static final List<KeyMappingSpec> KEY_MAPPINGS = new ArrayList<>();
     private static final List<VillagerTradeSpec> VILLAGER_TRADES = new ArrayList<>();
@@ -165,7 +180,8 @@ public class NeoForgeRegistryService implements RegistryService {
         DeferredRegister<Block> blockRegister = BLOCK_REGISTERS.computeIfAbsent(
                 modId, k -> DeferredRegister.create(Registries.BLOCK, k)
         );
-        DeferredHolder<Block, Block> blockObj = blockRegister.register(name, () -> new RevelBlock(id, settings));
+        DeferredHolder<Block, Block> blockObj = blockRegister.register(name, () ->
+                settings.fallingBlock() ? new RevelFallingBlock(id, settings) : new RevelBlock(id, settings));
         REGISTERED_BLOCKS.put(id, blockObj);
 
         if (settings.registerBlockItem()) {
@@ -325,6 +341,11 @@ public class NeoForgeRegistryService implements RegistryService {
     }
 
     @Override
+    public void registerEntityTag(EntityTagSpec spec) {
+        ENTITY_TAGS.add(spec);
+    }
+
+    @Override
     public void registerAdvancement(AdvancementSpec spec) {
         ADVANCEMENTS.add(spec);
     }
@@ -332,6 +353,18 @@ public class NeoForgeRegistryService implements RegistryService {
     @Override
     public void registerRecipeViewerInfo(RecipeViewerInfoSpec spec) {
         VIEWER_INFOS.add(spec);
+    }
+
+    @Override
+    public void registerDynamicRecipeViewerInfo(java.util.function.Supplier<List<RecipeViewerInfoSpec>> provider) {
+        if (provider != null) {
+            DYNAMIC_VIEWER_INFO_PROVIDERS.add(provider);
+        }
+    }
+
+    @Override
+    public void registerEntityScreen(ResourceId id, EntityScreenHandler handler) {
+        ENTITY_SCREEN_HANDLERS.put(id, handler);
     }
 
     @Override
@@ -448,18 +481,43 @@ public class NeoForgeRegistryService implements RegistryService {
                     int x = payload.getInt("x", 0);
                     int y = payload.getInt("y", 0);
                     int z = payload.getInt("z", 0);
+                    int entityId = payload.getInt("entityId", -1);
                     String type = payload.getString("type", "");
                     String actionId = payload.getString("actionId", "");
-                    ScreenHandler handler = getScreenHandler(ResourceId.parse(screenIdStr));
-                    if (handler == null) {
-                        return;
-                    }
+                    ResourceId parsedScreenId = ResourceId.parse(screenIdStr);
                     ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, NeoForgeTypeConverters.toResourceLocation(ResourceId.parse(dimStr)));
                     ServerLevel sl = server.getLevel(key);
                     if (sl == null) {
                         return;
                     }
                     NeoForgeWorldAccess worldAccess = new NeoForgeWorldAccess(sl);
+                    if (entityId >= 0) {
+                        EntityScreenHandler eHandler = getEntityScreenHandler(parsedScreenId);
+                        Entity target = sl.getEntity(entityId);
+                        if (eHandler == null || target == null) {
+                            return;
+                        }
+                        NeoForgeEntityAccess entityAccess = new NeoForgeEntityAccess(target);
+                        for (ServerPlayer sp : sl.players()) {
+                            if (sp.containerMenu instanceof RevelContainerMenu rcm && rcm.isEntityScreen() && rcm.entityId() == entityId) {
+                                NeoForgePlayerAccess playerAccess = new NeoForgePlayerAccess(sp);
+                                switch (type) {
+                                    case "button" -> eHandler.onButtonClick(playerAccess, entityAccess, actionId);
+                                    case "toggle" -> eHandler.onToggleChanged(playerAccess, entityAccess, actionId, payload.getBoolean("bool", false));
+                                    case "slider" -> eHandler.onSliderChanged(playerAccess, entityAccess, actionId, payload.getDouble("double", 0.0));
+                                    case "text" -> eHandler.onTextChanged(playerAccess, entityAccess, actionId, payload.getString("text", ""));
+                                    case "scroll" -> eHandler.onMouseScroll(playerAccess, entityAccess, payload.getDouble("double", 0.0));
+                                    default -> {}
+                                }
+                                rcm.syncNow();
+                            }
+                        }
+                        return;
+                    }
+                    ScreenHandler handler = getScreenHandler(parsedScreenId);
+                    if (handler == null) {
+                        return;
+                    }
                     com.reveltechnologies.revel_lib.api.BlockPos apiPos = new com.reveltechnologies.revel_lib.api.BlockPos(x, y, z);
                     switch (type) {
                         case "button" -> handler.onButtonClick(worldAccess, apiPos, actionId);
@@ -505,7 +563,7 @@ public class NeoForgeRegistryService implements RegistryService {
                     }
                     sl.players().forEach(p -> {
                         if (p.containerMenu instanceof RevelContainerMenu rcm) {
-                            rcm.broadcastChanges();
+                            rcm.syncNow();
                         }
                     });
                 }
@@ -595,8 +653,33 @@ public class NeoForgeRegistryService implements RegistryService {
                         Component.translatable(settings.titleKey())
                 ),
                 buf -> {
+                    buf.writeBoolean(false);
                     buf.writeResourceLocation(NeoForgeTypeConverters.toResourceLocation(screenId));
                     buf.writeBlockPos(pos);
+                    buf.writeNbt(NeoForgeTypeConverters.toCompoundTag(data));
+                }
+        );
+    }
+
+    public static void openEntityScreen(ServerPlayer player, ResourceId screenId, Entity entity) {
+        EntityScreenHandler handler = getEntityScreenHandler(screenId);
+        if (handler == null || entity == null) {
+            return;
+        }
+        DataTag data = new DataTag();
+        handler.writeSyncData(new NeoForgePlayerAccess(player), new NeoForgeEntityAccess(entity), data);
+        ScreenSettings settings = handler.buildScreen(new NeoForgePlayerAccess(player), new NeoForgeEntityAccess(entity), data);
+        Component title = settings.titleKey().isBlank() ? entity.getDisplayName() : Component.translatable(settings.titleKey());
+        player.openMenu(
+                new SimpleMenuProvider(
+                        (containerId, playerInv, p) -> new RevelContainerMenu(containerId, playerInv, screenId, entity.getId()),
+                        title
+                ),
+                buf -> {
+                    buf.writeBoolean(true);
+                    buf.writeResourceLocation(NeoForgeTypeConverters.toResourceLocation(screenId));
+                    buf.writeInt(entity.getId());
+                    buf.writeNbt(NeoForgeTypeConverters.toCompoundTag(data));
                 }
         );
     }
@@ -610,24 +693,63 @@ public class NeoForgeRegistryService implements RegistryService {
     }
 
     private static void onRegisterCommands(RegisterCommandsEvent event) {
+        CommandBuildContext buildCtx = event.getBuildContext();
         for (CommandSpec spec : COMMANDS) {
             if (!spec.isArgument()) {
                 LiteralArgumentBuilder<CommandSourceStack> node = Commands.literal(spec.name());
-                buildCommandNode(node, spec);
+                buildCommandNode(node, spec, buildCtx, List.of());
                 event.getDispatcher().register(node);
             }
         }
     }
 
-    private static void buildCommandNode(ArgumentBuilder<CommandSourceStack, ?> builder, CommandSpec spec) {
+    private static void buildCommandNode(
+            ArgumentBuilder<CommandSourceStack, ?> builder,
+            CommandSpec spec,
+            CommandBuildContext buildCtx,
+            List<CommandSpec> argPath
+    ) {
         if (spec.permissionLevel() > 0) {
             builder.requires(src -> src.hasPermission(spec.permissionLevel()));
         }
+        List<CommandSpec> nextPath = argPath;
+        if (spec.isArgument()) {
+            nextPath = new ArrayList<>(argPath);
+            nextPath.add(spec);
+        }
+        final List<CommandSpec> capturedArgs = List.copyOf(nextPath);
         if (spec.executor() != null) {
             builder.executes(ctx -> {
                 CommandSourceStack src = ctx.getSource();
                 ServerPlayer player = src.getPlayer();
                 Map<String, Object> args = new HashMap<>();
+                for (CommandSpec arg : capturedArgs) {
+                    try {
+                        Object val = switch (arg.argType()) {
+                            case STRING, GREEDY_STRING -> StringArgumentType.getString(ctx, arg.name());
+                            case INT -> IntegerArgumentType.getInteger(ctx, arg.name());
+                            case LONG -> LongArgumentType.getLong(ctx, arg.name());
+                            case DOUBLE -> DoubleArgumentType.getDouble(ctx, arg.name());
+                            case BOOLEAN -> BoolArgumentType.getBool(ctx, arg.name());
+                            case PLAYER -> new NeoForgePlayerAccess(EntityArgument.getPlayer(ctx, arg.name()));
+                            case BLOCK_POS -> NeoForgeTypeConverters.fromBlockPos(BlockPosArgument.getLoadedBlockPos(ctx, arg.name()));
+                            case VEC3 -> NeoForgeTypeConverters.fromVec3(Vec3Argument.getVec3(ctx, arg.name()));
+                            case ENTITY_TYPE -> NeoForgeTypeConverters.fromResourceLocation(
+                                    ResourceArgument.getSummonableEntityType(ctx, arg.name()).key().location());
+                            case DATA_TAG -> {
+                                CompoundTag tag = CompoundTagArgument.getCompoundTag(ctx, arg.name());
+                                DataTag dt = NeoForgeTypeConverters.fromCompoundTag(tag);
+                                dt.putString("revel_raw_snbt", tag.toString());
+                                yield dt;
+                            }
+                            case RESOURCE_ID -> NeoForgeTypeConverters.fromResourceLocation(ResourceLocationArgument.getId(ctx, arg.name()));
+                        };
+                        if (val != null) {
+                            args.put(arg.name(), val);
+                        }
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
                 CommandContext revelCtx = new CommandContext(
                         new NeoForgeWorldAccess(src.getLevel()),
                         player != null ? new NeoForgePlayerAccess(player) : null,
@@ -651,10 +773,15 @@ public class NeoForgeRegistryService implements RegistryService {
                     case DOUBLE -> Commands.argument(child.name(), DoubleArgumentType.doubleArg());
                     case BOOLEAN -> Commands.argument(child.name(), BoolArgumentType.bool());
                     case BLOCK_POS -> Commands.argument(child.name(), BlockPosArgument.blockPos());
-                    case RESOURCE_ID, PLAYER -> Commands.argument(child.name(), ResourceLocationArgument.id());
+                    case VEC3 -> Commands.argument(child.name(), Vec3Argument.vec3());
+                    case ENTITY_TYPE -> Commands.argument(child.name(), ResourceArgument.resource(buildCtx, Registries.ENTITY_TYPE))
+                            .suggests(SuggestionProviders.SUMMONABLE_ENTITIES);
+                    case DATA_TAG -> Commands.argument(child.name(), CompoundTagArgument.compoundTag());
+                    case PLAYER -> Commands.argument(child.name(), EntityArgument.player());
+                    case RESOURCE_ID -> Commands.argument(child.name(), ResourceLocationArgument.id());
                 };
             }
-            buildCommandNode(childNode, child);
+            buildCommandNode(childNode, child, buildCtx, capturedArgs);
             builder.then(childNode);
         }
     }
@@ -784,6 +911,14 @@ public class NeoForgeRegistryService implements RegistryService {
         return SCREEN_HANDLERS.get(id);
     }
 
+    public static EntityScreenHandler getEntityScreenHandler(ResourceId id) {
+        return ENTITY_SCREEN_HANDLERS.get(id);
+    }
+
+    public static boolean isRevelBlock(Block block) {
+        return block instanceof RevelBlock || block instanceof RevelFallingBlock;
+    }
+
     public static Map<ResourceId, HudOverlayProvider> getAllHudOverlays() {
         return Collections.unmodifiableMap(HUD_OVERLAYS);
     }
@@ -804,12 +939,26 @@ public class NeoForgeRegistryService implements RegistryService {
         return Collections.unmodifiableList(BLOCK_TAGS);
     }
 
+    public static List<EntityTagSpec> getAllEntityTags() {
+        return Collections.unmodifiableList(ENTITY_TAGS);
+    }
+
     public static List<AdvancementSpec> getAllAdvancements() {
         return Collections.unmodifiableList(ADVANCEMENTS);
     }
 
     public static List<RecipeViewerInfoSpec> getAllRecipeViewerInfos() {
-        return Collections.unmodifiableList(VIEWER_INFOS);
+        List<RecipeViewerInfoSpec> out = new ArrayList<>(VIEWER_INFOS);
+        for (var provider : DYNAMIC_VIEWER_INFO_PROVIDERS) {
+            try {
+                List<RecipeViewerInfoSpec> extra = provider.get();
+                if (extra != null) {
+                    out.addAll(extra);
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return Collections.unmodifiableList(out);
     }
 
     public static List<KeyMappingSpec> getAllKeyMappings() {

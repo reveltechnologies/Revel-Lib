@@ -170,6 +170,10 @@ public final class RevelVirtualPack implements PackResources {
             if (!blockTags.isEmpty()) {
                 AutoResourceGenerator.generateBlockTagData(blockTags).forEach(this::putText);
             }
+            List<com.reveltechnologies.revel_lib.api.resource.EntityTagSpec> entityTags = NeoForgeRegistryService.getAllEntityTags();
+            if (!entityTags.isEmpty()) {
+                AutoResourceGenerator.generateEntityTagData(entityTags).forEach(this::putText);
+            }
             AutoResourceGenerator.generateItemData(NeoForgeRegistryService.getAllItemSettings()).forEach(this::putText);
             List<ItemTagSpec> itemTags = NeoForgeRegistryService.getAllItemTags();
             if (!itemTags.isEmpty()) {

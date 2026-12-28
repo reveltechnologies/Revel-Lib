@@ -11,6 +11,7 @@ import com.reveltechnologies.revel_lib.api.item.ItemUseContext;
 import com.reveltechnologies.revel_lib.api.item.UseAnimation;
 import com.reveltechnologies.revel_lib.api.media.ParticleSpawnSpec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -191,6 +192,10 @@ public class RevelItem extends Item implements Equipable {
     public boolean isFoil(ItemStack stack) {
         if (settings.glintOverride() != null) {
             return settings.glintOverride();
+        }
+        var custom = stack.get(DataComponents.CUSTOM_DATA);
+        if (custom != null && custom.copyTag().getBoolean("revel_glint")) {
+            return true;
         }
         return super.isFoil(stack);
     }

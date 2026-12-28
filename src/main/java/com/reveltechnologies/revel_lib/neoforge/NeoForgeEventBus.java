@@ -8,39 +8,56 @@ import com.reveltechnologies.revel_lib.api.event.BlockBreakEvent;
 import com.reveltechnologies.revel_lib.api.event.BlockInteractEvent;
 import com.reveltechnologies.revel_lib.api.event.BlockPlaceEvent;
 import com.reveltechnologies.revel_lib.api.event.ChunkLoadEvent;
+import com.reveltechnologies.revel_lib.api.event.EntityInteractEvent;
+import com.reveltechnologies.revel_lib.api.event.EntityMountEvent;
+import com.reveltechnologies.revel_lib.api.event.EntityRemoveEvent;
 import com.reveltechnologies.revel_lib.api.event.EntitySpawnEvent;
+import com.reveltechnologies.revel_lib.api.event.EntityTargetEvent;
 import com.reveltechnologies.revel_lib.api.event.EventBus;
+import com.reveltechnologies.revel_lib.api.event.EventResult;
 import com.reveltechnologies.revel_lib.api.event.EventSubscription;
+import com.reveltechnologies.revel_lib.api.event.ExplosionDetonateEvent;
 import com.reveltechnologies.revel_lib.api.event.LivingDamageEvent;
 import com.reveltechnologies.revel_lib.api.event.LivingDeathEvent;
 import com.reveltechnologies.revel_lib.api.event.PlayerEvent;
 import com.reveltechnologies.revel_lib.api.event.ServerLifecycleEvent;
 import com.reveltechnologies.revel_lib.api.event.ServerTickEvent;
 import com.reveltechnologies.revel_lib.api.event.WorldTickEvent;
+import com.reveltechnologies.revel_lib.api.world.EntityAccess;
 import com.reveltechnologies.revel_lib.api.world.EntitySnapshot;
 import com.reveltechnologies.revel_lib.api.world.PlayerAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.boss.EnderDragonPart;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent.StartTracking;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -173,8 +190,69 @@ public class NeoForgeEventBus implements EventBus {
             }
         });
 
-        bus.addListener((Pre e) -> {
+        bus.addListener((PlayerInteractEvent.EntityInteractSpecific e) -> {
+            // Leave generic interaction to EntityInteract unless specific needed
+        });
+
+        bus.addListener((PlayerInteractEvent.EntityInteract e) -> {
+            Entity raw = e.getTarget();
+            Entity target = (raw instanceof EnderDragonPart part && part.parentMob != null) ? part.parentMob : raw;
+            EntityInteractEvent evt = new EntityInteractEvent(
+                    new NeoForgeWorldAccess(e.getLevel()),
+                    new NeoForgePlayerAccess(e.getEntity()),
+                    new NeoForgeEntityAccess(target),
+                    NeoForgeTypeConverters.fromItemStack(e.getItemStack()),
+                    e.getHand() == InteractionHand.MAIN_HAND,
+                    updated -> e.getEntity().setItemInHand(e.getHand(), NeoForgeTypeConverters.toItemStack(updated))
+            );
+            EventBus.INSTANCE.post(evt);
+            if (evt.isCancelled() || evt.result() == EventResult.ALLOW || evt.result() == EventResult.CANCEL) {
+                e.setCanceled(true);
+                e.setCancellationResult(evt.result() == EventResult.ALLOW
+                        ? net.minecraft.world.InteractionResult.sidedSuccess(e.getLevel().isClientSide())
+                        : net.minecraft.world.InteractionResult.CONSUME);
+                if (!e.getLevel().isClientSide()) {
+                    e.getEntity().swing(e.getHand(), true);
+                }
+            }
+        });
+
+        bus.addListener((EntityTickEvent.Pre e) -> {
+            if (!e.getEntity().level().isClientSide() && e.getEntity() instanceof Mob mob) {
+                RevelMobAiController.onMobTickPre(mob);
+                RevelMountController.onMountedMobTick(mob);
+            }
+        });
+
+        bus.addListener((EntityTickEvent.Post e) -> {
+            if (!e.getEntity().level().isClientSide() && e.getEntity() instanceof Mob mob) {
+                RevelMobAiController.onMobTickPost(mob);
+            }
+        });
+
+        bus.addListener((LivingIncomingDamageEvent e) -> {
             LivingEntity entity = e.getEntity();
+            Entity attacker = e.getSource().getEntity();
+            Entity direct = e.getSource().getDirectEntity();
+
+            // Built-in Revel-Lib alliance & mount fall safety
+            RevelEntityManager.EntityState state = RevelEntityManager.getStateIfPresent(entity);
+            if (state != null && state.mountProfile.enabled() && state.mountProfile.negateFallDamageWhenMounted()
+                    && entity.isVehicle() && e.getSource().is(DamageTypeTags.IS_FALL)) {
+                e.setCanceled(true);
+                return;
+            }
+            if (attacker != null && RevelEntityManager.areEntitiesAllied(entity, attacker)) {
+                boolean cancel = true;
+                if (attacker instanceof Player && state != null && state.allianceSpec.active() && !state.allianceSpec.preventOwnerFriendlyFire()) {
+                    cancel = false;
+                }
+                if (cancel) {
+                    e.setCanceled(true);
+                    return;
+                }
+            }
+
             ResourceId dmgType = e.getSource().typeHolder().unwrapKey()
                     .map(k -> NeoForgeTypeConverters.fromResourceLocation(k.location()))
                     .orElse(ResourceId.minecraft("generic"));
@@ -182,25 +260,33 @@ public class NeoForgeEventBus implements EventBus {
                     new NeoForgeWorldAccess(entity.level()),
                     toSnapshot(entity),
                     dmgType,
-                    e.getNewDamage()
+                    e.getAmount(),
+                    new NeoForgeEntityAccess(entity),
+                    attacker != null ? new NeoForgeEntityAccess(attacker) : null,
+                    direct != null ? new NeoForgeEntityAccess(direct) : null
             );
             EventBus.INSTANCE.post(evt);
             if (evt.isCancelled()) {
-                e.setNewDamage(0.0f);
+                e.setCanceled(true);
             } else {
-                e.setNewDamage(evt.amount());
+                e.setAmount(evt.amount());
             }
         });
 
         bus.addListener((net.neoforged.neoforge.event.entity.living.LivingDeathEvent e) -> {
             LivingEntity entity = e.getEntity();
+            Entity killer = e.getSource().getEntity();
             ResourceId dmgType = e.getSource().typeHolder().unwrapKey()
                     .map(k -> NeoForgeTypeConverters.fromResourceLocation(k.location()))
                     .orElse(ResourceId.minecraft("generic"));
+            String deathMsg = e.getSource().getLocalizedDeathMessage(entity).getString();
             LivingDeathEvent evt = new LivingDeathEvent(
                     new NeoForgeWorldAccess(entity.level()),
                     toSnapshot(entity),
-                    dmgType
+                    dmgType,
+                    new NeoForgeEntityAccess(entity),
+                    killer != null ? new NeoForgeEntityAccess(killer) : null,
+                    deathMsg
             );
             EventBus.INSTANCE.post(evt);
             if (evt.isCancelled()) {
@@ -210,11 +296,99 @@ public class NeoForgeEventBus implements EventBus {
             }
         });
 
+        bus.addListener((LivingChangeTargetEvent e) -> {
+            LivingEntity entity = e.getEntity();
+            LivingEntity target = e.getNewAboutToBeSetTarget();
+            if (target != null && !RevelMobAiController.canAttack(entity, target)) {
+                e.setCanceled(true);
+                return;
+            }
+            EntityTargetEvent evt = new EntityTargetEvent(
+                    new NeoForgeWorldAccess(entity.level()),
+                    new NeoForgeEntityAccess(entity),
+                    target != null ? new NeoForgeEntityAccess(target) : null
+            );
+            EventBus.INSTANCE.post(evt);
+            if (evt.isCancelled()) {
+                e.setCanceled(true);
+            }
+        });
+
+        bus.addListener((net.neoforged.neoforge.event.entity.EntityMountEvent e) -> {
+            if (e.getEntityMounting() == null || e.getEntityBeingMounted() == null) {
+                return;
+            }
+            EntityMountEvent evt = new EntityMountEvent(
+                    new NeoForgeWorldAccess(e.getLevel()),
+                    new NeoForgeEntityAccess(e.getEntityMounting()),
+                    new NeoForgeEntityAccess(e.getEntityBeingMounted()),
+                    e.isMounting()
+            );
+            EventBus.INSTANCE.post(evt);
+            if (evt.isCancelled()) {
+                e.setCanceled(true);
+            }
+        });
+
+        bus.addListener((ExplosionEvent.Detonate e) -> {
+            Entity rawSrc = e.getExplosion().getDirectSourceEntity();
+            final Entity src = rawSrc != null ? rawSrc : e.getExplosion().getIndirectSourceEntity();
+            List<EntityAccess> affected = new ArrayList<>();
+            for (Entity ent : e.getAffectedEntities()) {
+                affected.add(new NeoForgeEntityAccess(ent));
+            }
+            var mcPos = e.getExplosion().center();
+            ExplosionDetonateEvent evt = new ExplosionDetonateEvent(
+                    new NeoForgeWorldAccess(e.getLevel()),
+                    new Vec3(mcPos.x, mcPos.y, mcPos.z),
+                    e.getExplosion().radius(),
+                    src != null ? new NeoForgeEntityAccess(src) : null,
+                    affected
+            );
+            EventBus.INSTANCE.post(evt);
+            java.util.Set<java.util.UUID> remaining = new java.util.HashSet<>();
+            for (EntityAccess ea : evt.affectedEntities()) {
+                remaining.add(ea.uuid());
+            }
+            e.getAffectedEntities().removeIf(ent -> !remaining.contains(ent.getUUID())
+                    || (src != null && RevelEntityManager.areEntitiesAllied(src, ent)));
+        });
+
+        bus.addListener((StartTracking e) -> {
+            if (e.getEntity() instanceof ServerPlayer sp) {
+                RevelEntityManager.syncVisualToPlayer(e.getTarget(), sp);
+            }
+        });
+
+        bus.addListener((EntityLeaveLevelEvent e) -> {
+            if (!e.getLevel().isClientSide()) {
+                Entity.RemovalReason rr = e.getEntity().getRemovalReason();
+                EntityRemoveEvent.Reason reason = switch (rr) {
+                    case KILLED -> EntityRemoveEvent.Reason.KILLED;
+                    case DISCARDED -> EntityRemoveEvent.Reason.DISCARDED;
+                    case UNLOADED_TO_CHUNK -> EntityRemoveEvent.Reason.UNLOADED_TO_CHUNK;
+                    case UNLOADED_WITH_PLAYER -> EntityRemoveEvent.Reason.UNLOADED_WITH_PLAYER;
+                    case CHANGED_DIMENSION -> EntityRemoveEvent.Reason.CHANGED_DIMENSION;
+                    case null -> EntityRemoveEvent.Reason.OTHER;
+                };
+                EventBus.INSTANCE.post(new EntityRemoveEvent(
+                        new NeoForgeWorldAccess(e.getLevel()),
+                        new NeoForgeEntityAccess(e.getEntity()),
+                        reason
+                ));
+            }
+        });
+
         bus.addListener((EntityJoinLevelEvent e) -> {
             Entity entity = e.getEntity();
+            if (!e.getLevel().isClientSide()) {
+                RevelEntityManager.onEntityJoinServer(entity);
+            }
             EntitySpawnEvent evt = new EntitySpawnEvent(
                     new NeoForgeWorldAccess(e.getLevel()),
-                    toSnapshot(entity)
+                    toSnapshot(entity),
+                    new NeoForgeEntityAccess(entity),
+                    e.loadedFromDisk()
             );
             EventBus.INSTANCE.post(evt);
             if (evt.isCancelled()) {

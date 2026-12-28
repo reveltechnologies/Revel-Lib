@@ -211,4 +211,50 @@ public final class NeoForgePlayerAccess implements PlayerAccess {
     public DataTag persistentData() {
         return NeoForgeTypeConverters.fromCompoundTag(player.getPersistentData());
     }
+
+    @Override
+    public java.util.Optional<ResourceId> respawnDimension() {
+        if (player instanceof ServerPlayer sp) {
+            return java.util.Optional.of(NeoForgeTypeConverters.fromResourceLocation(sp.getRespawnDimension().location()));
+        }
+        return java.util.Optional.empty();
+    }
+
+    @Override
+    public java.util.Optional<Vec3> respawnPosition() {
+        if (player instanceof ServerPlayer sp && sp.getRespawnPosition() != null) {
+            var p = sp.getRespawnPosition();
+            return java.util.Optional.of(new Vec3(p.getX(), p.getY(), p.getZ()));
+        }
+        return java.util.Optional.empty();
+    }
+
+    @Override
+    public java.util.Optional<com.reveltechnologies.revel_lib.api.world.EntityAccess> getVehicle() {
+        return player.getVehicle() != null
+                ? java.util.Optional.of(new NeoForgeEntityAccess(player.getVehicle()))
+                : java.util.Optional.empty();
+    }
+
+    @Override
+    public com.reveltechnologies.revel_lib.api.world.EntityAccess asEntity() {
+        return new NeoForgeEntityAccess(player);
+    }
+
+    @Override
+    public void openEntityScreen(ResourceId screenId, com.reveltechnologies.revel_lib.api.world.EntityAccess entity) {
+        if (player instanceof ServerPlayer sp && entity instanceof NeoForgeEntityAccess ea) {
+            NeoForgeRegistryService.openEntityScreen(sp, screenId, ea.entity());
+        }
+    }
+
+    @Override
+    public void sendTranslatableMessage(String translationKey, Object... args) {
+        player.sendSystemMessage(Component.translatable(translationKey, args));
+    }
+
+    @Override
+    public void sendTranslatableActionBar(String translationKey, Object... args) {
+        player.displayClientMessage(Component.translatable(translationKey, args), true);
+    }
 }

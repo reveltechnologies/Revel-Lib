@@ -16,6 +16,9 @@ description='''
 A cross-loader library mod providing a unified API for modders.
 '''
 
+[[mixins]]
+    config="revel_lib.mixins.json"
+
 [[dependencies.${mod_id}]]
     modId="neoforge"
     type="required"

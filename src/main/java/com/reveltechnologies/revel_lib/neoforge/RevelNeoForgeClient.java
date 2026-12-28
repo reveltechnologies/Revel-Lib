@@ -9,6 +9,8 @@ import com.reveltechnologies.revel_lib.api.block.BlockSettings;
 import com.reveltechnologies.revel_lib.api.block.BlockStateSnapshot;
 import com.reveltechnologies.revel_lib.api.blockentity.BlockEntityTypeSettings;
 import com.reveltechnologies.revel_lib.api.client.KeyMappingSpec;
+import com.reveltechnologies.revel_lib.api.event.ClientChatReceiveEvent;
+import com.reveltechnologies.revel_lib.api.event.ClientInteractionEvent;
 import com.reveltechnologies.revel_lib.api.event.ClientTickEvent;
 import com.reveltechnologies.revel_lib.api.event.EventBus;
 import com.reveltechnologies.revel_lib.api.hud.HudLookContext;
@@ -25,6 +27,7 @@ import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
@@ -34,9 +37,13 @@ import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -47,7 +54,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
@@ -109,6 +119,15 @@ public final class RevelNeoForgeClient {
             RevelClientBridge.openScreen(ResourceId.parse(screenIdStr), mc.level, new net.minecraft.core.BlockPos(x, y, z));
         });
 
+        NetworkService.INSTANCE.registerPacket(NeoForgeNetworkService.SCREEN_SYNC_PACKET, (payload, isClientbound) -> {
+            if (!isClientbound) {
+                return;
+            }
+            int containerId = payload.getInt("containerId", -1);
+            var syncTag = payload.getTag("syncData");
+            RevelContainerScreen.onSyncPacketReceived(containerId, syncTag);
+        });
+
         RevelClientBridge.setScreenOpener((screenId, level, pos) -> {
             ScreenHandler handler = NeoForgeRegistryService.getScreenHandler(screenId);
             if (handler != null) {
@@ -136,6 +155,7 @@ public final class RevelNeoForgeClient {
 
         modEventBus.addListener(RevelNeoForgeClient::onClientSetup);
         modEventBus.addListener(RevelNeoForgeClient::onRegisterRenderers);
+        modEventBus.addListener(RevelNeoForgeClient::onAddLayers);
         modEventBus.addListener(RevelNeoForgeClient::onRegisterAdditionalModels);
         modEventBus.addListener(RevelNeoForgeClient::onRegisterBlockColors);
         modEventBus.addListener(RevelNeoForgeClient::onRegisterItemColors);
@@ -145,6 +165,9 @@ public final class RevelNeoForgeClient {
                 event.register(NeoForgeRegistryService.getRevelMenuType(), RevelContainerScreen::new));
 
         NeoForge.EVENT_BUS.addListener(RevelNeoForgeClient::onClientTick);
+        NeoForge.EVENT_BUS.addListener(RevelNeoForgeClient::onClientChat);
+        NeoForge.EVENT_BUS.addListener(RevelNeoForgeClient::onInteractionTrigger);
+        NeoForge.EVENT_BUS.addListener(RevelNeoForgeClient::onClientLogout);
         NeoForge.EVENT_BUS.addListener(RevelNeoForgeClient::onRenderGui);
         NeoForge.EVENT_BUS.addListener(RevelNeoForgeClient::onRenderLevelStage);
     }
@@ -165,8 +188,9 @@ public final class RevelNeoForgeClient {
 
             for (Map.Entry<ResourceId, DeferredHolder<Block, Block>> entry : NeoForgeRegistryService.getRegisteredBlocks().entrySet()) {
                 Block block = entry.getValue().get();
-                if (block instanceof RevelBlock rb) {
-                    BlockRenderLayer layer = rb.settings().renderLayer();
+                BlockSettings settings = NeoForgeRegistryService.getAllBlockSettings().get(entry.getKey());
+                if (settings != null) {
+                    BlockRenderLayer layer = settings.renderLayer();
                     RenderType rt = switch (layer) {
                         case SOLID -> RenderType.solid();
                         case CUTOUT -> RenderType.cutout();
@@ -296,9 +320,10 @@ public final class RevelNeoForgeClient {
 
     private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
         for (KeyMappingSpec spec : NeoForgeRegistryService.getAllKeyMappings()) {
+            InputConstants.Type inputType = spec.isMouse() ? InputConstants.Type.MOUSE : InputConstants.Type.KEYSYM;
             KeyMapping km = new KeyMapping(
                     spec.translationKey(),
-                    InputConstants.Type.KEYSYM,
+                    inputType,
                     spec.defaultKeyCode(),
                     spec.categoryKey()
             );
@@ -308,7 +333,27 @@ public final class RevelNeoForgeClient {
         }
     }
 
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void onAddLayers(EntityRenderersEvent.AddLayers event) {
+        for (EntityType<?> type : event.getEntityTypes()) {
+            try {
+                var renderer = event.getRenderer((EntityType) type);
+                if (renderer instanceof LivingEntityRenderer<?, ?> livingRenderer) {
+                    livingRenderer.addLayer(new EntityAccessoryRenderLayer(livingRenderer));
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        for (PlayerSkin.Model skin : event.getSkins()) {
+            var renderer = event.getSkin(skin);
+            if (renderer instanceof LivingEntityRenderer<?, ?> livingRenderer) {
+                livingRenderer.addLayer(new EntityAccessoryRenderLayer(livingRenderer));
+            }
+        }
+    }
+
     private static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        RevelMountController.clientTick();
         for (Map.Entry<ResourceId, KeyMapping> entry : REGISTERED_KEYS.entrySet()) {
             while (entry.getValue().consumeClick()) {
                 Runnable cb = KEY_CALLBACKS.get(entry.getKey());
@@ -318,6 +363,41 @@ public final class RevelNeoForgeClient {
             }
         }
         EventBus.INSTANCE.post(new ClientTickEvent(ClientTickEvent.Phase.END, CLIENT_TICKS.incrementAndGet()));
+    }
+
+    private static void onClientChat(ClientChatReceivedEvent event) {
+        String key = "";
+        if (event.getMessage().getContents() instanceof TranslatableContents tc) {
+            key = tc.getKey();
+        }
+        ClientChatReceiveEvent evt = new ClientChatReceiveEvent(key, event.getMessage().getString(), event.isSystem());
+        EventBus.INSTANCE.post(evt);
+        if (evt.isCancelled()) {
+            event.setCanceled(true);
+        }
+    }
+
+    private static void onInteractionTrigger(InputEvent.InteractionKeyMappingTriggered event) {
+        ClientInteractionEvent.Action action;
+        if (event.isAttack()) {
+            action = ClientInteractionEvent.Action.ATTACK;
+        } else if (event.isUseItem()) {
+            action = ClientInteractionEvent.Action.USE;
+        } else if (event.isPickBlock()) {
+            action = ClientInteractionEvent.Action.PICK_ITEM;
+        } else {
+            return;
+        }
+        ClientInteractionEvent evt = new ClientInteractionEvent(action);
+        EventBus.INSTANCE.post(evt);
+        if (evt.isCancelled()) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+        }
+    }
+
+    private static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        RevelEntityManager.clearClientCache();
     }
 
     private static void onRenderGui(RenderGuiEvent.Post event) {

@@ -346,6 +346,7 @@ public final class NeoForgeTypeConverters {
             case FEET -> net.minecraft.world.entity.EquipmentSlot.FEET;
             case MAINHAND -> net.minecraft.world.entity.EquipmentSlot.MAINHAND;
             case OFFHAND -> net.minecraft.world.entity.EquipmentSlot.OFFHAND;
+            case BODY -> net.minecraft.world.entity.EquipmentSlot.BODY;
         };
     }
 
@@ -357,6 +358,7 @@ public final class NeoForgeTypeConverters {
             case FEET -> EquipmentSlot.FEET;
             case MAINHAND -> EquipmentSlot.MAINHAND;
             case OFFHAND -> EquipmentSlot.OFFHAND;
+            case BODY -> EquipmentSlot.BODY;
             default -> EquipmentSlot.MAINHAND;
         };
     }

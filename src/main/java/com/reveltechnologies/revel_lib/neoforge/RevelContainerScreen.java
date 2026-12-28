@@ -78,7 +78,8 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         this.imageHeight = current.height();
         this.titleLabelX = 8;
         this.titleLabelY = 6;
-        this.inventoryLabelX = Math.max(8, (this.imageWidth - 176) / 2 + 8);
+        int customInvX = lastSyncData != null ? lastSyncData.getInt("revel_player_inv_x", -1) : -1;
+        this.inventoryLabelX = customInvX >= 0 ? customInvX : Math.max(8, (this.imageWidth - 176) / 2 + 8);
         this.inventoryLabelY = this.imageHeight - 94;
     }
 
@@ -87,8 +88,29 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             if (widget instanceof TextureWidget tw && tw.id().startsWith("bg")) {
                 return true;
             }
+            if (widget instanceof PanelWidget pw && "bg".equals(pw.id())) {
+                return true;
+            }
         }
         return false;
+    }
+
+    private static void draw3DSlot(GuiGraphics graphics, int x, int y, boolean darkMode) {
+        if (darkMode) {
+            graphics.fill(x - 1, y - 1, x + 17, y + 17, 0xFF333333);
+            graphics.fill(x, y, x + 16, y + 16, 0xFF181818);
+            graphics.fill(x - 1, y - 1, x + 16, y, 0xFF000000);
+            graphics.fill(x - 1, y - 1, x, y + 16, 0xFF000000);
+            graphics.fill(x + 16, y, x + 17, y + 17, 0xFF555555);
+            graphics.fill(x, y + 16, x + 17, y + 17, 0xFF555555);
+        } else {
+            graphics.fill(x - 1, y - 1, x + 17, y + 17, 0xFF8B8B8B);
+            graphics.fill(x, y, x + 16, y + 16, 0xFF8B8B8B);
+            graphics.fill(x - 1, y - 1, x + 16, y, 0xFF373737);
+            graphics.fill(x - 1, y - 1, x, y + 16, 0xFF373737);
+            graphics.fill(x + 16, y, x + 17, y + 17, 0xFFFFFFFF);
+            graphics.fill(x, y + 16, x + 17, y + 17, 0xFFFFFFFF);
+        }
     }
 
     private ScreenSettings rebuildSettings() {
@@ -313,6 +335,11 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         }
 
         hoveredTooltip = null;
+        String slotStyle = lastSyncData != null ? lastSyncData.getString("revel_slot_style", "") : "";
+        boolean has3DSlots = "light_3d".equals(slotStyle) || "dark_3d".equals(slotStyle);
+        boolean dark3DSlots = "dark_3d".equals(slotStyle);
+        boolean panelBezel = lastSyncData != null && lastSyncData.getBoolean("revel_panel_bezel", false);
+        boolean flatProgress = lastSyncData != null && lastSyncData.getBoolean("revel_flat_progress_bar", false);
         for (UiWidget widget : current.widgets()) {
             int wx = left + widget.x();
             int wy = top + widget.y();
@@ -333,8 +360,21 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                     RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
                 }
             } else if (widget instanceof PanelWidget pw) {
-                graphics.fill(wx, wy, wx + pw.width(), wy + pw.height(), 0xFF000000 | pw.borderColorRgb());
-                graphics.fill(wx + 1, wy + 1, wx + pw.width() - 1, wy + pw.height() - 1, 0xFF000000 | pw.backgroundColorRgb());
+                if ("bg".equals(pw.id()) && panelBezel) {
+                    graphics.fill(wx, wy, wx + pw.width(), wy + pw.height(), 0xFF000000 | pw.backgroundColorRgb());
+                    // Crisp 2px vanilla bezel highlights & shadows
+                    graphics.fill(wx, wy, wx + pw.width(), wy + 1, 0xFFFFFFFF);
+                    graphics.fill(wx, wy, wx + 1, wy + pw.height(), 0xFFFFFFFF);
+                    graphics.fill(wx + 1, wy + 1, wx + pw.width() - 1, wy + 2, 0xFFFFFFFF);
+                    graphics.fill(wx + 1, wy + 1, wx + 2, wy + pw.height() - 1, 0xFFFFFFFF);
+                    graphics.fill(wx, wy + pw.height() - 1, wx + pw.width(), wy + pw.height(), 0xFF000000);
+                    graphics.fill(wx + pw.width() - 1, wy, wx + pw.width(), wy + pw.height(), 0xFF000000);
+                    graphics.fill(wx + 1, wy + pw.height() - 2, wx + pw.width() - 1, wy + pw.height() - 1, 0xFF555555);
+                    graphics.fill(wx + pw.width() - 2, wy + 1, wx + pw.width() - 1, wy + pw.height() - 1, 0xFF555555);
+                } else {
+                    graphics.fill(wx, wy, wx + pw.width(), wy + pw.height(), 0xFF000000 | pw.borderColorRgb());
+                    graphics.fill(wx + 1, wy + 1, wx + pw.width() - 1, wy + pw.height() - 1, 0xFF000000 | pw.backgroundColorRgb());
+                }
             } else if (widget instanceof ProgressBarWidget pb) {
                 if ("cook_bar".equals(pb.id()) || (!pb.vertical() && pb.width() == 24 && pb.height() == 17)) {
                     graphics.blit(VANILLA_FURNACE_TEX, wx, wy, 79, 34, 24, 17);
@@ -347,6 +387,23 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                     int fillH = Math.round(14 * Math.max(0.0f, Math.min(1.0f, pb.progress())));
                     if (fillH > 0) {
                         graphics.blitSprite(LIT_PROGRESS_SPRITE, 14, 14, 0, 14 - fillH, wx, wy + 14 - fillH, 14, fillH);
+                    }
+                } else if (flatProgress) {
+                    int bgRgb = lastSyncData.getInt("revel_progress_bg_rgb", 0x8B8B8B);
+                    int borderRgb = lastSyncData.getInt("revel_progress_border_rgb", 0x333333);
+                    graphics.fill(wx, wy, wx + pb.width(), wy + pb.height(), 0xFF000000 | bgRgb);
+                    graphics.renderOutline(wx, wy, pb.width(), pb.height(), 0xFF000000 | borderRgb);
+                    float ratio = Math.max(0.0f, Math.min(1.0f, pb.progress()));
+                    if (pb.vertical()) {
+                        int fillH = Math.min(pb.height() - 2, (int) (ratio * (pb.height() - 2)));
+                        if (fillH > 0) {
+                            graphics.fill(wx + 1, wy + pb.height() - 1 - fillH, wx + pb.width() - 1, wy + pb.height() - 1, 0xFF000000 | pb.fillColorRgb());
+                        }
+                    } else {
+                        int fillW = Math.min(pb.width() - 2, (int) (ratio * (pb.width() - 2)));
+                        if (fillW > 0) {
+                            graphics.fill(wx + 1, wy + 1, wx + 1 + fillW, wy + pb.height() - 1, 0xFF000000 | pb.fillColorRgb());
+                        }
                     }
                 } else {
                     graphics.fill(wx - 1, wy - 1, wx + pb.width() + 1, wy + pb.height() + 1, 0xFF373737);
@@ -361,7 +418,7 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                         graphics.fill(wx, wy, wx + fillW, wy + pb.height(), 0xFF000000 | pb.fillColorRgb());
                     }
                 }
-                if (pb.tooltip() != null && !pb.tooltip().isEmpty() && mouseX >= wx && mouseX <= wx + pb.width() && mouseY >= wy && mouseY <= wy + pb.height()) {
+                if (pb.tooltip() != null && !pb.tooltip().isEmpty() && mouseX >= wx && mouseX < wx + pb.width() && mouseY >= wy && mouseY < wy + pb.height()) {
                     hoveredTooltip = pb.tooltip();
                 }
             } else if (widget instanceof FluidTankWidget fw) {
@@ -376,7 +433,9 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                     hoveredTooltip = fw.amountMb() + " / " + fw.capacityMb() + " mB";
                 }
             } else if (widget instanceof SlotWidget sw) {
-                if (!customBg) {
+                if (has3DSlots) {
+                    draw3DSlot(graphics, wx, wy, dark3DSlots);
+                } else if (!customBg) {
                     if (!sw.allowInsert() && sw.allowExtract()) {
                         graphics.blit(VANILLA_FURNACE_TEX, wx - 5, wy - 5, 111, 30, 26, 26);
                     } else {
@@ -384,13 +443,48 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                     }
                 }
             } else if (widget instanceof LabelWidget lw) {
-                if (lw.text().startsWith("key:")) {
-                    Component comp = Component.translatable(lw.text().substring(4));
+                String raw = lw.text();
+                float labelScale = 1.0f;
+                int maxWidth = -1;
+                while (true) {
+                    if (raw.startsWith("scale:")) {
+                        int next = raw.indexOf(':', 6);
+                        if (next > 6) {
+                            try {
+                                labelScale = Float.parseFloat(raw.substring(6, next));
+                            } catch (NumberFormatException ignored) {
+                            }
+                            raw = raw.substring(next + 1);
+                            continue;
+                        }
+                    } else if (raw.startsWith("maxw:")) {
+                        int next = raw.indexOf(':', 5);
+                        if (next > 5) {
+                            try {
+                                maxWidth = Integer.parseInt(raw.substring(5, next));
+                            } catch (NumberFormatException ignored) {
+                            }
+                            raw = raw.substring(next + 1);
+                            continue;
+                        }
+                    }
+                    break;
+                }
+                Component comp = raw.startsWith("key:") ? Component.translatable(raw.substring(4)) : Component.literal(raw);
+                if (maxWidth > 0 && this.font.width(comp) > maxWidth) {
+                    String truncated = this.font.plainSubstrByWidth(comp.getString(), Math.max(8, maxWidth - 7));
+                    comp = Component.literal(truncated + "...");
+                }
+                if (Math.abs(labelScale - 1.0f) > 0.01f) {
+                    graphics.pose().pushPose();
+                    graphics.pose().translate(wx, wy, 0.0f);
+                    graphics.pose().scale(labelScale, labelScale, 1.0f);
+                    int drawX = lw.centered() ? -this.font.width(comp) / 2 : 0;
+                    graphics.drawString(this.font, comp, drawX, 0, lw.colorRgb(), lw.shadow());
+                    graphics.pose().popPose();
+                } else {
                     int drawX = lw.centered() ? wx - this.font.width(comp) / 2 : wx;
                     graphics.drawString(this.font, comp, drawX, wy, lw.colorRgb(), lw.shadow());
-                } else {
-                    int drawX = lw.centered() ? wx - this.font.width(lw.text()) / 2 : wx;
-                    graphics.drawString(this.font, lw.text(), drawX, wy, lw.colorRgb(), lw.shadow());
                 }
             } else if (widget instanceof ItemIconWidget iw) {
                 Item item = BuiltInRegistries.ITEM.get(NeoForgeTypeConverters.toResourceLocation(iw.itemId()));
@@ -412,18 +506,34 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                 }
             }
         }
+
+        if (current.showPlayerInventory() && has3DSlots) {
+            int customInvX = lastSyncData.getInt("revel_player_inv_x", -1);
+            int invX = customInvX >= 0 ? customInvX : Math.max(8, (this.imageWidth - 176) / 2 + 8);
+            int invY = this.imageHeight - 82;
+            int hotbarY = this.imageHeight - 24;
+            for (int row = 0; row < 3; row++) {
+                for (int col = 0; col < 9; col++) {
+                    draw3DSlot(graphics, left + invX + col * 18, top + invY + row * 18, dark3DSlots);
+                }
+            }
+            for (int col = 0; col < 9; col++) {
+                draw3DSlot(graphics, left + invX + col * 18, top + hotbarY, dark3DSlots);
+            }
+        }
     }
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         boolean hasTitle = current.titleKey() != null && !current.titleKey().isEmpty();
+        int invLabelColor = lastSyncData != null ? lastSyncData.getInt("revel_inv_label_color", 0x404040) : 0x404040;
         if (current.showPlayerInventory()) {
             if (hasTitle) {
                 Component titleComp = Component.translatable(current.titleKey());
                 int titleX = (this.imageWidth - this.font.width(titleComp)) / 2;
                 graphics.drawString(this.font, titleComp, titleX, this.titleLabelY, 0x404040, false);
             }
-            graphics.drawString(this.font, this.playerInventoryTitle, this.inventoryLabelX, this.inventoryLabelY, 0x404040, false);
+            graphics.drawString(this.font, this.playerInventoryTitle, this.inventoryLabelX, this.inventoryLabelY, invLabelColor, false);
         } else if (hasTitle) {
             Component titleComp = Component.translatable(current.titleKey());
             graphics.drawString(this.font, titleComp, this.titleLabelX, this.titleLabelY, 0x404040, false);
@@ -597,8 +707,9 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             boolean bounce = usesSlotBounce();
             String fontTex = countFontTexture();
             boolean hasBitmapFont = !fontTex.isEmpty();
+            boolean compactCounts = lastSyncData != null && lastSyncData.getBoolean("revel_compact_slot_counts", false);
             boolean isOversized = stack.getCount() > 64;
-            if (!bounce && !hasBitmapFont && !isOversized) {
+            if (!bounce && !hasBitmapFont && !compactCounts && !isOversized) {
                 super.renderSlot(graphics, slot);
                 return;
             }
@@ -633,6 +744,20 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                 if (stack.getCount() > 1) {
                     drawBitmapItemCount(graphics, fontTex, formatCompactCount(stack.getCount()), slot.x, slot.y);
                 }
+            } else if (compactCounts) {
+                if (stack.getCount() > 1) {
+                    String countText = formatCompactCountLower(stack.getCount());
+                    int visibleChars = countText.replace(".", "").length();
+                    float textScale = visibleChars >= 4 ? 0.65f : 0.8f;
+                    graphics.pose().pushPose();
+                    graphics.pose().translate(0.0f, 0.0f, 200.0f);
+                    graphics.pose().scale(textScale, textScale, 1.0f);
+                    float tx = (slot.x + 16) / textScale - this.font.width(countText);
+                    float ty = (slot.y + 16) / textScale - 8;
+                    graphics.drawString(this.font, countText, (int) tx, (int) ty, 0xFFFFFF, true);
+                    graphics.pose().popPose();
+                }
+                graphics.renderItemDecorations(this.font, stack, slot.x, slot.y, "");
             } else if (isOversized) {
                 graphics.renderItemDecorations(this.font, stack, slot.x, slot.y, formatCompactCount(stack.getCount()));
             } else {
@@ -641,6 +766,20 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         } else {
             super.renderSlot(graphics, slot);
         }
+    }
+
+    private static String formatCompactCountLower(int count) {
+        if (count >= 1_000_000) {
+            double v = count / 1_000_000.0;
+            if (count >= 10_000_000) return String.format("%.0fM", v);
+            return v % 1 == 0 ? String.format("%.0fM", v) : String.format("%.1fM", v);
+        }
+        if (count >= 1_000) {
+            double v = count / 1_000.0;
+            if (count >= 10_000) return String.format("%.0fk", v);
+            return v % 1 == 0 ? String.format("%.0fk", v) : String.format("%.1fk", v);
+        }
+        return String.valueOf(count);
     }
 
     private static String formatCompactCount(int count) {
@@ -708,6 +847,67 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         graphics.pose().popPose();
     }
 
+    private static List<Component> parseFormattedTooltip(String rawTooltip) {
+        String[] rawLines = rawTooltip.split("\\n", -1);
+        List<Component> lines = new ArrayList<>(rawLines.length);
+        for (int i = 0; i < rawLines.length; i++) {
+            String raw = rawLines[i];
+            if (raw.isEmpty()) {
+                lines.add(Component.empty());
+                continue;
+            }
+            ChatFormatting color = (i == 0) ? ChatFormatting.WHITE : ChatFormatting.GRAY;
+            Integer hexColor = null;
+            boolean underline = false;
+            while (true) {
+                if (raw.startsWith("white:")) {
+                    color = ChatFormatting.WHITE;
+                    raw = raw.substring(6);
+                } else if (raw.startsWith("gray:")) {
+                    color = ChatFormatting.GRAY;
+                    raw = raw.substring(5);
+                } else if (raw.startsWith("dark_gray:")) {
+                    color = ChatFormatting.DARK_GRAY;
+                    raw = raw.substring(10);
+                } else if (raw.startsWith("red:")) {
+                    color = ChatFormatting.RED;
+                    raw = raw.substring(4);
+                } else if (raw.startsWith("gold:")) {
+                    color = ChatFormatting.GOLD;
+                    raw = raw.substring(5);
+                } else if (raw.startsWith("green:")) {
+                    color = ChatFormatting.GREEN;
+                    raw = raw.substring(6);
+                } else if (raw.startsWith("underline:")) {
+                    underline = true;
+                    raw = raw.substring(10);
+                } else if (raw.length() >= 8 && raw.charAt(0) == '#' && raw.charAt(7) == ':') {
+                    try {
+                        hexColor = Integer.parseInt(raw.substring(1, 7), 16);
+                    } catch (NumberFormatException ignored) {
+                    }
+                    raw = raw.substring(8);
+                } else {
+                    break;
+                }
+            }
+            boolean isKey = raw.startsWith("key:");
+            Component comp = isKey ? Component.translatable(raw.substring(4)) : Component.literal(raw);
+            net.minecraft.network.chat.MutableComponent styled = comp.copy();
+            if (hexColor != null) {
+                final int rgb = hexColor;
+                styled = styled.withStyle(s -> s.withColor(rgb));
+            } else {
+                styled = styled.withStyle(color);
+            }
+            if (underline) {
+                styled = styled.withStyle(ChatFormatting.UNDERLINE);
+            }
+            lines.add(styled);
+        }
+        return lines;
+    }
+
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         hoveredTooltipLines = null;
@@ -719,35 +919,7 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                     int wx = this.leftPos + bw.x();
                     int wy = this.topPos + bw.y();
                     if (mouseX >= wx && mouseX < wx + bw.width() && mouseY >= wy && mouseY < wy + bw.height()) {
-                        String[] rawLines = bw.tooltip().split("\\n");
-                        List<Component> lines = new ArrayList<>(rawLines.length);
-                        for (int i = 0; i < rawLines.length; i++) {
-                            String raw = rawLines[i];
-                            ChatFormatting color = (i == 0) ? ChatFormatting.WHITE : ChatFormatting.GRAY;
-                            if (raw.startsWith("white:")) {
-                                color = ChatFormatting.WHITE;
-                                raw = raw.substring(6);
-                            } else if (raw.startsWith("gray:")) {
-                                color = ChatFormatting.GRAY;
-                                raw = raw.substring(5);
-                            } else if (raw.startsWith("dark_gray:")) {
-                                color = ChatFormatting.DARK_GRAY;
-                                raw = raw.substring(10);
-                            } else if (raw.startsWith("red:")) {
-                                color = ChatFormatting.RED;
-                                raw = raw.substring(4);
-                            } else if (raw.startsWith("gold:")) {
-                                color = ChatFormatting.GOLD;
-                                raw = raw.substring(5);
-                            } else if (raw.startsWith("green:")) {
-                                color = ChatFormatting.GREEN;
-                                raw = raw.substring(6);
-                            }
-                            boolean isKey = raw.startsWith("key:");
-                            Component comp = isKey ? Component.translatable(raw.substring(4)) : Component.literal(raw);
-                            lines.add(comp.copy().withStyle(color));
-                        }
-                        hoveredTooltipLines = lines;
+                        hoveredTooltipLines = parseFormattedTooltip(bw.tooltip());
                         break;
                     }
                 }
@@ -759,7 +931,7 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             if (hoveredTooltipLines != null && !hoveredTooltipLines.isEmpty()) {
                 graphics.renderTooltip(this.font, hoveredTooltipLines, Optional.empty(), mouseX, mouseY);
             } else if (hoveredTooltip != null) {
-                graphics.renderTooltip(this.font, Component.literal(hoveredTooltip), mouseX, mouseY);
+                graphics.renderTooltip(this.font, parseFormattedTooltip(hoveredTooltip), Optional.empty(), mouseX, mouseY);
             }
         }
     }

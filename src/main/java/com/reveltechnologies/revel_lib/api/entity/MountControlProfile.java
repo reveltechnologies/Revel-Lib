@@ -13,7 +13,9 @@ public record MountControlProfile(
         double swimSpeedMultiplier,
         float jumpStrength,
         boolean negateFallDamageWhenMounted,
-        int passengerSeatLimit
+        int passengerSeatLimit,
+        double flyAscentSpeed,
+        double flyDescentSpeed
 ) {
     public enum MountMode {
         WALK,
@@ -30,6 +32,26 @@ public record MountControlProfile(
         swimSpeedMultiplier = Math.max(0.05, swimSpeedMultiplier);
         jumpStrength = Math.max(0.0f, jumpStrength);
         passengerSeatLimit = Math.max(1, passengerSeatLimit);
+        flyAscentSpeed = Math.max(0.05, flyAscentSpeed);
+        flyDescentSpeed = Math.max(0.05, flyDescentSpeed);
+    }
+
+    public MountControlProfile(
+            boolean enabled,
+            MountMode activeMode,
+            boolean allowModeSwitch,
+            boolean allowFlying,
+            boolean allowSwimming,
+            double groundSpeedMultiplier,
+            double flySpeedMultiplier,
+            double swimSpeedMultiplier,
+            float jumpStrength,
+            boolean negateFallDamageWhenMounted,
+            int passengerSeatLimit
+    ) {
+        this(enabled, activeMode, allowModeSwitch, allowFlying, allowSwimming,
+                groundSpeedMultiplier, flySpeedMultiplier, swimSpeedMultiplier,
+                jumpStrength, negateFallDamageWhenMounted, passengerSeatLimit, 0.35, 0.35);
     }
 
     public static Builder builder() {
@@ -48,6 +70,8 @@ public record MountControlProfile(
         private float jumpStrength = 0.7f;
         private boolean negateFallDamageWhenMounted = true;
         private int passengerSeatLimit = 1;
+        private double flyAscentSpeed = 0.35;
+        private double flyDescentSpeed = 0.35;
 
         public Builder enabled(boolean enabled) {
             this.enabled = enabled;
@@ -96,6 +120,12 @@ public record MountControlProfile(
             return this;
         }
 
+        public Builder flyVerticalSpeeds(double ascentSpeed, double descentSpeed) {
+            this.flyAscentSpeed = ascentSpeed;
+            this.flyDescentSpeed = descentSpeed;
+            return this;
+        }
+
         public MountControlProfile build() {
             return new MountControlProfile(
                     enabled,
@@ -108,7 +138,9 @@ public record MountControlProfile(
                     swimSpeedMultiplier,
                     jumpStrength,
                     negateFallDamageWhenMounted,
-                    passengerSeatLimit
+                    passengerSeatLimit,
+                    flyAscentSpeed,
+                    flyDescentSpeed
             );
         }
     }

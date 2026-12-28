@@ -209,6 +209,9 @@ public interface EntityAccess {
 
     void playSound(ResourceId soundId, float volume, float pitch);
 
+    default void playAmbientSound() {
+    }
+
     ResourceId getSpawnEggItem();
 
     DataTag getCustomData(String namespace);

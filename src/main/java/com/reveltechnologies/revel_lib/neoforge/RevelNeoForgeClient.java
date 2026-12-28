@@ -152,6 +152,15 @@ public final class RevelNeoForgeClient {
     @SuppressWarnings("deprecation")
     private static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
+            for (String modId : NeoForgeConfigService.getRegisteredModIds()) {
+                net.neoforged.fml.ModList.get().getModContainerById(modId).ifPresent(container ->
+                        container.registerExtensionPoint(
+                                net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
+                                (mc, parent) -> new RevelConfigScreen(parent, modId, container.getModInfo().getDisplayName())
+                        )
+                );
+            }
+
             for (Map.Entry<ResourceId, DeferredHolder<Block, Block>> entry : NeoForgeRegistryService.getRegisteredBlocks().entrySet()) {
                 Block block = entry.getValue().get();
                 if (block instanceof RevelBlock rb) {

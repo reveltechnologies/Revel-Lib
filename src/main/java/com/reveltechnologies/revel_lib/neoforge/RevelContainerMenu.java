@@ -91,6 +91,12 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                     public int getMaxStackSize() {
                         return invRef.getMaxStackSize(swRef.slotIndex());
                     }
+
+                    @Override
+                    public int getMaxStackSize(ItemStack stack) {
+                        int invMax = invRef.getMaxStackSize(swRef.slotIndex());
+                        return invMax > 64 ? invMax : super.getMaxStackSize(stack);
+                    }
                 });
                 count++;
             }
@@ -150,26 +156,36 @@ public class RevelContainerMenu extends AbstractContainerMenu {
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
         if (usesCreateStockKeeperStyle()
                 && clickType == ClickType.PICKUP
-                && button == 0
                 && slotId >= 0
                 && slotId < machineSlotCount) {
             Slot slot = this.slots.get(slotId);
             ItemStack carried = this.getCarried();
             ItemStack slotStack = slot.getItem();
             if (!slotStack.isEmpty() && slot.mayPickup(player)) {
-                if (carried.isEmpty()) {
-                    ItemStack taken = slot.remove(1);
+                if (button == 0) {
+                    if (carried.isEmpty()) {
+                        ItemStack taken = slot.remove(1);
+                        if (!taken.isEmpty()) {
+                            this.setCarried(taken);
+                            slot.onTake(player, taken);
+                            slot.setChanged();
+                            return;
+                        }
+                    } else if (ItemStack.isSameItemSameComponents(carried, slotStack)
+                            && carried.getCount() < carried.getMaxStackSize()) {
+                        ItemStack taken = slot.remove(1);
+                        if (!taken.isEmpty()) {
+                            carried.grow(taken.getCount());
+                            slot.onTake(player, taken);
+                            slot.setChanged();
+                            return;
+                        }
+                    }
+                } else if (button == 1 && carried.isEmpty() && slotStack.getCount() > slotStack.getMaxStackSize()) {
+                    int half = Math.max(1, slotStack.getMaxStackSize() / 2);
+                    ItemStack taken = slot.remove(half);
                     if (!taken.isEmpty()) {
                         this.setCarried(taken);
-                        slot.onTake(player, taken);
-                        slot.setChanged();
-                        return;
-                    }
-                } else if (ItemStack.isSameItemSameComponents(carried, slotStack)
-                        && carried.getCount() < carried.getMaxStackSize()) {
-                    ItemStack taken = slot.remove(1);
-                    if (!taken.isEmpty()) {
-                        carried.grow(taken.getCount());
                         slot.onTake(player, taken);
                         slot.setChanged();
                         return;
@@ -189,6 +205,24 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             result = stackInSlot.copy();
             int totalSlots = this.slots.size();
             if (index < machineSlotCount) {
+                if (stackInSlot.getCount() > stackInSlot.getMaxStackSize()) {
+                    int moveAmt = stackInSlot.getMaxStackSize();
+                    ItemStack toMove = slot.remove(moveAmt);
+                    ItemStack movedCopy = toMove.copy();
+                    if (totalSlots > machineSlotCount) {
+                        this.moveItemStackTo(toMove, machineSlotCount, totalSlots, true);
+                    }
+                    if (!toMove.isEmpty()) {
+                        ItemStack cur = slot.getItem();
+                        if (cur.isEmpty()) {
+                            slot.set(toMove);
+                        } else {
+                            cur.grow(toMove.getCount());
+                            slot.set(cur);
+                        }
+                    }
+                    return movedCopy.getCount() == toMove.getCount() ? ItemStack.EMPTY : movedCopy;
+                }
                 if (totalSlots > machineSlotCount && !this.moveItemStackTo(stackInSlot, machineSlotCount, totalSlots, true)) {
                     return ItemStack.EMPTY;
                 }

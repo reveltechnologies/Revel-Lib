@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -46,6 +47,37 @@ public class NeoForgeConfigService implements ConfigService {
             for (ConfigSpec spec : list) {
                 loadOrCreate(modId, spec);
             }
+        }
+        CopyOnWriteArrayList<Runnable> callbacks = LISTENERS.get(modId);
+        if (callbacks != null) {
+            for (Runnable r : callbacks) {
+                r.run();
+            }
+        }
+    }
+
+    public static Set<String> getRegisteredModIds() {
+        return Set.copyOf(SPECS.keySet());
+    }
+
+    public static List<ConfigSpec> getSpecs(String modId) {
+        CopyOnWriteArrayList<ConfigSpec> list = SPECS.get(modId);
+        return list == null ? List.of() : List.copyOf(list);
+    }
+
+    public static void save(String modId, ConfigSpec spec) {
+        Path path = fileFor(modId, spec.side());
+        Properties props = new Properties();
+        for (ConfigSpec.Entry entry : spec.entries()) {
+            ConfigValue<?> value = entry.value();
+            props.setProperty(value.path(), serializeValue(value.get()));
+        }
+        try {
+            Files.createDirectories(path.getParent());
+            try (Writer writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
+                props.store(writer, modId + " " + spec.side().name().toLowerCase(Locale.ROOT) + " config");
+            }
+        } catch (IOException ignored) {
         }
         CopyOnWriteArrayList<Runnable> callbacks = LISTENERS.get(modId);
         if (callbacks != null) {

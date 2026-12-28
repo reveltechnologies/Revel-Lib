@@ -22,6 +22,11 @@ All notable changes to this project will be documented in this file.
   - Added `RevelMobAiController` (Brain-mob sit locking, flying `MoveControl` steering across follow/wander/anchor/combat, exponential path-failure backoff for large mobs, native/modded attack goal respect, freshness checks on retaliation/owner-assist targeting).
   - Added `RevelMountController` & `RevelPlayerMixin` (double-tap Space Walk ↔ Flight, `NoGravity` save/restore, configurable ascent/descent speeds, smooth airborne/underwater Sneak descent without mid-air dismount, clamped ground/swim speeds, rider + mount fall-damage protection, clean `stepUp` restore).
   - Added `RevelFallingBlock`, `EntityAccessoryRenderLayer`, `RevelBossBarAccessor`, `RevelJeiPlugin`, `revel_glint` foil support, Illager sitting pose support, 1.21.1 atlas/horse slot sprite rendering without double-drawing custom backgrounds, `ClientChatReceiveEvent` action-bar overlay detection, gray/key-aware `RevelItem` tooltips, and supporting NeoForge mixins (`RevelWitherBossMixin` suppresses side-head unsolicited targeting and `destroyBlocksTick`).
+- **Generic Item Component Round-Trip & Container UX**:
+  - Added structural `DataTag.equals` / `hashCode` and list-safe `ItemStackData.copyTag` (delegating to `DataTag.copy()`).
+  - Added backwards-compatible `ItemInventory.insertDirect(ItemStackData, boolean)` and `ItemInventory.containsMatching(ItemStackData)` default hooks for virtual, paginated, or aggregated inventories.
+  - Preserved full lossless 1.21.1 `ItemStack` `DataComponentPatch` serialization (enchantments, stored enchantments, durability, custom names, potions, shulker contents, modded components, and `CUSTOM_DATA` mutation compatibility) in `NeoForgeTypeConverters`.
+  - Added generic `RevelContainerMenu` / `RevelContainerScreen` opt-in sync keys (`revel_direct_deposit`, `revel_deposit_matching_action`, `revel_custom_slot_textures`, `revel_inv_label_y`, `revel_bottom_margin`), automatic recipe-viewer (EMI/JEI) bottom-margin `topPos` clearance, search box right-click clear and outside-click unfocus, and per-player `playerUuid` targeting in screen actions.
 
 ## [1.0.1.2] - 2026-12-27
 

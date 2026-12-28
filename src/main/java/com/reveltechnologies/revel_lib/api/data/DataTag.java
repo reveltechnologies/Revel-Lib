@@ -241,4 +241,20 @@ public final class DataTag {
     public boolean isEmpty() {
         return values.isEmpty();
     }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (!(obj instanceof DataTag other)) {
+            return false;
+        }
+        return Objects.equals(this.values, other.values);
+    }
+
+    @Override
+    public int hashCode() {
+        return this.values.hashCode();
+    }
 }

@@ -9,7 +9,8 @@ public record KeyMappingSpec(
         String translationKey,
         String categoryKey,
         int defaultKeyCode,
-        Runnable onPress
+        Runnable onPress,
+        boolean isMouse
 ) {
     public KeyMappingSpec {
         Objects.requireNonNull(id, "id");
@@ -18,7 +19,21 @@ public record KeyMappingSpec(
         onPress = onPress == null ? () -> {} : onPress;
     }
 
+    public KeyMappingSpec(
+            ResourceId id,
+            String translationKey,
+            String categoryKey,
+            int defaultKeyCode,
+            Runnable onPress
+    ) {
+        this(id, translationKey, categoryKey, defaultKeyCode, onPress, false);
+    }
+
     public static KeyMappingSpec of(ResourceId id, String translationKey, String categoryKey, int defaultKeyCode, Runnable onPress) {
-        return new KeyMappingSpec(id, translationKey, categoryKey, defaultKeyCode, onPress);
+        return new KeyMappingSpec(id, translationKey, categoryKey, defaultKeyCode, onPress, false);
+    }
+
+    public static KeyMappingSpec mouse(ResourceId id, String translationKey, String categoryKey, int defaultMouseButton, Runnable onPress) {
+        return new KeyMappingSpec(id, translationKey, categoryKey, defaultMouseButton, onPress, true);
     }
 }

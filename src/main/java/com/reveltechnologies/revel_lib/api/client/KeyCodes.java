@@ -40,6 +40,12 @@ public final class KeyCodes {
     public static final int KEY_RIGHT_CONTROL = 345;
     public static final int KEY_RIGHT_ALT = 346;
 
+    public static final int MOUSE_LEFT = 0;
+    public static final int MOUSE_RIGHT = 1;
+    public static final int MOUSE_MIDDLE = 2;
+    public static final int MOUSE_BUTTON_4 = 3;
+    public static final int MOUSE_BUTTON_5 = 4;
+
     private KeyCodes() {
     }
 }

@@ -194,4 +194,70 @@ public interface WorldAccess {
 
     default void scheduleTick(BlockPos pos, int delayTicks, Runnable task) {
     }
+
+    default Optional<EntityAccess> getEntity(UUID uuid) {
+        return Optional.empty();
+    }
+
+    default Optional<EntityAccess> getEntity(int entityId) {
+        return Optional.empty();
+    }
+
+    default List<EntityAccess> findEntities(Vec3 min, Vec3 max) {
+        return List.of();
+    }
+
+    default Optional<EntityAccess> spawnLiveEntity(ResourceId entityType, Vec3 position, DataTag nbt) {
+        return Optional.empty();
+    }
+
+    default Optional<WorldAccess> getDimensionWorld(ResourceId dimensionId) {
+        return dimensionId().equals(dimensionId) ? Optional.of(this) : Optional.empty();
+    }
+
+    default boolean spawnProjectile(ResourceId projectileType, EntityAccess shooter, Vec3 origin, Vec3 direction, float speed, float inaccuracy) {
+        return false;
+    }
+
+    default void explode(EntityAccess source, Vec3 position, float power, boolean causesFire, boolean breaksBlocks) {
+        explode(new BlockPos((int) Math.floor(position.x()), (int) Math.floor(position.y()), (int) Math.floor(position.z())), power, causesFire, breaksBlocks);
+    }
+
+    default List<com.reveltechnologies.revel_lib.api.entity.EntityTypeSummary> listEntityTypes() {
+        return List.of();
+    }
+
+    default boolean isEntityInTag(ResourceId entityType, ResourceId tagId) {
+        return false;
+    }
+
+    default void openEntityScreen(ResourceId screenId, EntityAccess entity) {
+    }
+
+    default void broadcastServerMessage(String text) {
+    }
+
+    default String translateKey(String key) {
+        return key;
+    }
+
+    default List<PlayerAccess> onlinePlayers() {
+        return List.of();
+    }
+
+    default String resolvePlayerName(UUID playerUuid) {
+        return getPlayerByUuid(playerUuid).map(PlayerAccess::name).orElse(null);
+    }
+
+    default boolean isBlockInTag(BlockPos pos, ResourceId tagId) {
+        return false;
+    }
+
+    default String getDyeColor(ResourceId itemId) {
+        return null;
+    }
+
+    default Optional<EntityAccess> respawnFromNbt(Vec3 position, DataTag entityNbt) {
+        return Optional.empty();
+    }
 }

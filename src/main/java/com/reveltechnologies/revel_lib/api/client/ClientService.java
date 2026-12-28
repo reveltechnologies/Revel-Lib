@@ -25,4 +25,39 @@ public interface ClientService {
     default Optional<PlayerAccess> localPlayer() {
         return Optional.empty();
     }
+
+    default boolean isShiftDown() {
+        return false;
+    }
+
+    default boolean isControlDown() {
+        return false;
+    }
+
+    default boolean isAltDown() {
+        return false;
+    }
+
+    default boolean isKeyCodeDown(int keyCode) {
+        return false;
+    }
+
+    default boolean isMouseButtonDown(int button) {
+        return false;
+    }
+
+    default void playLocalSound(ResourceId soundId, float volume, float pitch) {
+    }
+
+    default java.util.List<com.reveltechnologies.revel_lib.api.entity.EntityTypeSummary> listEntityTypes() {
+        return java.util.List.of();
+    }
+
+    default boolean isEntityInTag(ResourceId entityType, ResourceId tagId) {
+        return false;
+    }
+
+    default String translateKey(String key) {
+        return key;
+    }
 }

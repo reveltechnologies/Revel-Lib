@@ -59,4 +59,31 @@ public interface PlayerAccess {
     default DataTag persistentData() {
         return new DataTag();
     }
+
+    default java.util.Optional<ResourceId> respawnDimension() {
+        return java.util.Optional.empty();
+    }
+
+    default java.util.Optional<Vec3> respawnPosition() {
+        return java.util.Optional.empty();
+    }
+
+    default java.util.Optional<EntityAccess> getVehicle() {
+        return java.util.Optional.empty();
+    }
+
+    default EntityAccess asEntity() {
+        return null;
+    }
+
+    default void openEntityScreen(ResourceId screenId, EntityAccess entity) {
+    }
+
+    default void sendTranslatableMessage(String translationKey, Object... args) {
+        sendMessage(translationKey);
+    }
+
+    default void sendTranslatableActionBar(String translationKey, Object... args) {
+        sendActionBar(translationKey);
+    }
 }

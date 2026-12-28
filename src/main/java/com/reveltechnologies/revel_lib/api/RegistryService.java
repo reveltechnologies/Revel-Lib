@@ -204,4 +204,15 @@ public interface RegistryService {
     default void registerAdvancement(AdvancementSpec spec) {
         throw new UnsupportedOperationException("registerAdvancement is not implemented by this platform adapter yet.");
     }
+
+    default void registerEntityTag(com.reveltechnologies.revel_lib.api.resource.EntityTagSpec spec) {
+        throw new UnsupportedOperationException("registerEntityTag is not implemented by this platform adapter yet.");
+    }
+
+    default void registerEntityScreen(ResourceId id, com.reveltechnologies.revel_lib.api.ui.EntityScreenHandler handler) {
+        throw new UnsupportedOperationException("registerEntityScreen is not implemented by this platform adapter yet.");
+    }
+
+    default void registerDynamicRecipeViewerInfo(java.util.function.Supplier<java.util.List<com.reveltechnologies.revel_lib.api.compat.RecipeViewerInfoSpec>> provider) {
+    }
 }

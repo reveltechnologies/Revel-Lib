@@ -5,5 +5,6 @@ public enum EquipmentSlot {
     LEGS,
     FEET,
     MAINHAND,
-    OFFHAND
+    OFFHAND,
+    BODY
 }

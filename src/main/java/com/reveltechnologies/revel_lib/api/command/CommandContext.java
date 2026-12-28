@@ -2,6 +2,8 @@ package com.reveltechnologies.revel_lib.api.command;
 
 import com.reveltechnologies.revel_lib.api.BlockPos;
 import com.reveltechnologies.revel_lib.api.ResourceId;
+import com.reveltechnologies.revel_lib.api.Vec3;
+import com.reveltechnologies.revel_lib.api.data.DataTag;
 import com.reveltechnologies.revel_lib.api.world.PlayerAccess;
 import com.reveltechnologies.revel_lib.api.world.WorldAccess;
 
@@ -72,6 +74,26 @@ public final class CommandContext {
     public BlockPos getBlockPos(String name) {
         Object v = arguments.get(name);
         return v instanceof BlockPos pos ? pos : null;
+    }
+
+    public Vec3 getVec3(String name) {
+        Object v = arguments.get(name);
+        if (v instanceof Vec3 vec) {
+            return vec;
+        }
+        if (v instanceof BlockPos pos) {
+            return Vec3.blockCenter(pos);
+        }
+        return null;
+    }
+
+    public DataTag getDataTag(String name) {
+        Object v = arguments.get(name);
+        return v instanceof DataTag tag ? tag.copy() : new DataTag();
+    }
+
+    public boolean hasArgument(String name) {
+        return arguments.containsKey(name);
     }
 
     public ResourceId getResourceId(String name) {

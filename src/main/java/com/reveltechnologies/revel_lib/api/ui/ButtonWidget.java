@@ -55,6 +55,10 @@ public record ButtonWidget(
         return new ButtonWidget(id, x, y, width, height, label, actionId, enabled, colorRgb, tooltip);
     }
 
+    public ButtonWidget withEnabled(boolean enabled) {
+        return new ButtonWidget(id, x, y, width, height, label, actionId, enabled, colorRgb, tooltip);
+    }
+
     public static ButtonWidget of(String id, int x, int y, int width, int height, String label, String actionId) {
         return new ButtonWidget(id, x, y, width, height, label, actionId, true, -1, "");
     }

@@ -35,4 +35,7 @@ public interface BlockBehavior {
 
     default void onProjectileHit(BlockEventContext context) {
     }
+
+    default void onAttack(BlockEventContext context) {
+    }
 }

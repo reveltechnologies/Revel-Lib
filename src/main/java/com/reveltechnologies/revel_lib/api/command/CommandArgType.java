@@ -9,5 +9,8 @@ public enum CommandArgType {
     BOOLEAN,
     PLAYER,
     BLOCK_POS,
+    VEC3,
+    ENTITY_TYPE,
+    DATA_TAG,
     RESOURCE_ID
 }

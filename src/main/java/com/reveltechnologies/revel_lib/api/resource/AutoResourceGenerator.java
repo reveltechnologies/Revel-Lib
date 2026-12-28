@@ -514,6 +514,47 @@ public final class AutoResourceGenerator {
         return generateBlockTagData(specs);
     }
 
+    public static Map<String, String> generateEntityTagData(EntityTagSpec spec) {
+        return generateEntityTagData(List.of(Objects.requireNonNull(spec, "spec")));
+    }
+
+    public static Map<String, String> generateEntityTagData(List<EntityTagSpec> specs) {
+        Objects.requireNonNull(specs, "specs");
+        Map<ResourceId, Boolean> replaceMap = new LinkedHashMap<>();
+        Map<ResourceId, Set<EntityTagSpec.Entry>> grouped = new LinkedHashMap<>();
+        for (EntityTagSpec spec : specs) {
+            Objects.requireNonNull(spec, "spec");
+            replaceMap.merge(spec.tagId(), spec.replace(), Boolean::logicalOr);
+            grouped.computeIfAbsent(spec.tagId(), ignored -> new LinkedHashSet<>()).addAll(spec.entries());
+        }
+
+        Map<String, String> out = new LinkedHashMap<>();
+        for (Map.Entry<ResourceId, Set<EntityTagSpec.Entry>> entry : grouped.entrySet()) {
+            List<Object> values = new ArrayList<>();
+            for (EntityTagSpec.Entry e : entry.getValue()) {
+                String ref = (e.isTag() ? "#" : "") + e.id().toString();
+                if (e.required()) {
+                    values.add(ref);
+                } else {
+                    Map<String, Object> opt = new LinkedHashMap<>();
+                    opt.put("id", ref);
+                    opt.put("required", false);
+                    values.add(opt);
+                }
+            }
+            Map<String, Object> tagJson = new LinkedHashMap<>();
+            tagJson.put("replace", replaceMap.getOrDefault(entry.getKey(), false));
+            tagJson.put("values", values);
+            String json = MiniJson.stringify(tagJson);
+
+            String ns = entry.getKey().namespace();
+            String path = entry.getKey().path();
+            out.put("data/" + ns + "/tags/entity_types/" + path + ".json", json);
+            out.put("data/" + ns + "/tags/entity_type/" + path + ".json", json);
+        }
+        return out;
+    }
+
     public static Map<String, String> generateAdvancementData(AdvancementSpec spec) {
         return generateAdvancementData(List.of(Objects.requireNonNull(spec, "spec")));
     }

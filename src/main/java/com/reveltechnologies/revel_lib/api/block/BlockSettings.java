@@ -66,6 +66,7 @@ public final class BlockSettings {
     private final ResourceId screenId;
     private final BlockConnectionSpec connectionSpec;
     private final ComparatorOutputProvider comparatorOutputProvider;
+    private final boolean fallingBlock;
 
     private BlockSettings(Builder builder) {
         this.destroyTime = builder.destroyTime;
@@ -120,6 +121,7 @@ public final class BlockSettings {
         this.screenId = builder.screenId;
         this.connectionSpec = builder.connectionSpec;
         this.comparatorOutputProvider = builder.comparatorOutputProvider;
+        this.fallingBlock = builder.fallingBlock;
     }
 
     public static BlockSettings defaults() {
@@ -346,6 +348,10 @@ public final class BlockSettings {
         return blockTags;
     }
 
+    public boolean fallingBlock() {
+        return fallingBlock;
+    }
+
     public static final class Builder {
         private float destroyTime = 1.5f;
         private float explosionResistance = 6.0f;
@@ -399,6 +405,7 @@ public final class BlockSettings {
         private ResourceId screenId;
         private BlockConnectionSpec connectionSpec;
         private ComparatorOutputProvider comparatorOutputProvider;
+        private boolean fallingBlock = false;
 
         public Builder strength(float destroyTime, float explosionResistance) {
             this.destroyTime = destroyTime;
@@ -805,6 +812,15 @@ public final class BlockSettings {
                 this.noOcclusion = true;
             }
             return this;
+        }
+
+        public Builder fallingBlock(boolean fallingBlock) {
+            this.fallingBlock = fallingBlock;
+            return this;
+        }
+
+        public Builder fallingBlock() {
+            return fallingBlock(true);
         }
 
         public BlockSettings build() {

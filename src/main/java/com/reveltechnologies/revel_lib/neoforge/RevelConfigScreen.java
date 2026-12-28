@@ -29,21 +29,36 @@ public class RevelConfigScreen extends Screen {
     private final String modId;
     private final String displayName;
     private final ConfigSide selectedSide;
+    private final String selectedSection;
     private final List<ConfigSpec> visibleSpecs = new ArrayList<>();
+    private final List<ConfigSpec.Entry> activeEntries = new ArrayList<>();
     private final Map<ConfigSpec.Entry, EditBox> textInputs = new LinkedHashMap<>();
 
     public RevelConfigScreen(Screen parent, String modId, String displayName) {
-        this(parent, modId, displayName, null);
+        this(parent, modId, displayName, null, null);
     }
 
     public RevelConfigScreen(Screen parent, String modId, String displayName, ConfigSide selectedSide) {
-        super(Component.literal(selectedSide == null
-                ? displayName + " Config"
-                : displayName + " - " + sideLabel(selectedSide) + " Config"));
+        this(parent, modId, displayName, selectedSide, null);
+    }
+
+    public RevelConfigScreen(Screen parent, String modId, String displayName, ConfigSide selectedSide, String selectedSection) {
+        super(Component.literal(buildTitle(displayName, selectedSide, selectedSection)));
         this.parent = parent;
         this.modId = modId;
         this.displayName = displayName;
         this.selectedSide = selectedSide;
+        this.selectedSection = selectedSection;
+    }
+
+    private static String buildTitle(String displayName, ConfigSide selectedSide, String selectedSection) {
+        if (selectedSide == null) {
+            return displayName + " Config";
+        }
+        if (selectedSection != null && !selectedSection.isEmpty()) {
+            return displayName + " - " + prettyLabel(selectedSection);
+        }
+        return displayName + " - " + sideLabel(selectedSide) + " Config";
     }
 
     private static String sideLabel(ConfigSide side) {
@@ -154,70 +169,126 @@ public class RevelConfigScreen extends Screen {
     }
 
     private void initSideEditor(ConfigSide side, int centerX, int footerY) {
+        this.activeEntries.clear();
         for (ConfigSpec spec : NeoForgeConfigService.getSpecs(modId)) {
             if (spec.side() == side) {
                 this.visibleSpecs.add(spec);
             }
         }
 
+        List<ConfigSpec.Entry> allEntries = new ArrayList<>();
+        List<String> sectionOrder = new ArrayList<>();
+        boolean hasTopLevel = false;
+        boolean hasSectioned = false;
+        for (ConfigSpec spec : visibleSpecs) {
+            for (ConfigSpec.Entry entry : spec.entries()) {
+                allEntries.add(entry);
+                String path = entry.value().path();
+                int dot = path.indexOf('.');
+                if (dot > 0) {
+                    hasSectioned = true;
+                    String section = path.substring(0, dot);
+                    if (!sectionOrder.contains(section)) {
+                        sectionOrder.add(section);
+                    }
+                } else {
+                    hasTopLevel = true;
+                }
+            }
+        }
+
+        boolean showSectionButtons = this.selectedSection == null
+                && ((hasTopLevel && hasSectioned) || sectionOrder.size() >= 2);
+
         int y = 40;
         int rowWidth = 220;
 
-        for (ConfigSpec spec : visibleSpecs) {
-            for (ConfigSpec.Entry entry : spec.entries()) {
-                ConfigValue<?> val = entry.value();
-                Object current = val.get();
-                String label = prettyLabel(val.path());
-                Tooltip tooltip = (val.comment() != null && !val.comment().isBlank())
-                        ? Tooltip.create(Component.literal(val.comment()))
-                        : null;
-
-                if (current instanceof Boolean b) {
-                    Button btn = Button.builder(
-                            Component.literal(label + ": " + (b ? "ON" : "OFF")),
-                            button -> {
-                                @SuppressWarnings("unchecked")
-                                ConfigValue<Boolean> boolVal = (ConfigValue<Boolean>) val;
-                                boolVal.set(!boolVal.get());
-                                button.setMessage(Component.literal(label + ": " + (boolVal.get() ? "ON" : "OFF")));
-                            }
-                    ).bounds(centerX - rowWidth / 2, y, rowWidth, 20).build();
-                    if (tooltip != null) {
-                        btn.setTooltip(tooltip);
-                    }
-                    this.addRenderableWidget(btn);
-                } else if (current instanceof Enum<?> enumVal) {
-                    Button btn = Button.builder(
-                            Component.literal(label + ": " + prettyEnum(enumVal.name())),
-                            button -> {
-                                Enum<?> next = nextEnum(val.get());
-                                setEnumValue(val, next);
-                                button.setMessage(Component.literal(label + ": " + prettyEnum(next.name())));
-                            }
-                    ).bounds(centerX - rowWidth / 2, y, rowWidth, 20).build();
-                    if (tooltip != null) {
-                        btn.setTooltip(tooltip);
-                    }
-                    this.addRenderableWidget(btn);
-                } else {
-                    EditBox box = new EditBox(this.font, centerX - rowWidth / 2, y, rowWidth, 20, Component.literal(label));
-                    box.setMaxLength(256);
-                    box.setValue(String.valueOf(current));
-                    if (tooltip != null) {
-                        box.setTooltip(tooltip);
-                    }
-                    this.addRenderableWidget(box);
-                    textInputs.put(entry, box);
+        for (ConfigSpec.Entry entry : allEntries) {
+            ConfigValue<?> val = entry.value();
+            String path = val.path();
+            int dot = path.indexOf('.');
+            if (this.selectedSection != null) {
+                if (!path.startsWith(this.selectedSection + ".")) {
+                    continue;
                 }
+            } else if (showSectionButtons && dot > 0) {
+                continue;
+            }
+            this.activeEntries.add(entry);
+
+            if (!isConditionMet(val.comment(), allEntries)) {
+                continue;
+            }
+
+            Object current = val.get();
+            String label = prettyLabel(path);
+            String cleanedComment = stripConditionPrefix(val.comment());
+            Tooltip tooltip = (cleanedComment != null && !cleanedComment.isBlank())
+                    ? Tooltip.create(Component.literal(cleanedComment))
+                    : null;
+
+            if (current instanceof Boolean b) {
+                Button btn = Button.builder(
+                        Component.literal(label + ": " + (b ? "ON" : "OFF")),
+                        button -> {
+                            applyTextInputsAndSave();
+                            @SuppressWarnings("unchecked")
+                            ConfigValue<Boolean> boolVal = (ConfigValue<Boolean>) val;
+                            boolVal.set(!boolVal.get());
+                            this.init(this.minecraft, this.width, this.height);
+                        }
+                ).bounds(centerX - rowWidth / 2, y, rowWidth, 20).build();
+                if (tooltip != null) {
+                    btn.setTooltip(tooltip);
+                }
+                this.addRenderableWidget(btn);
+            } else if (current instanceof Enum<?> enumVal) {
+                Button btn = Button.builder(
+                        Component.literal(label + ": " + prettyEnum(enumVal.name())),
+                        button -> {
+                            applyTextInputsAndSave();
+                            Enum<?> next = nextEnum(val.get());
+                            setEnumValue(val, next);
+                            this.init(this.minecraft, this.width, this.height);
+                        }
+                ).bounds(centerX - rowWidth / 2, y, rowWidth, 20).build();
+                if (tooltip != null) {
+                    btn.setTooltip(tooltip);
+                }
+                this.addRenderableWidget(btn);
+            } else {
+                EditBox box = new EditBox(this.font, centerX - rowWidth / 2, y, rowWidth, 20, Component.literal(label));
+                box.setMaxLength(256);
+                box.setValue(String.valueOf(current));
+                if (tooltip != null) {
+                    box.setTooltip(tooltip);
+                }
+                this.addRenderableWidget(box);
+                textInputs.put(entry, box);
+            }
+            y += 24;
+        }
+
+        if (showSectionButtons) {
+            for (String section : sectionOrder) {
+                Button btn = Button.builder(
+                        Component.literal(prettyLabel(section) + "..."),
+                        b -> {
+                            applyTextInputsAndSave();
+                            if (this.minecraft != null) {
+                                this.minecraft.setScreen(new RevelConfigScreen(this, modId, displayName, side, section));
+                            }
+                        }
+                ).bounds(centerX - rowWidth / 2, y, rowWidth, 20).build();
+                this.addRenderableWidget(btn);
                 y += 24;
             }
         }
 
         this.addRenderableWidget(Button.builder(Component.literal("Reset Defaults"), btn -> {
-            for (ConfigSpec spec : visibleSpecs) {
-                for (ConfigSpec.Entry entry : spec.entries()) {
-                    entry.value().reset();
-                }
+            List<ConfigSpec.Entry> toReset = this.selectedSection != null ? this.activeEntries : allEntries;
+            for (ConfigSpec.Entry entry : toReset) {
+                entry.value().reset();
             }
             this.init(this.minecraft, this.width, this.height);
         }).bounds(centerX - 104, footerY, 100, 20).build());
@@ -226,6 +297,44 @@ public class RevelConfigScreen extends Screen {
             applyTextInputsAndSave();
             this.onClose();
         }).bounds(centerX + 4, footerY, 100, 20).build());
+    }
+
+    private static boolean isConditionMet(String comment, List<ConfigSpec.Entry> allEntries) {
+        if (comment == null || !comment.startsWith("[when:")) {
+            return true;
+        }
+        int end = comment.indexOf(']');
+        if (end < 0) {
+            return true;
+        }
+        String expr = comment.substring(6, end).trim();
+        int eq = expr.indexOf('=');
+        if (eq <= 0 || eq >= expr.length() - 1) {
+            return true;
+        }
+        String targetKey = expr.substring(0, eq).trim();
+        String expectedVal = expr.substring(eq + 1).trim();
+        for (ConfigSpec.Entry candidate : allEntries) {
+            String p = candidate.value().path();
+            String last = p.contains(".") ? p.substring(p.lastIndexOf('.') + 1) : p;
+            if (p.equals(targetKey) || last.equals(targetKey)) {
+                Object val = candidate.value().get();
+                String actual = (val instanceof Enum<?> e) ? e.name() : String.valueOf(val);
+                return actual.equalsIgnoreCase(expectedVal);
+            }
+        }
+        return true;
+    }
+
+    private static String stripConditionPrefix(String comment) {
+        if (comment == null || !comment.startsWith("[when:")) {
+            return comment;
+        }
+        int end = comment.indexOf(']');
+        if (end < 0) {
+            return comment;
+        }
+        return comment.substring(end + 1).trim();
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

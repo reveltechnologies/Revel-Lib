@@ -231,10 +231,10 @@ public class RevelConfigScreen extends Screen {
                 Button btn = Button.builder(
                         Component.literal(label + ": " + (b ? "ON" : "OFF")),
                         button -> {
-                            applyTextInputsAndSave();
                             @SuppressWarnings("unchecked")
                             ConfigValue<Boolean> boolVal = (ConfigValue<Boolean>) val;
                             boolVal.set(!boolVal.get());
+                            applyTextInputsAndSave();
                             this.init(this.minecraft, this.width, this.height);
                         }
                 ).bounds(centerX - rowWidth / 2, y, rowWidth, 20).build();
@@ -246,9 +246,9 @@ public class RevelConfigScreen extends Screen {
                 Button btn = Button.builder(
                         Component.literal(label + ": " + prettyEnum(enumVal.name())),
                         button -> {
-                            applyTextInputsAndSave();
                             Enum<?> next = nextEnum(val.get());
                             setEnumValue(val, next);
+                            applyTextInputsAndSave();
                             this.init(this.minecraft, this.width, this.height);
                         }
                 ).bounds(centerX - rowWidth / 2, y, rowWidth, 20).build();
@@ -289,6 +289,9 @@ public class RevelConfigScreen extends Screen {
             List<ConfigSpec.Entry> toReset = this.selectedSection != null ? this.activeEntries : allEntries;
             for (ConfigSpec.Entry entry : toReset) {
                 entry.value().reset();
+            }
+            for (ConfigSpec spec : visibleSpecs) {
+                NeoForgeConfigService.save(modId, spec);
             }
             this.init(this.minecraft, this.width, this.height);
         }).bounds(centerX - 104, footerY, 100, 20).build());
@@ -431,6 +434,9 @@ public class RevelConfigScreen extends Screen {
 
     @Override
     public void onClose() {
+        if (!visibleSpecs.isEmpty()) {
+            applyTextInputsAndSave();
+        }
         if (this.minecraft != null) {
             this.minecraft.setScreen(this.parent);
         }

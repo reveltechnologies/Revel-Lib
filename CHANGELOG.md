@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 ## [1.0.1.2] - 2026-12-27
 
 ### Added
+- **Mods-Menu Config Screen**: Added automatic `RevelConfigScreen` registration via `IConfigScreenFactory` for every mod registering a Revel Lib `ConfigSpec` (supports booleans, enums, numbers, strings, tooltips, Reset Defaults, and saving).
+- **Large Stacked Slot Support**: Allowed container slots backed by `ItemInventory` with `getMaxStackSize > 64` to hold combined counts above 64, safely moving at most one standard stack on Shift+click and half a standard stack on right-click.
 - **JEI / EMI Search Synchronization**: Added reflective `RecipeViewerCompat` integration in `RevelContainerScreen` supporting all 4 sync modes (`both`, `from JEI/EMI`, `to JEI/EMI`, `none`) via `DataTag` key `"jeiSync"`.
 
 ### Changed

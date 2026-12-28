@@ -423,6 +423,18 @@ public final class ModVillagers {
 
 ---
 
+## Entity Controllers & Profiles
+
+Starting in **1.0.1.3**, mods can attach dynamic AI, alliance, mount, and visual behaviors to any living entity via `EntityAccess` (see `World & Raycasting`):
+
+- **`EntityAllianceSpec`**: Declares `ownerUuid`, `alliedPlayers`, `protectOwner`, `protectAlliesFromFriendlyFire`, `preventOwnerFriendlyFire`, `disableHostileTargeting`, `suppressIdleHostileActions`, and `preventSleepBlocking`.
+- **`MobAiProfile`**: Configures `MovementMode` (`STILL`, `FOLLOW`, `WANDER`, `ANCHOR`), `CombatStance` (`PASSIVE`, `DEFENSIVE`, `ASSIST`, `AGGRESSIVE`), follow/teleport thresholds, station `anchorX/Y/Z` + `anchorRadius`, sit hovering/lower-to-ground, ranged preference, ally defense, and retaliation.
+- **`MountControlProfile`**: Configures generic rideable mob physics (`MountMode`: `WALK`, `FLIGHT`, `SWIM`), `allowModeSwitch` (double-tap Space Walk ↔ Flight on flying mounts), directional speed multipliers, `jumpStrength`, `negateFallDamageWhenMounted`, and passenger limits.
+- **`EntityVisualProfile`**: Controls boss-bar hiding (`hideBossBar`), sitting pose forcing (`forceSittingPose`), tinted accessory straps (`renderAccessoryBand`, `bandTexture`, `bandColorRgb`, `bandTransform(...)`, `hasGlint`), and custom eye overlays (`eyeOverlayTexture`).
+- **`EntityTypeSummary`**: Metadata returned by `ClientService.INSTANCE.listEntityTypes()` (`id`, `translationKey`, `spawnEggItem`, `defaultMaxHealth`, `hostile`, `flyingCapable`, `aquaticCapable`, `summonable`).
+
+---
+
 ## Common Pitfalls and Tips
 
 - **Colors are masked to 24-bit RGB**: `spawnEgg(primaryColorRgb, secondaryColorRgb)` strips the alpha byte with `& 0xFFFFFF`. Pass values like `0xFF6B1A`, not ARGB.

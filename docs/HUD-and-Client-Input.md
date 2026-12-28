@@ -139,6 +139,8 @@ Package: `com.reveltechnologies.revel_lib.api.client.ClientService`
 | `isScreenOpen()` | `boolean` | `false` | Returns `true` if any GUI screen is currently open. |
 | `displayOverlayMessage(String text)` | `void` | no-op | Shows a short action-bar overlay message above the hotbar. |
 | `localPlayer()` | `Optional<PlayerAccess>` | `Optional.empty()` | Returns the client's local player if available. |
+| `listEntityTypes()` | `List<EntityTypeSummary>` | `List.of()` | Lists registered entity types with spawn eggs, health, and movement metadata. |
+| `isEntityInTag(ResourceId, ResourceId)` | `boolean` | `false` | Checks whether an entity type belongs to a tag (`entityTypeId`, `tagId`). |
 
 ## Key Mappings (`KeyMappingSpec` & `KeyCodes`)
 
@@ -159,10 +161,11 @@ Record registered with `RegistryService.INSTANCE.registerKeyMapping(KeyMappingSp
 **Factory method:**
 
 - `KeyMappingSpec.of(ResourceId id, String translationKey, String categoryKey, int defaultKeyCode, Runnable onPress)`
+- `KeyMappingSpec.mouse(ResourceId id, String translationKey, String categoryKey, int mouseButton, Runnable onPress)`
 
 ### `KeyCodes`
 
-Final constants class containing standard GLFW key codes:
+Final constants class containing standard GLFW keyboard and mouse button codes (`MOUSE_BUTTON_LEFT`, `MOUSE_BUTTON_RIGHT`, `MOUSE_BUTTON_MIDDLE`):
 
 | Constant | Value | Constant | Value |
 | --- | --- | --- | --- |

@@ -10,7 +10,15 @@
 
 ---
 
-## What Are You Trying to Build?
+### [1.0.1.3] Additions (`Home.md` Quick Links)
+
+| Goal | Go To |
+| :--- | :--- |
+| Attach AI, alliance, mount, or visual profiles to existing entities | [Entities & Villagers](Entities-and-Villagers#entity-controllers--profiles) |
+| Register custom entity screens (`EntityScreenHandler`, tabs, models) | [UI & Screens](UI-and-Screens#entity-screens-entityscreenhandler) |
+| Register entity tags (`EntityTagSpec`) or dynamic JEI info | [Recipes, Tags, Advancements & Worldgen](Recipes-Tags-Advancements-and-Worldgen#entity-tags-entitytagspec) |
+
+### What Are You Trying to Build?
 
 | Goal | Go To |
 | :--- | :--- |
@@ -49,19 +57,19 @@
 - [Block Entities & Rendering](Block-Entities-and-Rendering) — `BlockEntityInstance`, `BlockEntityTypeSettings`, `DataTag` persistence/sync, `ItemInventory`, and `BlockEntityRenderer` (`PartTransform`, `RenderCommand`).
 - [Capabilities & Wires](Capabilities-and-Wires) — Sided capabilities, `ItemInventory`, `FluidStorage`, `BlockConnectionSpec` (`SURFACE_WIRE` / `PIPE_3D`), and `findConnectedBlocks`.
 - [Fluids & Compat](Fluids-and-Compat) — `FluidSettings`, `FluidStackData`, `FluidStorage`, `KineticInput`, `KineticOutput`, and `RecipeViewerInfoSpec`.
-- [Entities & Villagers](Entities-and-Villagers) — `EntitySettings`, `EntityBehavior`, `EntityAttributes`, `EntityCategory`, `EntityGoalSpec`, `EntitySpawnRule`, `VillagerProfessionSpec`, and `VillagerTradeSpec`.
+- [Entities & Villagers](Entities-and-Villagers) — `EntitySettings`, `EntityBehavior`, `EntityAttributes`, `EntityCategory`, `EntityGoalSpec`, `EntitySpawnRule`, `EntityAllianceSpec`, `MobAiProfile`, `MountControlProfile`, `EntityVisualProfile`, `EntityTypeSummary`, `VillagerProfessionSpec`, and `VillagerTradeSpec`.
 - [Effects, Potions & Enchantments](Effects-Potions-and-Enchantments) — `StatusEffectSettings`, `StatusEffectBehavior`, `EffectCategory`, `AttributeModifierSpec`, `PotionSettings`, `EnchantmentSettings`, `EnchantmentBehavior`, and `EnchantmentTarget`.
-- [Events](Events) — `EventBus`, `EventResult`, `EventSubscription`, `CancellableEvent`, and all 13 event classes.
-- [World & Raycasting](World-and-Raycasting) — `WorldAccess`, `PlayerAccess`, `EntitySnapshot`, `DamageSpec`, `SmeltingRecipeResult`, `WorldEvents`, `RayFilter`, `RayHitResult`, `isAngleClear`, and `isDirectionClear`.
+- [Events](Events) — `EventBus`, `EventResult`, `EventSubscription`, `CancellableEvent`, and all gameplay, lifecycle, entity, explosion, and client events (`EntityInteractEvent`, `EntityTargetEvent`, `EntityMountEvent`, `MountModeChangeEvent`, `EntityRemoveEvent`, `ExplosionDetonateEvent`, `ClientChatReceiveEvent`, `ClientInteractionEvent`, and more).
+- [World & Raycasting](World-and-Raycasting) — `WorldAccess`, `PlayerAccess`, `EntityAccess`, `EntitySnapshot`, `DamageSpec`, `SmeltingRecipeResult`, `WorldEvents`, `RayFilter`, `RayHitResult`, `isAngleClear`, and `isDirectionClear`.
 
 ### Client, UI & Media
-- [UI & Screens](UI-and-Screens) — `ScreenHandler`, `ScreenSettings`, `UiWidget` (all 10 widget records), `NetworkService`, and `PacketHandler`.
-- [HUD & Client Input](HUD-and-Client-Input) — `HudOverlaySpec`, `HudOverlayProvider`, `HudLookContext`, `ClientService`, `KeyMappingSpec`, and `KeyCodes`.
+- [UI & Screens](UI-and-Screens) — `ScreenHandler`, `EntityScreenHandler`, `ScreenSettings`, `UiWidget` (including `TabButtonWidget`, `EntityRenderWidget`, and enhanced `SliderWidget` / `ToggleWidget` / `SlotWidget`), `NetworkService`, and `PacketHandler`.
+- [HUD & Client Input](HUD-and-Client-Input) — `HudOverlaySpec`, `HudOverlayProvider`, `HudLookContext`, `ClientService`, `KeyMappingSpec` (keyboard & mouse), and `KeyCodes`.
 - [Sounds & Particles](Sounds-and-Particles) — `SoundEventSettings`, `ParticleSettings`, `ParticleSpawnSpec`, and `BeamEffectSpec`.
 
 ### Resources & Worldgen
 - [Unified Assets](Unified-Assets) — Single-folder `assets/<modid>/revel/` Blockbench models & PNGs (`BlockbenchModelSpec`), `BlockModelSpec.surfaceWire()`, declarative `BlockLootSpec`, and `AutoResourceGenerator`.
-- [Recipes, Tags, Advancements & Worldgen](Recipes-Tags-Advancements-and-Worldgen) — `RecipeSpec`, `DynamicRecipeHandler`, `BlockTagSpec`, `ItemTagSpec`, `AdvancementSpec`, and `OreGenerationSpec`.
+- [Recipes, Tags, Advancements & Worldgen](Recipes-Tags-Advancements-and-Worldgen) — `RecipeSpec`, `DynamicRecipeHandler`, `BlockTagSpec`, `ItemTagSpec`, `EntityTagSpec`, `AdvancementSpec`, and `OreGenerationSpec`.
 
 ---
 

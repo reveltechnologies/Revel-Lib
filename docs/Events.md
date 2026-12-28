@@ -98,9 +98,17 @@ Enum representing generic tri-state hook outcomes.
 | `BlockPlaceEvent` | Class | Yes | Fired when a block is about to be placed, replacing an existing block. |
 | `ChunkLoadEvent` | Record | No | Fired when a chunk is loaded or unloaded (`loaded` flag). |
 | `ClientTickEvent` | Record | No | Fired at `START` and `END` of each client tick with a tick counter. |
-| `EntitySpawnEvent` | Class | Yes | Fired when an entity is about to spawn in a world. |
-| `LivingDamageEvent` | Class | Yes | Fired when a living entity takes damage; supports modifying damage `amount`. |
-| `LivingDeathEvent` | Class | Yes | Fired when a living entity dies from a damage type. |
+| `EntityInteractEvent` | Class | Yes | Fired when a player right-clicks an entity (`EventResult`, `setHeldItem`). |
+| `EntityMountEvent` | Class | Yes | Fired when an entity mounts or dismounts a vehicle (`isMounting()`, `isDismounting()`). |
+| `EntityRemoveEvent` | Record | No | Fired when an entity is removed from a world (`Reason`: `KILLED`, `DISCARDED`, etc.). |
+| `EntitySpawnEvent` | Class | Yes | Fired when an entity is about to spawn in a world (also carries optional `EntityAccess entityAccess()`). |
+| `EntityTargetEvent` | Class | Yes | Fired when an entity changes combat target (`entity()`, `target()`). |
+| `ExplosionDetonateEvent` | Class | No | Fired when an explosion gathers affected entities (`removeAffectedEntity`, `clearAffectedEntities`). |
+| `LivingDamageEvent` | Class | Yes | Fired when a living entity takes damage; supports modifying `amount` and inspecting `attackerEntity()` / `entityAccess()`. |
+| `LivingDeathEvent` | Class | Yes | Fired when a living entity dies from a damage type (also exposes optional `entityAccess()`). |
+| `ClientChatReceiveEvent` | Class | Yes | Client-side chat/overlay message hook (`translationKey()`, `messageText()`, `overlay()`). |
+| `ClientInteractionEvent` | Class | Yes | Client-side input hook (`Action.ATTACK`, `Action.USE`, `Action.PICK_ITEM`). |
+| `MountModeChangeEvent` | Record | No | Fired when a rider toggles mount locomotion mode (`previousMode()`, `newMode()`). |
 | `LootTableModifyEvent` | Class | No | Fired to append custom `LootDropEntry` entries to a loot table. |
 | `PlayerEvent` | Record | No | Fired for player lifecycle events (`JOIN`, `LEAVE`, `RESPAWN`, `CHANGED_DIMENSION`, `DEATH`). |
 | `ServerLifecycleEvent` | Record | No | Fired during server startup and shutdown phases. |
@@ -184,6 +192,18 @@ Constructor: `LivingDeathEvent(WorldAccess world, EntitySnapshot entity, Resourc
 | `world()` | `WorldAccess` | Non-null world. |
 | `entity()` | `EntitySnapshot` | Non-null snapshot of the entity that died. |
 | `damageType()` | `ResourceId` | Non-null fatal damage type ID. |
+
+- `EntitySpawnEvent(WorldAccess, EntitySnapshot)` / `(WorldAccess, EntitySnapshot, EntityAccess)`
+- `LivingDamageEvent`: exposes `attackerEntity()` (`EntitySnapshot`) and `entityAccess()` (`EntityAccess`) when available.
+- `LivingDeathEvent`: exposes `entityAccess()` (`EntityAccess`) when available.
+- `EntityInteractEvent`: exposes `world()`, `player()`, `entity()`, `heldItem()`, `mainHand()`, `setHeldItem(...)`, `result()`, `setResult(EventResult)`.
+- `EntityTargetEvent`: cancellable event with `world()`, `entity()`, `target()`.
+- `EntityMountEvent`: cancellable event with `world()`, `mountingEntity()`, `vehicle()`, `isMounting()`, `isDismounting()`.
+- `EntityRemoveEvent(world, entity, reason)`: record with `Reason` (`KILLED`, `DISCARDED`, `UNLOADED_TO_CHUNK`, `UNLOADED_WITH_PLAYER`, `CHANGED_DIMENSION`, `OTHER`) and `shouldDestroy()`.
+- `ExplosionDetonateEvent`: exposes `center()`, `radius()`, `sourceEntity()`, `affectedEntities()`, `removeAffectedEntity(UUID)`, and `clearAffectedEntities()`.
+- `MountModeChangeEvent(world, rider, vehicle, previousMode, newMode)`: record fired when a player toggles Walk ↔ Flight on a mount.
+- `ClientChatReceiveEvent`: cancellable client event with `translationKey()`, `messageText()`, `overlay()`.
+- `ClientInteractionEvent`: cancellable client event with `Action` (`ATTACK`, `USE`, `PICK_ITEM`).
 
 ## Player Events
 

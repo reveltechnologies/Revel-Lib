@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.1.3] - 2026-12-28
+
+### Added
+- **Generic Entity AI, Alliance, Mount & Visual Profiles (`common-api`)**:
+  - Added `EntityAccess` (extending entity access with `EquipmentSlot.BODY`, `getCustomData` / `setCustomData`, `saveNbt`, `isHumanoidArmorUser`, `supportsBodyArmor`, `supportsHands`, `supportsChestStorage`, `setVanillaSaddled`, `isVanillaChested` / `setVanillaChested`, `resetTemporaryCombatState`, `clearEffects`, `setInvulnerableTicks`, and `setAllianceSpec` / `setAiProfile` / `setMountProfile` / `setVisualProfile`).
+  - Added `EntityAllianceSpec` (owner and allied player protection, owner/ally friendly-fire prevention, hostile targeting suppression, and sleep-blocking opt-out), `MobAiProfile` (`MovementMode`, `CombatStance`, follow/teleport/anchor parameters, ranged preference, ally defense, retaliation), `MountControlProfile` (`WALK` / `FLIGHT` / `SWIM` steering with `allowModeSwitch` walk-to-flight toggling), `EntityVisualProfile` (boss bar hiding, sitting pose forcing, tinted accessory straps, glint, custom eye overlays), and `EntityTypeSummary`.
+- **Generic Entity, Explosion & Client Events (`common-api`)**:
+  - Added `EntityInteractEvent`, `EntityTargetEvent`, `EntityMountEvent`, `MountModeChangeEvent`, `EntityRemoveEvent`, `ExplosionDetonateEvent`, `ClientChatReceiveEvent`, and `ClientInteractionEvent`.
+  - Added backwards-compatible `EntityAccess` / attacker overloads on `LivingDamageEvent`, `LivingDeathEvent`, and `EntitySpawnEvent`.
+- **Entity Screens & Enhanced Widgets (`common-api`)**:
+  - Added `EntityScreenHandler`, `TabButtonWidget`, and `EntityRenderWidget`.
+  - Enhanced `SlotWidget` (`withEmptySprite`, `withActive`), `SliderWidget` (`withPrecision`, `withUnit`, `withTooltip`, `withVisible`), `ToggleWidget` (`withTooltip`, `withEnabled`), `ButtonWidget` (`withEnabled`), and `revel_hide_player_inv` sync toggle.
+- **Gravity Blocks, Entity Tags, Commands, Keys & World Helpers (`common-api`)**:
+  - Added `EntityTagSpec` + `RegistryService.registerEntityTag` + `AutoResourceGenerator.generateEntityTagData` (dual `entity_types/` and `entity_type/` generation).
+  - Added `BlockSettings.Builder#fallingBlock(boolean)`, `BlockBehavior#onAttack(BlockEventContext)`, `CommandArgType` (`VEC3`, `ENTITY_TYPE`, `DATA_TAG`), `KeyCodes` mouse button constants + `KeyMappingSpec.mouse`, `RegistryService.registerDynamicRecipeViewerInfo`, and helpers on `WorldAccess`, `PlayerAccess`, and `ClientService`.
+- **NeoForge `1.21.1` Runtime (`1.0.1.3.1`)**:
+  - Added `RevelEntityManager` (persistent `PersistentData["revel_lib"]` entity state cache, `ClassValue<MethodHandle>` external owner lookup, visual state packet sync), `RevelMobAiController`, `RevelMountController` (double-tap Space Walk ↔ Flight, water-only swim speed boost, clean `stepUp` restore), `RevelFallingBlock`, `EntityAccessoryRenderLayer`, `RevelBossBarAccessor`, `RevelJeiPlugin` (with optional JEI compile integration), `revel_glint` foil support, and supporting NeoForge mixins.
+
 ## [1.0.1.2] - 2026-12-27
 
 ### Added

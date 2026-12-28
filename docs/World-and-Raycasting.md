@@ -110,6 +110,10 @@ Interface: `com.reveltechnologies.revel_lib.api.world.WorldAccess`
 | `dropItem(Vec3 position, ItemStackData stack)` | `void` | No-op | Drops an item stack in the world at `position`. |
 | `openScreen(ResourceId screenId, BlockPos pos)` | `void` | No-op | Opens a registered screen associated with `pos`. |
 | `scheduleTick(BlockPos pos, int delayTicks, Runnable task)` | `void` | No-op | Schedules a delayed callback tied to `pos`. |
+| `spawnProjectile(ResourceId projectileType, EntityAccess owner, Vec3 origin, Vec3 direction, float speed, float inaccuracy)` | `Optional<EntityAccess>` | `Optional.empty()` | Spawns a directional projectile (`arrow`, `fireball`, `wither_skull`, etc.) attributed to `owner`. |
+| `respawnFromNbt(DataTag nbt, Vec3 pos)` | `Optional<EntityAccess>` | `Optional.empty()` | Respawns an entity from saved `DataTag` NBT at `pos`. |
+| `isBlockInTag(BlockPos pos, ResourceId tagId)` / `getDyeColor(ItemStackData stack)` | `boolean` / `Optional<String>` | `false` / `empty` | Checks block tags (e.g. `#minecraft:beds`) and resolves dye color names cleanly across loaders. |
+| `findEntities(Vec3 min, Vec3 max)` | `List<EntityAccess>` | `List.of()` | Finds full `EntityAccess` handles inside `[min, max]`. |
 
 ## Entities, Players, and World Data on WorldAccess
 
@@ -189,8 +193,11 @@ Interface: `com.reveltechnologies.revel_lib.api.world.PlayerAccess`
 | `offHand()` | `ItemStackData` | — | Item stack in the off-hand. |
 | `equipment(EquipmentSlot slot)` | `ItemStackData` | — | Item stack in the given `EquipmentSlot`. |
 | `giveItem(ItemStackData stack)` | `boolean` | — | Inserts/gives an item stack to the player; returns whether it succeeded. |
-| `sendMessage(String text)` | `void` | — | Sends a chat message to the player. |
-| `sendActionBar(String text)` | `void` | — | Displays text on the player's action bar. |
+| `sendMessage(String text)` | `void` | — | Sends a chat message to the player (`sendTranslatableMessage(key, args...)` for localized messages). |
+| `sendActionBar(String text)` | `void` | — | Displays text on the player's action bar (`sendTranslatableActionBar(key, args...)` for localized text). |
+| `openEntityScreen(ResourceId screenId, EntityAccess entity)` | `void` | No-op | Opens a registered `EntityScreenHandler` bound to `entity`. |
+| `respawnDimension()` / `respawnPosition()` | `ResourceId` / `BlockPos` | Overworld / `null` | Queries the player's bed/respawn anchor dimension and coordinates. |
+| `asEntity()` / `getVehicle()` | `EntityAccess` / `Optional<EntityAccess>` | — / `empty` | Returns the player's `EntityAccess` handle or current mounted vehicle. |
 | `addEffect(StatusEffectSpec effect)` | `void` | — | Applies a status effect to the player. |
 | `removeEffect(ResourceId effectId)` | `void` | — | Removes the specified status effect from the player. |
 | `teleport(ResourceId dimensionId, Vec3 target)` | `void` | — | Teleports the player to `target` in `dimensionId`. |

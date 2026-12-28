@@ -240,6 +240,8 @@ RecipeViewerInfoSpec info = RecipeViewerInfoSpec.builder(ResourceId.of("mymod", 
         .build();
 
 RegistryService.INSTANCE.registerRecipeViewerInfo(info);
+// Or build entries dynamically once registries & tags are populated:
+// RegistryService.INSTANCE.registerDynamicRecipeViewerInfo(() -> List.of(info));
 ```
 
 ## Common Pitfalls & Tips

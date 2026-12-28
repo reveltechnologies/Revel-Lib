@@ -71,7 +71,16 @@ RegistryService.INSTANCE.registerOreGeneration(OreGenerationSpec.builder(
         .veinsPerChunk(6)
         .heightRange(-32, 48)
         .build());
+RegistryService.INSTANCE.registerEntityTag(EntityTagSpec.builder(ResourceId.of("mymod", "tameable_critters"))
+        .addEntityType(ResourceId.minecraft("wolf"))
+        .addOptionalEntityType(ResourceId.of("othermod", "drake"))
+        .addOptionalTag(ResourceId.of("c", "bosses"))
+        .build());
 ```
+
+### Entity Tags (`EntityTagSpec`)
+
+`EntityTagSpec` mirrors `BlockTagSpec` and `ItemTagSpec` for entity types (`addEntityType`, `addOptionalEntityType`, `addTag`, `addOptionalTag`, `replace`). `AutoResourceGenerator.generateEntityTagData(...)` emits dual-version entity tag JSONs in both `data/<ns>/tags/entity_types/<path>.json` (1.20.1) and `data/<ns>/tags/entity_type/<path>.json` (1.21.1+).
 
 ## Recipes (`RecipeSpec`)
 

@@ -81,6 +81,7 @@ Start with `BlockSettings.builder()`, or use `BlockSettings.defaults()` for a pl
 | `noCollision` | `(boolean noCollision)` / `()` | `false` | No-arg overload sets `true`. |
 | `replaceable` | `(boolean replaceable)` | `false` | Allows placing another block over it (like tall grass). |
 | `ignitedByLava` | `(boolean ignitedByLava)` | `false` | Whether lava can ignite this block. |
+| `fallingBlock` | `(boolean fallingBlock)` | `false` | Enables gravity-falling block behavior (sand / anvil / dragon-egg physics) while preserving block entities and custom behaviors. |
 | `randomTicks` | `(boolean randomTicks)` | `false` | Enables `BlockBehavior#onRandomTick`. |
 | `dynamicShape` | `(boolean dynamicShape)` | `false` | Marks shape as varying dynamically. |
 | `waterloggable` | `(boolean waterloggable)` / `()` | `false` | No-arg overload sets `true`. |
@@ -314,6 +315,7 @@ All methods on `BlockBehavior` have default no-op implementations (or return `In
 | `onUse(BlockUseContext context)` | `InteractionResult` | Player right-clicks the block. Default: `InteractionResult.PASS`. |
 | `onPlace(BlockEventContext context)` | `void` | Block is placed in the world. |
 | `onBreak(BlockEventContext context)` | `void` | Block is broken. |
+| `onAttack(BlockEventContext context)` | `void` | Player punches (left-clicks) the block. |
 | `onStepOn(BlockEventContext context)` | `void` | Entity steps onto the block. |
 | `onRandomTick(BlockEventContext context)` | `void` | Random tick fires (requires `.randomTicks(true)`). |
 | `onWorldEvent(ResourceId eventId, BlockEventContext context)` | `void` | Custom block/world event dispatched. |

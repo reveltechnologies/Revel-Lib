@@ -234,6 +234,7 @@ new CommandContext(
 | `getBoolean(String name)` | `boolean` | `true` only if value is `Boolean.TRUE`, otherwise `false`. |
 | `getPlayer(String name)` | `PlayerAccess` | Value if `instanceof PlayerAccess`, otherwise `null`. |
 | `getBlockPos(String name)` | `BlockPos` | Value if `instanceof BlockPos`, otherwise `null`. |
+| `ENTITY_TYPE` / `VEC3` / `DATA_TAG` | Entity registry `ResourceId`, 3D double coordinates (`Vec3`), and SNBT `DataTag` compound arguments in `CommandArgType` (`getVec3`, `getDataTag`). |
 | `getResourceId(String name)` | `ResourceId` | Value if `instanceof ResourceId`, parses if `instanceof String`, otherwise `null`. |
 | `sendSuccess(String message)` | `void` | Forwards non-null `message` to `feedbackConsumer`. |
 | `sendFailure(String message)` | `void` | Forwards non-null `message` to `errorConsumer`. |

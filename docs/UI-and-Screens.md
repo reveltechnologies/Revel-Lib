@@ -97,6 +97,10 @@ Implement this interface and register it via `RegistryService.INSTANCE.registerS
 
 > **Tip:** Both `LabelWidget` text and `ButtonWidget.withTooltip(...)` lines support the `"key:<translation_key>"` prefix to render localized Minecraft/mod translation keys on the client. Empty-label `ButtonWidget`s render transparently with a subtle hover highlight so you can layer them over a `TextureWidget`.
 
+- **`EntityScreenHandler`**: Register via `RegistryService.INSTANCE.registerEntityScreen(ResourceId, EntityScreenHandler)` and open via `PlayerAccess.openEntityScreen(ResourceId, EntityAccess)`. Mirrors `ScreenHandler`, receiving `(PlayerAccess, EntityAccess, ...)` for dynamic entity GUIs and inventories.
+- **`TabButtonWidget` & `EntityRenderWidget`**: Render recipe-book style side tabs (`TabButtonWidget.recipeBookTab(...)`) and live interactive 3D entity previews (`EntityRenderWidget.of(...)` / `.scaled(...)`).
+- **Enhanced Controls (`SliderWidget`, `ToggleWidget`, `ButtonWidget`, `SlotWidget`)**: `SliderWidget` supports `withPrecision`, `withUnit`, `withTooltip`, and `withVisible`; `ToggleWidget` and `ButtonWidget` support `withTooltip` and `withEnabled`; `SlotWidget` supports `withEmptySprite(ResourceId)` and `withActive(boolean)`. Use `"revel_hide_player_inv"` in `writeSyncData` to hide player inventory slots on secondary tabs cleanly.
+
 ### `TextureWidget`
 
 Package: `com.reveltechnologies.revel_lib.api.ui.TextureWidget`

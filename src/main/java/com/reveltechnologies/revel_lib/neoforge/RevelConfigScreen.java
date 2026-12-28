@@ -4,6 +4,7 @@ import com.reveltechnologies.revel_lib.api.config.ConfigSide;
 import com.reveltechnologies.revel_lib.api.config.ConfigSpec;
 import com.reveltechnologies.revel_lib.api.config.ConfigValue;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -21,10 +22,13 @@ import java.util.Set;
 /**
  * Native Minecraft config screen automatically registered in NeoForge's Mods menu
  * for every mod that registers a Revel Lib {@link ConfigSpec}.
- * Categorizes options by {@link ConfigSide} (Client / Common / Server) and prevents
- * Server configs from being opened on the main menu or in multiplayer.
+ * Categorizes options by {@link ConfigSide} (Client / Common / Server), scrolls cleanly
+ * inside a clipped viewport, and prevents Server configs from being opened on the main
+ * menu or in multiplayer.
  */
 public class RevelConfigScreen extends Screen {
+    private record RowLabel(String text, int x, int baseY, int maxWidth) {}
+
     private final Screen parent;
     private final String modId;
     private final String displayName;
@@ -33,6 +37,20 @@ public class RevelConfigScreen extends Screen {
     private final List<ConfigSpec> visibleSpecs = new ArrayList<>();
     private final List<ConfigSpec.Entry> activeEntries = new ArrayList<>();
     private final Map<ConfigSpec.Entry, EditBox> textInputs = new LinkedHashMap<>();
+
+    private final List<AbstractWidget> scrollWidgets = new ArrayList<>();
+    private final List<Integer> scrollBaseYs = new ArrayList<>();
+    private final List<RowLabel> rowLabels = new ArrayList<>();
+    private final List<AbstractWidget> footerWidgets = new ArrayList<>();
+
+    private int listTop = 36;
+    private int listBottom = 180;
+    private int contentHeight = 0;
+    private int scrollbarX = 0;
+    private double scrollOffset = 0.0;
+    private boolean draggingScrollbar = false;
+    private double dragStartMouseY = 0.0;
+    private double dragStartScroll = 0.0;
 
     public RevelConfigScreen(Screen parent, String modId, String displayName) {
         this(parent, modId, displayName, null, null);
@@ -111,15 +129,53 @@ public class RevelConfigScreen extends Screen {
         };
     }
 
+    private int viewportHeight() {
+        return Math.max(0, this.listBottom - this.listTop);
+    }
+
+    private int maxScroll() {
+        return Math.max(0, this.contentHeight - viewportHeight());
+    }
+
+    private void clampScroll() {
+        this.scrollOffset = Math.max(0.0, Math.min(this.scrollOffset, maxScroll()));
+    }
+
+    private void syncScrollWidgetPositions() {
+        int offset = (int) Math.round(this.scrollOffset);
+        for (int i = 0; i < this.scrollWidgets.size(); i++) {
+            this.scrollWidgets.get(i).setY(this.scrollBaseYs.get(i) - offset);
+        }
+    }
+
+    private void addScrollWidget(AbstractWidget widget, int baseY) {
+        this.addWidget(widget);
+        this.scrollWidgets.add(widget);
+        this.scrollBaseYs.add(baseY);
+    }
+
+    private void addFooterWidget(AbstractWidget widget) {
+        this.addRenderableWidget(widget);
+        this.footerWidgets.add(widget);
+    }
+
     @Override
     protected void init() {
         super.init();
         this.clearWidgets();
         this.visibleSpecs.clear();
         this.textInputs.clear();
+        this.scrollWidgets.clear();
+        this.scrollBaseYs.clear();
+        this.rowLabels.clear();
+        this.footerWidgets.clear();
+        this.draggingScrollbar = false;
 
         int centerX = this.width / 2;
         int footerY = this.height - 28;
+        this.listTop = 36;
+        this.listBottom = Math.max(this.listTop + 20, footerY - 8);
+        this.contentHeight = 0;
 
         // If no side is selected yet, show category picker (unless only one editable side exists)
         if (this.selectedSide == null) {
@@ -150,17 +206,17 @@ public class RevelConfigScreen extends Screen {
                 if (reason != null) {
                     btn.setTooltip(Tooltip.create(Component.literal(reason)));
                 }
-                this.addRenderableWidget(btn);
+                this.addFooterWidget(btn);
                 y += 26;
             }
-            this.addRenderableWidget(Button.builder(Component.literal("Done"), btn -> this.onClose())
+            this.addFooterWidget(Button.builder(Component.literal("Done"), btn -> this.onClose())
                     .bounds(centerX - 100, footerY, 200, 20).build());
             return;
         }
 
         // Guard against editing a restricted side if somehow opened directly
         if (!canEditSide(this.selectedSide)) {
-            this.addRenderableWidget(Button.builder(Component.literal("Back"), btn -> this.onClose())
+            this.addFooterWidget(Button.builder(Component.literal("Back"), btn -> this.onClose())
                     .bounds(centerX - 100, footerY, 200, 20).build());
             return;
         }
@@ -200,8 +256,10 @@ public class RevelConfigScreen extends Screen {
         boolean showSectionButtons = this.selectedSection == null
                 && ((hasTopLevel && hasSectioned) || sectionOrder.size() >= 2);
 
-        int y = 40;
-        int rowWidth = 220;
+        int rowWidth = Math.min(280, Math.max(200, this.width - 48));
+        int rowLeft = centerX - rowWidth / 2;
+        this.scrollbarX = centerX + rowWidth / 2 + 6;
+        int y = this.listTop + 4;
 
         for (ConfigSpec.Entry entry : allEntries) {
             ConfigValue<?> val = entry.value();
@@ -237,11 +295,11 @@ public class RevelConfigScreen extends Screen {
                             applyTextInputsAndSave();
                             this.init(this.minecraft, this.width, this.height);
                         }
-                ).bounds(centerX - rowWidth / 2, y, rowWidth, 20).build();
+                ).bounds(rowLeft, y, rowWidth, 20).build();
                 if (tooltip != null) {
                     btn.setTooltip(tooltip);
                 }
-                this.addRenderableWidget(btn);
+                this.addScrollWidget(btn, y);
             } else if (current instanceof Enum<?> enumVal) {
                 Button btn = Button.builder(
                         Component.literal(label + ": " + prettyEnum(enumVal.name())),
@@ -251,19 +309,30 @@ public class RevelConfigScreen extends Screen {
                             applyTextInputsAndSave();
                             this.init(this.minecraft, this.width, this.height);
                         }
-                ).bounds(centerX - rowWidth / 2, y, rowWidth, 20).build();
+                ).bounds(rowLeft, y, rowWidth, 20).build();
                 if (tooltip != null) {
                     btn.setTooltip(tooltip);
                 }
-                this.addRenderableWidget(btn);
+                this.addScrollWidget(btn, y);
             } else {
-                EditBox box = new EditBox(this.font, centerX - rowWidth / 2, y, rowWidth, 20, Component.literal(label));
-                box.setMaxLength(256);
-                box.setValue(String.valueOf(current));
+                int boxWidth = Math.min(100, rowWidth / 3);
+                int boxX = rowLeft + rowWidth - boxWidth;
+                EditBox box = new EditBox(this.font, boxX, y, boxWidth, 20, Component.literal(label));
+                box.setMaxLength(512);
+                if (current instanceof List<?> list) {
+                    List<String> parts = new ArrayList<>();
+                    for (Object item : list) {
+                        parts.add(String.valueOf(item));
+                    }
+                    box.setValue(String.join(", ", parts));
+                } else {
+                    box.setValue(String.valueOf(current));
+                }
                 if (tooltip != null) {
                     box.setTooltip(tooltip);
                 }
-                this.addRenderableWidget(box);
+                this.addScrollWidget(box, y);
+                this.rowLabels.add(new RowLabel(label, rowLeft, y, rowWidth - boxWidth - 8));
                 textInputs.put(entry, box);
             }
             y += 24;
@@ -279,13 +348,17 @@ public class RevelConfigScreen extends Screen {
                                 this.minecraft.setScreen(new RevelConfigScreen(this, modId, displayName, side, section));
                             }
                         }
-                ).bounds(centerX - rowWidth / 2, y, rowWidth, 20).build();
-                this.addRenderableWidget(btn);
+                ).bounds(rowLeft, y, rowWidth, 20).build();
+                this.addScrollWidget(btn, y);
                 y += 24;
             }
         }
 
-        this.addRenderableWidget(Button.builder(Component.literal("Reset Defaults"), btn -> {
+        this.contentHeight = Math.max(0, y - this.listTop);
+        clampScroll();
+        syncScrollWidgetPositions();
+
+        this.addFooterWidget(Button.builder(Component.literal("Reset Defaults"), btn -> {
             List<ConfigSpec.Entry> toReset = this.selectedSection != null ? this.activeEntries : allEntries;
             for (ConfigSpec.Entry entry : toReset) {
                 entry.value().reset();
@@ -296,7 +369,7 @@ public class RevelConfigScreen extends Screen {
             this.init(this.minecraft, this.width, this.height);
         }).bounds(centerX - 104, footerY, 100, 20).build());
 
-        this.addRenderableWidget(Button.builder(Component.literal("Done"), btn -> {
+        this.addFooterWidget(Button.builder(Component.literal("Done"), btn -> {
             applyTextInputsAndSave();
             this.onClose();
         }).bounds(centerX + 4, footerY, 100, 20).build());
@@ -369,6 +442,17 @@ public class RevelConfigScreen extends Screen {
                                 Math.min(((Number) entry.range().max()).doubleValue(), parsed));
                     }
                     value.set(parsed);
+                } else if (def instanceof List<?>) {
+                    List<String> parsed = new ArrayList<>();
+                    if (!raw.isBlank()) {
+                        for (String part : raw.split(",")) {
+                            String trimmed = part.trim();
+                            if (!trimmed.isEmpty()) {
+                                parsed.add(trimmed);
+                            }
+                        }
+                    }
+                    value.set(parsed);
                 } else if (def instanceof String) {
                     value.set(raw);
                 }
@@ -420,10 +504,136 @@ public class RevelConfigScreen extends Screen {
         return sb.toString();
     }
 
+    private int thumbHeight() {
+        int trackH = Math.max(1, viewportHeight() - 4);
+        if (this.contentHeight <= 0) return trackH;
+        return Math.max(20, Math.min(trackH, (int) Math.round((double) trackH * viewportHeight() / this.contentHeight)));
+    }
+
+    private int thumbY() {
+        int trackTop = this.listTop + 2;
+        int trackH = Math.max(1, viewportHeight() - 4);
+        int th = thumbHeight();
+        int maxS = maxScroll();
+        if (maxS <= 0 || trackH <= th) return trackTop;
+        return trackTop + (int) Math.round((this.scrollOffset / maxS) * (trackH - th));
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (!this.scrollWidgets.isEmpty() && maxScroll() > 0) {
+            this.scrollOffset -= scrollY * 18.0;
+            clampScroll();
+            syncScrollWidgetPositions();
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (!this.scrollWidgets.isEmpty() && button == 0) {
+            if (maxScroll() > 0 && mouseX >= this.scrollbarX && mouseX <= this.scrollbarX + 6
+                    && mouseY >= this.listTop && mouseY < this.listBottom) {
+                int trackTop = this.listTop + 2;
+                int trackH = Math.max(1, viewportHeight() - 4);
+                int th = thumbHeight();
+                int ty = thumbY();
+                if (mouseY < ty || mouseY > ty + th) {
+                    int maxTrack = Math.max(1, trackH - th);
+                    double ratio = Math.max(0.0, Math.min(1.0, (mouseY - trackTop - th / 2.0) / maxTrack));
+                    this.scrollOffset = ratio * maxScroll();
+                    clampScroll();
+                    syncScrollWidgetPositions();
+                }
+                this.draggingScrollbar = true;
+                this.dragStartMouseY = mouseY;
+                this.dragStartScroll = this.scrollOffset;
+                return true;
+            }
+            if (mouseY < this.listTop || mouseY >= this.listBottom) {
+                for (EditBox box : this.textInputs.values()) {
+                    box.setFocused(false);
+                }
+                for (AbstractWidget widget : this.footerWidgets) {
+                    if (widget.mouseClicked(mouseX, mouseY, button)) {
+                        this.setFocused(widget);
+                        return true;
+                    }
+                }
+                return false;
+            }
+            syncScrollWidgetPositions();
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (this.draggingScrollbar && button == 0 && maxScroll() > 0) {
+            int trackH = Math.max(1, viewportHeight() - 4);
+            int maxTrack = Math.max(1, trackH - thumbHeight());
+            double deltaY = mouseY - this.dragStartMouseY;
+            this.scrollOffset = this.dragStartScroll + (deltaY / maxTrack) * maxScroll();
+            clampScroll();
+            syncScrollWidgetPositions();
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == 0 && this.draggingScrollbar) {
+            this.draggingScrollbar = false;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, 16, 0xFFFFFF);
+        graphics.drawCenteredString(this.font, this.title, this.width / 2, 14, 0xFFFFFF);
+
+        if (!this.scrollWidgets.isEmpty()) {
+            // Subtle divider lines marking scrollable area bounds
+            graphics.fill(0, this.listTop - 1, this.width, this.listTop, 0x40FFFFFF);
+            graphics.fill(0, this.listBottom, this.width, this.listBottom + 1, 0x40FFFFFF);
+
+            boolean inList = mouseY >= this.listTop && mouseY < this.listBottom;
+            int effMouseX = inList ? mouseX : -1;
+            int effMouseY = inList ? mouseY : -1;
+
+            syncScrollWidgetPositions();
+            graphics.enableScissor(0, this.listTop, this.width, this.listBottom);
+            for (AbstractWidget widget : this.scrollWidgets) {
+                int wy = widget.getY();
+                if (wy + widget.getHeight() > this.listTop && wy < this.listBottom) {
+                    widget.render(graphics, effMouseX, effMouseY, partialTick);
+                }
+            }
+            int offset = (int) Math.round(this.scrollOffset);
+            for (RowLabel label : this.rowLabels) {
+                int ly = label.baseY() - offset + 6;
+                if (ly >= this.listTop - 10 && ly < this.listBottom) {
+                    String clipped = this.font.plainSubstrByWidth(label.text(), label.maxWidth());
+                    graphics.drawString(this.font, clipped, label.x(), ly, 0xFFE0E0E0);
+                }
+            }
+            graphics.disableScissor();
+
+            if (maxScroll() > 0) {
+                int trackTop = this.listTop + 2;
+                int trackBot = this.listBottom - 2;
+                int th = thumbHeight();
+                int ty = thumbY();
+                graphics.fill(this.scrollbarX, trackTop, this.scrollbarX + 6, trackBot, 0x80000000);
+                graphics.fill(this.scrollbarX, ty, this.scrollbarX + 6, ty + th, 0xFF808080);
+                graphics.fill(this.scrollbarX, ty, this.scrollbarX + 5, ty + th - 1, 0xFFC0C0C0);
+            }
+        }
+
         if (this.selectedSide != null && !canEditSide(this.selectedSide)) {
             String reason = disabledReason(this.selectedSide);
             if (reason != null) {

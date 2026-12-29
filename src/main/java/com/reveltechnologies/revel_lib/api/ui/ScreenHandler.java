@@ -29,4 +29,13 @@ public interface ScreenHandler {
     default ItemInventory getInventory(WorldAccess world, BlockPos pos) {
         return null;
     }
+
+    /**
+     * Optional hook allowing a mod to fully customize container slot click handling.
+     * Return {@code true} if handled; return {@code false} (default) to use standard
+     * vanilla Minecraft container behavior.
+     */
+    default boolean onSlotClick(SlotClickContext ctx) {
+        return false;
+    }
 }

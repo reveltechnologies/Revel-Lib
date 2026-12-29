@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Added
 - **Zero-Conversion Native Inventory Backing (`common-api` & `1.21.1-neoforge`)**: Added `ItemInventory.getNativeInventory()` and `ItemInventory.mapToNativeSlot(int)`. When backed by a NeoForge `IItemHandler`, `RevelContainerMenu` now reads, extracts, inserts, validates, and quick-stacks native `ItemStack` instances directly without `ItemStackData` round-trips—eliminating modded item data loss and resets.
 - **Client-Side-Only Visual Stack Grouping (`1.21.1-neoforge`)**: Added `revel_client_group_stacks` sync flag and client-only `RevelSlotAccessor` mixin so identical stackable items (`ItemStack.isSameItemSameComponents` with `maxStackSize > 1`) can be grouped visually with combined `64+` counts purely on the client while keeping server-side slots strictly 1:1 like a vanilla Chest.
+- **Generic `onSlotClick(SlotClickContext)` Hook (`common-api` & `1.21.1-neoforge`)**: Added `SlotClickType`, `SlotClickContext`, and default `onSlotClick(SlotClickContext)` on `ScreenHandler` and `EntityScreenHandler` (returning `false` by default for standard vanilla behavior), exposing lossless native slot actions (`takeToCursor`, `moveSlotToPlayer`, `depositCursor`, `depositPlayerSlot`, `dropFromSlot`, `swapWithHotbar`).
 
 ## [1.0.1.4] - 2026-12-28
 

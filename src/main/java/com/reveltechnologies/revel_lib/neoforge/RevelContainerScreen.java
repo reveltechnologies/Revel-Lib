@@ -74,6 +74,7 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     private String hoveredTooltip;
     private List<Component> hoveredTooltipLines;
     private int animatedSlotIndex = -1;
+    private ItemStack animatedSlotStack = ItemStack.EMPTY;
     private long slotAnimStartMs = 0L;
     private boolean draggingScrollbar = false;
     private boolean draggingSlider = false;
@@ -885,8 +886,11 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                     lastShiftClickSlot = -1;
                     lastShiftClickMs = 0L;
                     if (s.index < menu.machineSlotCount()) {
-                        animatedSlotIndex = s.index;
-                        slotAnimStartMs = now;
+                        if (s.hasItem()) {
+                            animatedSlotIndex = s.index;
+                            animatedSlotStack = s.getItem().copyWithCount(1);
+                            slotAnimStartMs = now;
+                        }
                         if (this.minecraft != null && this.minecraft.player != null) {
                             menu.takeAllFromMachineSlot(this.minecraft.player, s.index);
                         }
@@ -929,6 +933,7 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                 lastShiftDragSlot = hovered.index;
                 if (hovered.index < menu.machineSlotCount()) {
                     animatedSlotIndex = hovered.index;
+                    animatedSlotStack = hovered.getItem().copyWithCount(1);
                     slotAnimStartMs = Util.getMillis();
                 }
                 this.slotClicked(hovered, hovered.index, 0, ClickType.QUICK_MOVE);
@@ -967,8 +972,15 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     @Override
     protected void slotClicked(Slot slot, int slotId, int mouseButton, ClickType type) {
         if (usesSlotBounce() && slot != null && slot.index < menu.machineSlotCount()) {
-            animatedSlotIndex = slot.index;
-            slotAnimStartMs = Util.getMillis();
+            ItemStack carried = this.menu.getCarried();
+            if (slot.hasItem() && (carried.isEmpty() || ItemStack.isSameItemSameComponents(carried, slot.getItem()))) {
+                animatedSlotIndex = slot.index;
+                animatedSlotStack = slot.getItem().copyWithCount(1);
+                slotAnimStartMs = Util.getMillis();
+            } else {
+                animatedSlotIndex = -1;
+                animatedSlotStack = ItemStack.EMPTY;
+            }
         }
         super.slotClicked(slot, slotId, mouseButton, type);
     }
@@ -1004,18 +1016,24 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             }
             float scale = 1.0f;
             if (bounce && slot.index == animatedSlotIndex) {
-                long elapsed = Util.getMillis() - slotAnimStartMs;
-                if (elapsed < 180L) {
-                    float t = elapsed / 180.0f;
-                    if (t < 0.45f) {
-                        scale = 1.0f + 0.24f * (t / 0.45f);
-                    } else if (t < 0.80f) {
-                        scale = 1.24f - 0.34f * ((t - 0.45f) / 0.35f);
+                if (!animatedSlotStack.isEmpty() && ItemStack.isSameItemSameComponents(animatedSlotStack, stack)) {
+                    long elapsed = Util.getMillis() - slotAnimStartMs;
+                    if (elapsed < 180L) {
+                        float t = elapsed / 180.0f;
+                        if (t < 0.45f) {
+                            scale = 1.0f + 0.24f * (t / 0.45f);
+                        } else if (t < 0.80f) {
+                            scale = 1.24f - 0.34f * ((t - 0.45f) / 0.35f);
+                        } else {
+                            scale = 0.90f + 0.10f * ((t - 0.80f) / 0.20f);
+                        }
                     } else {
-                        scale = 0.90f + 0.10f * ((t - 0.80f) / 0.20f);
+                        animatedSlotIndex = -1;
+                        animatedSlotStack = ItemStack.EMPTY;
                     }
                 } else {
                     animatedSlotIndex = -1;
+                    animatedSlotStack = ItemStack.EMPTY;
                 }
             }
             graphics.pose().pushPose();

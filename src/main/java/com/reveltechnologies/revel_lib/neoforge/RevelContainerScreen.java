@@ -918,11 +918,6 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                 if (hovered.index < menu.machineSlotCount()) {
                     animatedSlotIndex = hovered.index;
                     slotAnimStartMs = Util.getMillis();
-                    if (this.minecraft != null && this.minecraft.player != null) {
-                        menu.quickMoveStack(this.minecraft.player, hovered.index);
-                    }
-                    sendAction("quick_take", String.valueOf(hovered.index), null, false, 0.0);
-                    return true;
                 }
                 this.slotClicked(hovered, hovered.index, 0, ClickType.QUICK_MOVE);
                 return true;

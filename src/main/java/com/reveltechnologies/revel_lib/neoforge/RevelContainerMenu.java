@@ -6,6 +6,7 @@ import com.reveltechnologies.revel_lib.api.inventory.ItemInventory;
 import com.reveltechnologies.revel_lib.api.item.ItemStackData;
 import com.reveltechnologies.revel_lib.api.ui.EntityScreenHandler;
 import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
+import com.reveltechnologies.revel_lib.api.ui.ScreenOptions;
 import com.reveltechnologies.revel_lib.api.ui.ScreenSettings;
 import com.reveltechnologies.revel_lib.api.ui.SlotClickContext;
 import com.reveltechnologies.revel_lib.api.ui.SlotClickType;
@@ -110,13 +111,22 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         com.reveltechnologies.revel_lib.api.BlockPos apiPos = NeoForgeTypeConverters.fromBlockPos(pos);
         DataTag data = clientInitialTag != null ? clientInitialTag.copy() : new DataTag();
         if (isEntity && entityHandler != null && targetEntity != null) {
+            NeoForgePlayerAccess pAccess = new NeoForgePlayerAccess(viewerPlayer);
+            NeoForgeEntityAccess eAccess = new NeoForgeEntityAccess(targetEntity);
             if (!level.isClientSide() || data.isEmpty()) {
                 data = new DataTag();
-                entityHandler.writeSyncData(new NeoForgePlayerAccess(viewerPlayer), new NeoForgeEntityAccess(targetEntity), data);
+                entityHandler.writeSyncData(pAccess, eAccess, data);
+            }
+            ScreenOptions opts = entityHandler.getScreenOptions(pAccess, eAccess, data);
+            if (opts != null) {
+                opts.applyTo(data);
             }
             this.latestSyncData = data;
             this.lastSentSyncData = data.copy();
-            this.initialSettings = entityHandler.buildScreen(new NeoForgePlayerAccess(viewerPlayer), new NeoForgeEntityAccess(targetEntity), data);
+            this.initialSettings = entityHandler.buildScreen(pAccess, eAccess, data);
+            if (!level.isClientSide()) {
+                entityHandler.onOpen(pAccess, eAccess);
+            }
         } else if (!isEntity && handler != null) {
             if (!level.isClientSide() || data.isEmpty()) {
                 data = new DataTag();
@@ -125,9 +135,16 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                 // Merge client-only visual/layout keys on top of the server's authoritative state
                 handler.writeSyncData(worldAccess, apiPos, data);
             }
+            ScreenOptions opts = handler.getScreenOptions(worldAccess, apiPos, data);
+            if (opts != null) {
+                opts.applyTo(data);
+            }
             this.latestSyncData = data;
             this.lastSentSyncData = data.copy();
             this.initialSettings = handler.buildScreen(worldAccess, apiPos, data);
+            if (!level.isClientSide()) {
+                handler.onOpen(new NeoForgePlayerAccess(viewerPlayer), worldAccess, apiPos);
+            }
         } else {
             this.latestSyncData = data;
             this.lastSentSyncData = data.copy();
@@ -217,7 +234,13 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         }
         DataTag merged = data.copy();
         if (level.isClientSide() && !entityScreen && handler != null) {
-            handler.writeSyncData(new NeoForgeWorldAccess(level), NeoForgeTypeConverters.fromBlockPos(pos), merged);
+            NeoForgeWorldAccess worldAccess = new NeoForgeWorldAccess(level);
+            com.reveltechnologies.revel_lib.api.BlockPos apiPos = NeoForgeTypeConverters.fromBlockPos(pos);
+            handler.writeSyncData(worldAccess, apiPos, merged);
+            ScreenOptions opts = handler.getScreenOptions(worldAccess, apiPos, merged);
+            if (opts != null) {
+                opts.applyTo(merged);
+            }
         }
         this.latestSyncData = merged;
         ScreenSettings rebuilt = rebuildSettingsFor(merged);
@@ -254,9 +277,21 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         }
         DataTag next = new DataTag();
         if (entityScreen && entityHandler != null && targetEntity != null) {
-            entityHandler.writeSyncData(new NeoForgePlayerAccess(sp), new NeoForgeEntityAccess(targetEntity), next);
+            NeoForgePlayerAccess pAccess = new NeoForgePlayerAccess(sp);
+            NeoForgeEntityAccess eAccess = new NeoForgeEntityAccess(targetEntity);
+            entityHandler.writeSyncData(pAccess, eAccess, next);
+            ScreenOptions opts = entityHandler.getScreenOptions(pAccess, eAccess, next);
+            if (opts != null) {
+                opts.applyTo(next);
+            }
         } else if (!entityScreen && handler != null) {
-            handler.writeSyncData(new NeoForgeWorldAccess(level), NeoForgeTypeConverters.fromBlockPos(pos), next);
+            NeoForgeWorldAccess worldAccess = new NeoForgeWorldAccess(level);
+            com.reveltechnologies.revel_lib.api.BlockPos apiPos = NeoForgeTypeConverters.fromBlockPos(pos);
+            handler.writeSyncData(worldAccess, apiPos, next);
+            ScreenOptions opts = handler.getScreenOptions(worldAccess, apiPos, next);
+            if (opts != null) {
+                opts.applyTo(next);
+            }
         } else {
             return;
         }
@@ -1178,9 +1213,29 @@ public class RevelContainerMenu extends AbstractContainerMenu {
     }
 
     @Override
+    public void removed(Player player) {
+        if (!level.isClientSide()) {
+            NeoForgePlayerAccess pAccess = new NeoForgePlayerAccess(player);
+            if (entityScreen && entityHandler != null && targetEntity != null) {
+                entityHandler.onClose(pAccess, new NeoForgeEntityAccess(targetEntity));
+            } else if (!entityScreen && handler != null) {
+                handler.onClose(pAccess, new NeoForgeWorldAccess(level), NeoForgeTypeConverters.fromBlockPos(pos));
+            }
+        }
+        super.removed(player);
+    }
+
+    @Override
     public boolean stillValid(Player player) {
+        NeoForgePlayerAccess pAccess = new NeoForgePlayerAccess(player);
         if (entityScreen) {
+            if (entityHandler != null) {
+                return entityHandler.canInteract(pAccess, targetEntity != null ? new NeoForgeEntityAccess(targetEntity) : null);
+            }
             return targetEntity != null && targetEntity.isAlive() && player.distanceToSqr(targetEntity) <= 100.0;
+        }
+        if (handler != null) {
+            return handler.canInteract(pAccess, new NeoForgeWorldAccess(level), NeoForgeTypeConverters.fromBlockPos(pos));
         }
         return player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }

@@ -575,19 +575,22 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                     graphics.fill(wx + 1, wy + 1, wx + pw.width() - 1, wy + pw.height() - 1, 0xFF000000 | pw.backgroundColorRgb());
                 }
             } else if (widget instanceof ProgressBarWidget pb) {
-                if ("cook_bar".equals(pb.id()) || (!pb.vertical() && pb.width() == 24 && pb.height() == 17)) {
+                ProgressBarWidget.Style pbStyle = pb.style();
+                if (pbStyle == ProgressBarWidget.Style.FURNACE_ARROW
+                        || (pbStyle == ProgressBarWidget.Style.DEFAULT && "cook_bar".equals(pb.id()))) {
                     graphics.blit(VANILLA_FURNACE_TEX, wx, wy, 79, 34, 24, 17);
                     int fillW = Math.round(24 * Math.max(0.0f, Math.min(1.0f, pb.progress())));
                     if (fillW > 0) {
                         graphics.blitSprite(BURN_PROGRESS_SPRITE, 24, 16, 0, 0, wx, wy, fillW, 16);
                     }
-                } else if ("burn_bar".equals(pb.id()) || (pb.width() == 14 && pb.height() == 14)) {
+                } else if (pbStyle == ProgressBarWidget.Style.FURNACE_FLAME
+                        || (pbStyle == ProgressBarWidget.Style.DEFAULT && "burn_bar".equals(pb.id()))) {
                     graphics.blit(VANILLA_FURNACE_TEX, wx, wy, 56, 36, 14, 14);
                     int fillH = Math.round(14 * Math.max(0.0f, Math.min(1.0f, pb.progress())));
                     if (fillH > 0) {
                         graphics.blitSprite(LIT_PROGRESS_SPRITE, 14, 14, 0, 14 - fillH, wx, wy + 14 - fillH, 14, fillH);
                     }
-                } else if (flatProgress) {
+                } else if (pbStyle == ProgressBarWidget.Style.FLAT || flatProgress) {
                     int bgRgb = lastSyncData.getInt("revel_progress_bg_rgb", 0x8B8B8B);
                     int borderRgb = lastSyncData.getInt("revel_progress_border_rgb", 0x333333);
                     graphics.fill(wx, wy, wx + pb.width(), wy + pb.height(), 0xFF000000 | bgRgb);
@@ -869,7 +872,8 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             updateScrollbarFromMouse(mouseY);
             return true;
         }
-        if (button == 0 && hasShiftDown()) {
+        boolean shiftDoubleClickEnabled = lastSyncData != null && lastSyncData.getBoolean("revel_shift_double_click", false);
+        if (button == 0 && hasShiftDown() && shiftDoubleClickEnabled) {
             Slot s = findSlotAt(mouseX, mouseY);
             if (s != null) {
                 long now = Util.getMillis();
@@ -906,7 +910,8 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             updateScrollbarFromMouse(mouseY);
             return true;
         }
-        if (button == 0 && hasShiftDown()) {
+        boolean shiftDragEnabled = lastSyncData != null && lastSyncData.getBoolean("revel_shift_drag", false);
+        if (button == 0 && hasShiftDown() && shiftDragEnabled) {
             Slot hovered = findSlotAt(mouseX, mouseY);
             if (hovered != null && hovered.index != lastShiftDragSlot && hovered.hasItem()) {
                 lastShiftDragSlot = hovered.index;

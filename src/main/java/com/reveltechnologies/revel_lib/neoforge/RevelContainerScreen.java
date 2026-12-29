@@ -426,71 +426,21 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
 
     private void updateClientGrouping() {
         clientGroupedCounts.clear();
-        List<RevelContainerMenu.RevelMenuSlot> machineSlots = menu.machineSlots();
-        boolean group = lastSyncData != null && lastSyncData.getBoolean("revel_client_group_stacks", false);
-        if (!group) {
-            for (RevelContainerMenu.RevelMenuSlot slot : machineSlots) {
-                SlotWidget sw = slot.widget();
-                RevelSlotAccessor acc = (RevelSlotAccessor) (Object) slot;
-                acc.revel$setX(sw.x());
-                acc.revel$setY(sw.y());
-                slot.setActive(sw.active());
-            }
+        if (lastSyncData == null) {
             return;
         }
-        List<int[]> baseCoords = new ArrayList<>();
-        for (RevelContainerMenu.RevelMenuSlot slot : machineSlots) {
-            SlotWidget sw = slot.widget();
-            if (sw.active()) {
-                baseCoords.add(new int[]{sw.x(), sw.y()});
-            }
+        String raw = lastSyncData.getString("revel_summary_counts", "");
+        if (raw.isEmpty()) {
+            return;
         }
-        List<RevelContainerMenu.RevelMenuSlot> visibleSlots = new ArrayList<>();
-        List<RevelContainerMenu.RevelMenuSlot> emptySlots = new ArrayList<>();
-        for (RevelContainerMenu.RevelMenuSlot slot : machineSlots) {
-            if (!slot.widget().active()) {
-                slot.setActive(false);
-                continue;
-            }
-            ItemStack stack = slot.getItem();
-            if (stack.isEmpty()) {
-                emptySlots.add(slot);
-                continue;
-            }
-            // Never group unstackable items (tools, armor, enchanted books, etc.)
-            if (stack.getMaxStackSize() <= 1) {
-                visibleSlots.add(slot);
-                continue;
-            }
-            RevelContainerMenu.RevelMenuSlot existing = null;
-            for (RevelContainerMenu.RevelMenuSlot candidate : visibleSlots) {
-                ItemStack candStack = candidate.getItem();
-                if (!candStack.isEmpty() && candStack.getMaxStackSize() > 1
-                        && ItemStack.isSameItemSameComponents(candStack, stack)) {
-                    existing = candidate;
-                    break;
+        String[] parts = raw.split(",");
+        for (int i = 0; i < parts.length; i++) {
+            try {
+                int count = Integer.parseInt(parts[i].trim());
+                if (count > 0) {
+                    clientGroupedCounts.put(i, count);
                 }
-            }
-            if (existing != null) {
-                clientGroupedCounts.merge(existing.index, stack.getCount(), Integer::sum);
-                slot.setActive(false);
-            } else {
-                clientGroupedCounts.put(slot.index, stack.getCount());
-                visibleSlots.add(slot);
-            }
-        }
-        visibleSlots.addAll(emptySlots);
-        int coordCount = baseCoords.size();
-        for (int i = 0; i < visibleSlots.size(); i++) {
-            RevelContainerMenu.RevelMenuSlot slot = visibleSlots.get(i);
-            if (i < coordCount) {
-                int[] coord = baseCoords.get(i);
-                RevelSlotAccessor acc = (RevelSlotAccessor) (Object) slot;
-                acc.revel$setX(coord[0]);
-                acc.revel$setY(coord[1]);
-                slot.setActive(true);
-            } else {
-                slot.setActive(false);
+            } catch (NumberFormatException ignored) {
             }
         }
     }

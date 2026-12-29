@@ -22,6 +22,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -32,8 +33,10 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class RevelContainerMenu extends AbstractContainerMenu {
@@ -139,7 +142,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         }
         this.apiInv = apiInv;
         if (apiInv != null) {
-            this.revelContainer = new RevelInventoryContainer(apiInv, level, pos, be);
+            this.revelContainer = new RevelInventoryContainer(apiInv, level, pos, be, this);
         } else {
             this.revelContainer = null;
         }
@@ -254,6 +257,10 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             return;
         }
         applySyncedData(next);
+        if (this.revelContainer != null && this.revelContainer.usesNativeSummary()) {
+            this.revelContainer.refreshAllSlots();
+            next.putString("revel_summary_counts", this.revelContainer.encodeSummaryCounts());
+        }
         this.lastSentSyncData = next.copy();
         DataTag pkt = new DataTag();
         pkt.putInt("containerId", this.containerId);
@@ -599,6 +606,33 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             }
         }
         Slot slot = this.slots.get(slotId);
+        if (revelContainer != null && revelContainer.usesNativeSummary()) {
+            revelContainer.refreshAllSlots();
+            IItemHandler h = revelContainer.nativeHandler();
+            ItemStack sample = revelContainer.summarySampleAt(slotId);
+            if (h != null && !sample.isEmpty() && slot.mayPickup(player)) {
+                int maxStd = Math.max(1, sample.getMaxStackSize());
+                for (int iter = 0; iter < 64; iter++) {
+                    ItemStack sim = extractMatchingFromHandler(h, sample, maxStd, true);
+                    if (sim.isEmpty()) {
+                        break;
+                    }
+                    ItemStack toMove = sim.copy();
+                    this.moveItemStackTo(toMove, machineSlotCount, totalSlots, true);
+                    int actuallyMoved = sim.getCount() - toMove.getCount();
+                    if (actuallyMoved <= 0) {
+                        break;
+                    }
+                    ItemStack removed = extractMatchingFromHandler(h, sample, actuallyMoved, false);
+                    slot.onTake(player, removed);
+                }
+                revelContainer.refreshAllSlots();
+                slot.setChanged();
+                this.broadcastChanges();
+                this.syncNow();
+                return;
+            }
+        }
         for (int iter = 0; iter < 64 && slot.hasItem() && slot.mayPickup(player); iter++) {
             ItemStack stackInSlot = slot.getItem();
             int moveAmt = Math.min(stackInSlot.getMaxStackSize(), stackInSlot.getCount());
@@ -803,25 +837,178 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         return player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
 
+    private static final int SUMMARY_CAP = 1_000_000_000;
+
+    private static final class NativeSummaryEntry {
+        final ItemStack sample;
+        int totalCount;
+
+        NativeSummaryEntry(ItemStack sample, int totalCount) {
+            this.sample = sample;
+            this.totalCount = totalCount;
+        }
+    }
+
+    /**
+     * Exact equivalent of Create's {@code InventorySummary.add(ItemStack, int)}:
+     * buckets by {@link Item} and merges strictly via {@link ItemStack#isSameItemSameComponents}.
+     */
+    private static List<NativeSummaryEntry> buildNativeSummary(
+            IItemHandler handler,
+            String search,
+            String order,
+            List<ItemStack> stableOrder
+    ) {
+        Map<Item, List<NativeSummaryEntry>> byItem = new LinkedHashMap<>();
+        int slots = handler.getSlots();
+        for (int i = 0; i < slots; i++) {
+            ItemStack stack = handler.getStackInSlot(i);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            int addAmt = stack.getCount();
+            List<NativeSummaryEntry> bucket = byItem.computeIfAbsent(stack.getItem(), k -> new ArrayList<>());
+            boolean merged = false;
+            for (NativeSummaryEntry entry : bucket) {
+                if (ItemStack.isSameItemSameComponents(entry.sample, stack)) {
+                    if (entry.totalCount < SUMMARY_CAP) {
+                        entry.totalCount = (int) Math.min((long) SUMMARY_CAP, (long) entry.totalCount + addAmt);
+                    }
+                    merged = true;
+                    break;
+                }
+            }
+            if (!merged) {
+                bucket.add(new NativeSummaryEntry(stack.copyWithCount(1), addAmt));
+            }
+        }
+
+        List<NativeSummaryEntry> all = new ArrayList<>();
+        for (List<NativeSummaryEntry> bucket : byItem.values()) {
+            all.addAll(bucket);
+        }
+
+        String filter = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
+        Comparator<NativeSummaryEntry> cmp = switch (order == null ? "count" : order.toLowerCase(Locale.ROOT)) {
+            case "alphabetic", "name" -> Comparator
+                    .comparing((NativeSummaryEntry e) -> e.sample.getHoverName().getString(), String.CASE_INSENSITIVE_ORDER)
+                    .thenComparing(Comparator.comparingInt((NativeSummaryEntry e) -> e.totalCount).reversed());
+            case "mod_id" -> Comparator
+                    .comparing((NativeSummaryEntry e) -> BuiltInRegistries.ITEM.getKey(e.sample.getItem()).getNamespace(), String.CASE_INSENSITIVE_ORDER)
+                    .thenComparing((NativeSummaryEntry e) -> e.sample.getHoverName().getString(), String.CASE_INSENSITIVE_ORDER);
+            default -> Comparator
+                    .comparingInt((NativeSummaryEntry e) -> e.totalCount).reversed()
+                    .thenComparing((NativeSummaryEntry e) -> e.sample.getHoverName().getString(), String.CASE_INSENSITIVE_ORDER);
+        };
+
+        if (!filter.isEmpty()) {
+            List<NativeSummaryEntry> filtered = new ArrayList<>();
+            for (NativeSummaryEntry entry : all) {
+                if (matchesNativeSearch(entry.sample, filter)) {
+                    filtered.add(entry);
+                }
+            }
+            filtered.sort(cmp);
+            return filtered;
+        }
+
+        if (stableOrder.isEmpty()) {
+            all.sort(cmp);
+            for (NativeSummaryEntry entry : all) {
+                stableOrder.add(entry.sample.copy());
+            }
+            return all;
+        }
+
+        List<NativeSummaryEntry> ordered = new ArrayList<>(all.size());
+        for (ItemStack key : stableOrder) {
+            for (int i = 0; i < all.size(); i++) {
+                NativeSummaryEntry candidate = all.get(i);
+                if (ItemStack.isSameItemSameComponents(key, candidate.sample)) {
+                    ordered.add(candidate);
+                    all.remove(i);
+                    break;
+                }
+            }
+        }
+        for (NativeSummaryEntry newlyAdded : all) {
+            stableOrder.add(newlyAdded.sample.copy());
+            ordered.add(newlyAdded);
+        }
+        return ordered;
+    }
+
+    private static boolean matchesNativeSearch(ItemStack sample, String filter) {
+        String name = sample.getHoverName().getString().toLowerCase(Locale.ROOT);
+        if (name.contains(filter)) {
+            return true;
+        }
+        var key = BuiltInRegistries.ITEM.getKey(sample.getItem());
+        if (key.getPath().toLowerCase(Locale.ROOT).contains(filter)
+                || key.getNamespace().toLowerCase(Locale.ROOT).contains(filter)) {
+            return true;
+        }
+        if (!sample.getComponentsPatch().isEmpty()) {
+            String comps = sample.getComponentsPatch().toString().toLowerCase(Locale.ROOT);
+            return comps.contains(filter) || comps.contains(filter.replace(' ', '_'));
+        }
+        return false;
+    }
+
+    private static ItemStack extractMatchingFromHandler(IItemHandler handler, ItemStack template, int maxAmount, boolean simulate) {
+        if (maxAmount <= 0 || template.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack accumulated = ItemStack.EMPTY;
+        int remaining = maxAmount;
+        int slots = handler.getSlots();
+        for (int i = 0; i < slots && remaining > 0; i++) {
+            ItemStack inSlot = handler.getStackInSlot(i);
+            if (inSlot.isEmpty() || !ItemStack.isSameItemSameComponents(inSlot, template)) {
+                continue;
+            }
+            int take = Math.min(remaining, inSlot.getCount());
+            ItemStack extracted = handler.extractItem(i, take, simulate);
+            if (extracted.isEmpty()) {
+                continue;
+            }
+            if (accumulated.isEmpty()) {
+                accumulated = extracted.copy();
+            } else {
+                accumulated.grow(extracted.getCount());
+            }
+            remaining -= extracted.getCount();
+        }
+        return accumulated;
+    }
+
     private static final class RevelInventoryContainer implements Container {
         private final ItemInventory inv;
         private final Level level;
         private final BlockPos pos;
         private final BlockEntity be;
+        private final RevelContainerMenu menu;
         private final ItemStack[] liveStacks;
         private final ItemStack[] syncedSnapshots;
+        private final int[] groupedCounts;
+        private final ItemStack[] summarySamples;
+        private final List<ItemStack> stableSummaryOrder = new ArrayList<>();
 
-        private RevelInventoryContainer(ItemInventory inv, Level level, BlockPos pos, BlockEntity be) {
+        private RevelInventoryContainer(ItemInventory inv, Level level, BlockPos pos, BlockEntity be, RevelContainerMenu menu) {
             this.inv = inv;
             this.level = level;
             this.pos = pos;
             this.be = be;
+            this.menu = menu;
             int size = Math.max(0, inv.getSlotCount());
             this.liveStacks = new ItemStack[size];
             this.syncedSnapshots = new ItemStack[size];
+            this.groupedCounts = new int[size];
+            this.summarySamples = new ItemStack[size];
             for (int i = 0; i < size; i++) {
                 this.liveStacks[i] = ItemStack.EMPTY;
                 this.syncedSnapshots[i] = ItemStack.EMPTY;
+                this.summarySamples[i] = ItemStack.EMPTY;
             }
         }
 
@@ -844,8 +1031,60 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             return null;
         }
 
+        private boolean usesNativeSummary() {
+            return nativeHandler() != null
+                    && menu.latestSyncData != null
+                    && menu.latestSyncData.getBoolean("revel_native_summary_group", false);
+        }
+
+        private ItemStack summarySampleAt(int slot) {
+            return (slot >= 0 && slot < summarySamples.length) ? summarySamples[slot] : ItemStack.EMPTY;
+        }
+
+        private String encodeSummaryCounts() {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < groupedCounts.length; i++) {
+                if (i > 0) sb.append(',');
+                sb.append(groupedCounts[i]);
+            }
+            return sb.toString();
+        }
+
+        private void refreshSummarySlice(IItemHandler h) {
+            DataTag sync = menu.latestSyncData;
+            int scrollRow = sync != null ? Math.max(0, sync.getInt("scrollRow", 0)) : 0;
+            int cols = sync != null ? Math.max(1, sync.getInt("revel_summary_columns", 9)) : 9;
+            String search = sync != null ? sync.getString("search", "") : "";
+            String order = sync != null ? sync.getString("revel_summary_order", "count") : "count";
+            List<NativeSummaryEntry> entries = buildNativeSummary(h, search, order, stableSummaryOrder);
+            int offset = scrollRow * cols;
+            for (int i = 0; i < liveStacks.length; i++) {
+                int idx = offset + i;
+                if (idx >= 0 && idx < entries.size()) {
+                    NativeSummaryEntry entry = entries.get(idx);
+                    int displayCount = Math.min(Math.max(1, entry.sample.getMaxStackSize()), entry.totalCount);
+                    ItemStack fresh = entry.sample.copyWithCount(displayCount);
+                    liveStacks[i] = fresh;
+                    syncedSnapshots[i] = fresh.copy();
+                    summarySamples[i] = entry.sample.copy();
+                    groupedCounts[i] = entry.totalCount;
+                } else {
+                    liveStacks[i] = ItemStack.EMPTY;
+                    syncedSnapshots[i] = ItemStack.EMPTY;
+                    summarySamples[i] = ItemStack.EMPTY;
+                    groupedCounts[i] = 0;
+                }
+            }
+        }
+
         private void refreshSlot(int slot) {
             IItemHandler h = nativeHandler();
+            if (h != null && usesNativeSummary()) {
+                refreshSummarySlice(h);
+                return;
+            }
+            groupedCounts[slot] = 0;
+            summarySamples[slot] = ItemStack.EMPTY;
             ItemStack fresh;
             if (h != null) {
                 int realSlot = inv.mapToNativeSlot(slot);
@@ -858,6 +1097,11 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         }
 
         private void refreshAllSlots() {
+            IItemHandler h = nativeHandler();
+            if (h != null && usesNativeSummary()) {
+                refreshSummarySlice(h);
+                return;
+            }
             for (int i = 0; i < liveStacks.length; i++) {
                 refreshSlot(i);
             }
@@ -886,16 +1130,44 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             }
         }
 
+        private void applyToSummarySlot(IItemHandler h, int slot, ItemStack newStack) {
+            ItemStack sample = summarySamples[slot];
+            ItemStack prevDisplay = syncedSnapshots[slot];
+            if (sample.isEmpty()) {
+                if (!newStack.isEmpty()) {
+                    ItemHandlerHelper.insertItemStacked(h, newStack.copy(), false);
+                }
+                return;
+            }
+            if (newStack.isEmpty()) {
+                extractMatchingFromHandler(h, sample, prevDisplay.getCount(), false);
+            } else if (ItemStack.isSameItemSameComponents(sample, newStack)) {
+                int delta = newStack.getCount() - prevDisplay.getCount();
+                if (delta < 0) {
+                    extractMatchingFromHandler(h, sample, -delta, false);
+                } else if (delta > 0) {
+                    ItemHandlerHelper.insertItemStacked(h, newStack.copyWithCount(delta), false);
+                }
+            } else {
+                ItemHandlerHelper.insertItemStacked(h, newStack.copy(), false);
+            }
+        }
+
         private void flushDirtySlots() {
             IItemHandler h = nativeHandler();
+            boolean summary = h != null && usesNativeSummary();
             for (int i = 0; i < liveStacks.length; i++) {
                 if (isDirty(i)) {
-                    if (h != null) {
+                    if (summary) {
+                        applyToSummarySlot(h, i, liveStacks[i]);
+                        refreshSummarySlice(h);
+                    } else if (h != null) {
                         applyToNativeSlot(h, inv.mapToNativeSlot(i), liveStacks[i]);
+                        refreshSlot(i);
                     } else {
                         inv.setStack(i, NeoForgeTypeConverters.fromItemStack(liveStacks[i], level.registryAccess()));
+                        refreshSlot(i);
                     }
-                    refreshSlot(i);
                 }
             }
         }
@@ -932,6 +1204,18 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
             IItemHandler h = nativeHandler();
+            if (h != null && usesNativeSummary()) {
+                if (isDirty(slot)) {
+                    flushDirtySlots();
+                } else {
+                    refreshSummarySlice(h);
+                }
+                ItemStack sample = summarySamples[slot];
+                ItemStack extracted = extractMatchingFromHandler(h, sample, amount, false);
+                refreshSummarySlice(h);
+                setChanged();
+                return extracted;
+            }
             if (h != null) {
                 if (isDirty(slot)) {
                     flushDirtySlots();
@@ -964,6 +1248,13 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
             IItemHandler h = nativeHandler();
+            if (h != null && usesNativeSummary()) {
+                ItemStack sample = summarySamples[slot];
+                int take = syncedSnapshots[slot].getCount();
+                ItemStack extracted = extractMatchingFromHandler(h, sample, take, false);
+                refreshSummarySlice(h);
+                return extracted;
+            }
             if (h != null) {
                 int realSlot = inv.mapToNativeSlot(slot);
                 if (realSlot < 0 || realSlot >= h.getSlots()) {
@@ -986,6 +1277,12 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                 return;
             }
             IItemHandler h = nativeHandler();
+            if (h != null && usesNativeSummary()) {
+                applyToSummarySlot(h, slot, stack);
+                refreshSummarySlice(h);
+                setChanged();
+                return;
+            }
             if (h != null) {
                 applyToNativeSlot(h, inv.mapToNativeSlot(slot), stack);
             } else {

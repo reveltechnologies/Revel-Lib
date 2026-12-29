@@ -74,6 +74,7 @@ RegistryService.INSTANCE.registerItem(wandId, wand);
 | `burnTimeTicks` | `(int burnTimeTicks)` | `0` | Furnace fuel duration in ticks. Must be `>= 0`. |
 | `enchantmentValue` | `(int enchantmentValue)` | `0` | Enchantability score. Must be `>= 0`. |
 | `glintOverride` | `(boolean glint)` | `null` | Forces enchantment glint on or off when non-null. |
+| `suppressReequipAnimation` | `(boolean suppress)` | `false` | Suppresses the vanilla first-person re-equip bobbing animation when only NBT/components change. |
 | `creativeTab` | `(ResourceId creativeTab)` | `null` | Target creative tab ID. |
 | `addTag` / `addTags` / `itemTags` | `(ResourceId)` / `(ResourceId...)` / `(List<ResourceId>)` | empty list | Item tags to apply. |
 

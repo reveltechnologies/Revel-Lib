@@ -83,13 +83,15 @@ Specifies which side/scope a `ConfigSpec` targets.
 
 ### Automatic Mods-Menu Config Screen
 
-On supported platforms (such as NeoForge via `IConfigScreenFactory`), registering any `ConfigSpec` automatically provides an in-game Mods-menu config screen categorized into `Client`, `Common`, and `Server`:
+On supported platforms (such as NeoForge via `IConfigScreenFactory`), registering any `ConfigSpec` automatically provides a scrollable, scissor-clipped in-game Mods-menu config screen categorized into `Client`, `Common`, and `Server`:
 
 - **Client**: Editable anywhere (title screen, singleplayer, multiplayer).
 - **Common**: Editable on the title screen and in singleplayer; disabled on multiplayer servers.
 - **Server**: Editable only while loaded into a singleplayer world; disabled on the title screen and on multiplayer servers.
 
-Entries placed inside `.push("section")` / `.pop()` appear as clickable submenu buttons when mixed with top-level entries or multiple sections. Prefix an entry's comment with `[when:key=VALUE]` to show it only when the matching option has that value (the prefix is stripped from the displayed tooltip).
+Call `ConfigService.INSTANCE.setAutoConfigScreenEnabled(modId, false)` if your mod provides its own custom config screen and wants to opt out.
+
+Entries placed inside `.push("section")` / `.pop()` appear as clickable submenu buttons when mixed with top-level entries or multiple sections. Calling `.comment("...").push("section")` (or `.push("section", "...")`) attaches a hover tooltip to that section button. Numeric/string/list entries render a labeled input box with hover tooltips on the label; `List<String>` entries are edited as comma-separated values. Prefix an entry's comment with `[when:key=VALUE]` to show it only when the matching option has that value (the prefix is stripped from the displayed tooltip).
 
 ### `ConfigService`
 
@@ -101,6 +103,8 @@ Entries placed inside `.push("section")` / `.pop()` appear as clickable submenu 
 | `register(String modId, ConfigSpec spec, Runnable onReload)` | `void` | Default method: calls `register(modId, spec)` and, if `onReload != null`, registers it via `addReloadListener(modId, onReload)`. |
 | `addReloadListener(String modId, Runnable listener)` | `void` | Default no-op unless implemented by the platform adapter (or `InMemoryConfigService`). |
 | `reload(String modId)` | `void` | Default no-op unless implemented by the platform adapter (or `InMemoryConfigService`). Triggers reload and notifies listeners for `modId`. |
+| `setAutoConfigScreenEnabled(String modId, boolean enabled)` | `void` | Allows a mod to opt out of automatic `RevelConfigScreen` registration (`true` by default). |
+| `isAutoConfigScreenEnabled(String modId)` | `boolean` | Returns whether automatic `RevelConfigScreen` registration is enabled for `modId`. |
 
 > **Tip:** `RegistryService.INSTANCE.registerConfig(modId, spec)` is a shorthand that delegates directly to `ConfigService.INSTANCE.register(modId, spec)`. Use `ConfigService.INSTANCE.register(modId, spec, onReload)` when you also want to attach a reload callback.
 
@@ -129,7 +133,10 @@ You can also instantiate directly via `new ConfigSpec.Builder(ConfigSide side)`.
 
 | Method | Return Type | Description |
 | :--- | :--- | :--- |
-| `push(String section)` | `Builder` | Pushes a section name onto the path stack (nested sections join with `.`). Rejects `null`. |
+| `fileName(String fileName)` | `Builder` | Overrides the config file name inside `config/` (defaults to `<modId>-<side>.properties`). |
+| `label(String displayName)` | `Builder` | Sets a custom display label for the next `define*` entry or `push(section)` call. |
+| `sectionLabel(String section, String displayName)` | `Builder` | Sets a custom display label for a specific section button and title. |
+| `push(String section)` / `push(String section, String comment)` | `Builder` | Pushes a section name onto the path stack (nested sections join with `.`) and optionally attaches a section tooltip. Rejects `null`. |
 | `pop()` | `Builder` | Pops the most recent section if the stack is non-empty (no-op if empty). |
 | `comment(String comment)` | `Builder` | Sets a pending comment consumed by the next `define*` call only. |
 | `defineBoolean(String key, boolean defaultValue)` | `ConfigValue<Boolean>` | Defines a boolean entry (`range == null`). |

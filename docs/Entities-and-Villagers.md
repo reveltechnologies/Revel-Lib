@@ -83,6 +83,14 @@ public final class ModEntities {
 > [!NOTE]
 > These methods throw `UnsupportedOperationException` on platform adapters that have not implemented them yet.
 
+### `MountControlProfile` Options
+
+`MountControlProfile.builder()` configures mounted movement, flight, and swimming physics per entity (with vanilla-friendly defaults):
+
+- `stepHeight(float)` (default `1.0f`): Step height while mounted. Pass `<= 0f` to leave vanilla step height untouched.
+- `doubleTapWindowMs(int)` (default `320`): Time window in milliseconds for double-tap Space walk/flight switching.
+- `flyVerticalSpeeds(double ascent, double descent)`: Ascent and descent speeds while in flight mode.
+
 ---
 
 ## EntitySettings Reference

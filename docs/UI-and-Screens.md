@@ -94,6 +94,22 @@ Implement this interface and register it via `RegistryService.INSTANCE.registerS
 | `onSliderChanged` | `default void onSliderChanged(WorldAccess world, BlockPos pos, String actionId, double value)` | Called when a `SliderWidget` value changes. Default is a no-op. |
 | `onMouseScroll` | `default void onMouseScroll(WorldAccess world, BlockPos pos, double deltaY)` | Called when the player scrolls the mouse wheel inside the screen. Default is a no-op. |
 | `getInventory` | `default ItemInventory getInventory(WorldAccess world, BlockPos pos)` | Optional custom inventory backing `SlotWidget`s (useful for external blocks/multiblocks). Default returns `null`. |
+| `onSlotClick` | `default boolean onSlotClick(SlotClickContext ctx)` | Optional hook to customize container slot clicks. Return `true` if handled; return `false` (default) for standard vanilla container behavior. |
+| `getScreenOptions` | `default ScreenOptions getScreenOptions(WorldAccess world, BlockPos pos, DataTag syncData)` | Returns typed, vanilla-by-default layout/UX options (`ScreenOptions.vanillaDefaults()`). |
+| `onOpen` | `default void onOpen(PlayerAccess player, WorldAccess world, BlockPos pos)` | Server-side callback invoked when the screen opens. |
+| `onClose` | `default void onClose(PlayerAccess player, WorldAccess world, BlockPos pos)` | Server-side callback invoked when the screen closes. |
+| `canInteract` | `default boolean canInteract(PlayerAccess player, WorldAccess world, BlockPos pos)` | Server-side validity check (`stillValid`). Defaults to `<= 8.0` blocks from block center. |
+
+### `SlotClickContext` & `ScreenOptions`
+
+- **`SlotClickContext` (`com.reveltechnologies.revel_lib.api.ui.SlotClickContext`)**: Passed to `onSlotClick` on both `ScreenHandler` and `EntityScreenHandler` with read-only context (`world`, `pos`, `player`, `slotIndex`, `isMachineSlot`, `button`, `clickType`, `hasSlotItem`, `slotCount`, `slotMaxStackSize`, `hasCursorItem`, `cursorCount`, `cursorMatchesSlot`) and lossless native actions (`takeToCursor`, `moveSlotToPlayer`, `depositCursor`, `depositPlayerSlot`, `dropFromSlot`, `swapWithHotbar`).
+- **`ScreenOptions` (`com.reveltechnologies.revel_lib.api.ui.ScreenOptions`)**: Immutable builder replacing undocumented magic keys. All options default to standard vanilla Minecraft behavior (`ScreenOptions.vanillaDefaults()`), including:
+  - `playerInventory(x, y, hotbarY)` / `inventoryLabel(y, colorRgb)` / `hidePlayerInventory(boolean)` / `bottomMargin(pixels)`
+  - `slotStyle(SlotStyle)` (`VANILLA`, `CUSTOM_TEXTURE`, `LIGHT_3D`, `DARK_3D`) / `panelBezel(boolean)` / `flatProgressBar(bgRgb, borderRgb)`
+  - `slotBounce(boolean)` / `compactSlotCounts(boolean)` / `bitmapCountFont(...)` / `scrollbar(x, y, w, h, actionId)` / `recipeViewerSyncMode(mode)`
+  - `shiftDoubleClick(boolean)` & `shiftDrag(boolean)` (both **opt-in**, default `false` = vanilla)
+  - `nativeSummaryGrouping(enabled, columns, order)` (Create-style `InventorySummary` grouping over native `IItemHandler` with `revel_summary_counts` sent on the initial `openMenu` packet) and `depositMatchingAction(actionId)`
+- **Zero-Conversion Native Inventory (`ItemInventory`)**: Override `getNativeInventory()` (e.g. returning a NeoForge `IItemHandler`) and `mapToNativeSlot(int)` so containers read/extract/insert native `ItemStack` instances directly without `ItemStackData` round-trips.
 
 > **Tip:** Both `LabelWidget` text and `ButtonWidget.withTooltip(...)` lines support the `"key:<translation_key>"` prefix to render localized Minecraft/mod translation keys on the client. Empty-label `ButtonWidget`s render transparently with a subtle hover highlight so you can layer them over a `TextureWidget`.
 
@@ -221,6 +237,7 @@ Renders an item stack icon with an optional tooltip and scale factor.
 | `x`, `y` | `int` | Screen-relative position. |
 | `itemId` | `ResourceId` | Non-null item ID. |
 | `tooltip` | `String` | Optional hover tooltip (may be `null`). |
+| `style` | `ProgressBarWidget.Style` | Rendering style: `DEFAULT`, `FLAT`, `FURNACE_ARROW`, or `FURNACE_FLAME` (via `.withStyle(Style)`). |
 | `scale` | `float` | Must be `> 0.0f`. |
 
 **Constructors & factory methods:**
@@ -279,6 +296,7 @@ Draws a horizontal or vertical progress bar with an optional hover tooltip.
 | `backgroundColorRgb` | `int` | Masked with `0xFFFFFF`. |
 | `vertical` | `boolean` | `true` for vertical fill, `false` for horizontal. |
 | `tooltip` | `String` | Optional hover tooltip (may be `null`). |
+| `style` | `ProgressBarWidget.Style` | Rendering style: `DEFAULT`, `FLAT`, `FURNACE_ARROW`, or `FURNACE_FLAME` (via `.withStyle(Style)`). |
 
 **Factory methods:**
 

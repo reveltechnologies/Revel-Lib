@@ -27,6 +27,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
@@ -298,6 +300,13 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             if (!slotActive || !widget.allowInsert()) {
                 return false;
             }
+            if (!level.isClientSide() && invRef.getNativeInventory() instanceof IItemHandler nativeHandler) {
+                if (usesDirectDeposit()) {
+                    return ItemHandlerHelper.insertItemStacked(nativeHandler, stack.copyWithCount(1), true).isEmpty();
+                }
+                int realSlot = invRef.mapToNativeSlot(widget.slotIndex());
+                return realSlot >= 0 && realSlot < nativeHandler.getSlots() && nativeHandler.isItemValid(realSlot, stack);
+            }
             ResourceId itemId = NeoForgeTypeConverters.fromResourceLocation(BuiltInRegistries.ITEM.getKey(stack.getItem()));
             return invRef.canInsert(widget.slotIndex(), itemId);
         }
@@ -354,6 +363,10 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         return machineSlotCount;
     }
 
+    public List<RevelMenuSlot> machineSlots() {
+        return machineSlots;
+    }
+
     private boolean hasAnyInsertableMachineSlot(ItemStack stack) {
         for (int i = 0; i < machineSlotCount; i++) {
             if (this.slots.get(i).mayPlace(stack)) {
@@ -407,21 +420,53 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                         }
                     }
                 } else if (usesDirectDeposit()) {
-                    ItemStackData rem = apiInv.insertDirect(NeoForgeTypeConverters.fromItemStack(swapStack, level.registryAccess()), false);
-                    if (rem != null) {
-                        player.getInventory().setItem(invSlot, NeoForgeTypeConverters.toItemStack(rem, level.registryAccess()));
+                    if (apiInv.getNativeInventory() instanceof IItemHandler nativeHandler) {
+                        ItemStack remMc = ItemHandlerHelper.insertItemStacked(nativeHandler, swapStack.copy(), false);
+                        player.getInventory().setItem(invSlot, remMc);
                         if (revelContainer != null) {
                             revelContainer.refreshAllSlots();
                         }
                         slot.setChanged();
                         this.broadcastChanges();
                         this.syncNow();
+                    } else {
+                        ItemStackData rem = apiInv.insertDirect(NeoForgeTypeConverters.fromItemStack(swapStack, level.registryAccess()), false);
+                        if (rem != null) {
+                            player.getInventory().setItem(invSlot, NeoForgeTypeConverters.toItemStack(rem, level.registryAccess()));
+                            if (revelContainer != null) {
+                                revelContainer.refreshAllSlots();
+                            }
+                            slot.setChanged();
+                            this.broadcastChanges();
+                            this.syncNow();
+                        }
                     }
                 }
                 return;
             }
             if (!carried.isEmpty() && usesDirectDeposit() && clickType == ClickType.PICKUP && (button == 0 || button == 1)) {
                 if (level.isClientSide()) {
+                    return;
+                }
+                if (apiInv.getNativeInventory() instanceof IItemHandler nativeHandler) {
+                    if (button == 0) {
+                        ItemStack remMc = ItemHandlerHelper.insertItemStacked(nativeHandler, carried.copy(), false);
+                        this.setCarried(remMc);
+                    } else {
+                        ItemStack remMc = ItemHandlerHelper.insertItemStacked(nativeHandler, carried.copyWithCount(1), false);
+                        if (remMc.isEmpty()) {
+                            carried.shrink(1);
+                            if (carried.isEmpty()) {
+                                this.setCarried(ItemStack.EMPTY);
+                            }
+                        }
+                    }
+                    if (revelContainer != null) {
+                        revelContainer.refreshAllSlots();
+                    }
+                    slot.setChanged();
+                    this.broadcastChanges();
+                    this.syncNow();
                     return;
                 }
                 if (button == 0) {
@@ -602,12 +647,32 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         }
         int mainEnd = Math.min(machineSlotCount + 27, this.slots.size());
         boolean changed = false;
+        IItemHandler nativeHandler = (apiInv.getNativeInventory() instanceof IItemHandler h) ? h : null;
         for (int i = machineSlotCount; i < mainEnd; i++) {
             Slot s = this.slots.get(i);
             if (!s.hasItem()) {
                 continue;
             }
             ItemStack current = s.getItem();
+            if (nativeHandler != null) {
+                boolean matched = false;
+                for (int ns = 0; ns < nativeHandler.getSlots(); ns++) {
+                    ItemStack existing = nativeHandler.getStackInSlot(ns);
+                    if (!existing.isEmpty() && ItemStack.isSameItemSameComponents(existing, current)) {
+                        matched = true;
+                        break;
+                    }
+                }
+                if (!matched) {
+                    continue;
+                }
+                ItemStack remMc = ItemHandlerHelper.insertItemStacked(nativeHandler, current.copy(), false);
+                if (remMc.getCount() != current.getCount()) {
+                    s.setByPlayer(remMc);
+                    changed = true;
+                }
+                continue;
+            }
             ItemStackData data = NeoForgeTypeConverters.fromItemStack(current, level.registryAccess());
             if (!apiInv.containsMatching(data)) {
                 continue;
@@ -667,6 +732,19 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                 if (usesDirectDeposit()) {
                     if (level.isClientSide()) {
                         return ItemStack.EMPTY;
+                    }
+                    if (apiInv.getNativeInventory() instanceof IItemHandler nativeHandler) {
+                        ItemStack remMc = ItemHandlerHelper.insertItemStacked(nativeHandler, stackInSlot.copy(), false);
+                        if (remMc.getCount() == stackInSlot.getCount()) {
+                            return ItemStack.EMPTY;
+                        }
+                        slot.setByPlayer(remMc);
+                        if (revelContainer != null) {
+                            revelContainer.refreshAllSlots();
+                        }
+                        this.broadcastChanges();
+                        this.syncNow();
+                        return result;
                     }
                     ItemStackData rem = apiInv.insertDirect(NeoForgeTypeConverters.fromItemStack(stackInSlot, level.registryAccess()), false);
                     if (rem != null) {
@@ -759,8 +837,22 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             return !ItemStack.isSameItemSameComponents(live, snap);
         }
 
+        private IItemHandler nativeHandler() {
+            if (!level.isClientSide() && inv.getNativeInventory() instanceof IItemHandler h) {
+                return h;
+            }
+            return null;
+        }
+
         private void refreshSlot(int slot) {
-            ItemStack fresh = NeoForgeTypeConverters.toItemStack(inv.getStack(slot), level.registryAccess());
+            IItemHandler h = nativeHandler();
+            ItemStack fresh;
+            if (h != null) {
+                int realSlot = inv.mapToNativeSlot(slot);
+                fresh = (realSlot >= 0 && realSlot < h.getSlots()) ? h.getStackInSlot(realSlot).copy() : ItemStack.EMPTY;
+            } else {
+                fresh = NeoForgeTypeConverters.toItemStack(inv.getStack(slot), level.registryAccess());
+            }
             liveStacks[slot] = fresh;
             syncedSnapshots[slot] = fresh.copy();
         }
@@ -771,10 +863,38 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             }
         }
 
+        private void applyToNativeSlot(IItemHandler h, int realSlot, ItemStack stack) {
+            if (realSlot < 0 || realSlot >= h.getSlots()) {
+                return;
+            }
+            ItemStack cur = h.getStackInSlot(realSlot);
+            if (stack.isEmpty()) {
+                if (!cur.isEmpty()) {
+                    h.extractItem(realSlot, cur.getCount(), false);
+                }
+            } else if (!cur.isEmpty() && ItemStack.isSameItemSameComponents(cur, stack)) {
+                if (stack.getCount() < cur.getCount()) {
+                    h.extractItem(realSlot, cur.getCount() - stack.getCount(), false);
+                } else if (stack.getCount() > cur.getCount()) {
+                    h.insertItem(realSlot, stack.copyWithCount(stack.getCount() - cur.getCount()), false);
+                }
+            } else {
+                if (!cur.isEmpty()) {
+                    h.extractItem(realSlot, cur.getCount(), false);
+                }
+                h.insertItem(realSlot, stack.copy(), false);
+            }
+        }
+
         private void flushDirtySlots() {
+            IItemHandler h = nativeHandler();
             for (int i = 0; i < liveStacks.length; i++) {
                 if (isDirty(i)) {
-                    inv.setStack(i, NeoForgeTypeConverters.fromItemStack(liveStacks[i], level.registryAccess()));
+                    if (h != null) {
+                        applyToNativeSlot(h, inv.mapToNativeSlot(i), liveStacks[i]);
+                    } else {
+                        inv.setStack(i, NeoForgeTypeConverters.fromItemStack(liveStacks[i], level.registryAccess()));
+                    }
                     refreshSlot(i);
                 }
             }
@@ -811,6 +931,19 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             if (slot < 0 || slot >= liveStacks.length || amount <= 0) {
                 return ItemStack.EMPTY;
             }
+            IItemHandler h = nativeHandler();
+            if (h != null) {
+                if (isDirty(slot)) {
+                    flushDirtySlots();
+                }
+                int realSlot = inv.mapToNativeSlot(slot);
+                ItemStack extracted = (realSlot >= 0 && realSlot < h.getSlots())
+                        ? h.extractItem(realSlot, amount, false)
+                        : ItemStack.EMPTY;
+                refreshSlot(slot);
+                setChanged();
+                return extracted;
+            }
             if (isDirty(slot)) {
                 flushDirtySlots();
             } else {
@@ -830,6 +963,17 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             if (slot < 0 || slot >= liveStacks.length) {
                 return ItemStack.EMPTY;
             }
+            IItemHandler h = nativeHandler();
+            if (h != null) {
+                int realSlot = inv.mapToNativeSlot(slot);
+                if (realSlot < 0 || realSlot >= h.getSlots()) {
+                    return ItemStack.EMPTY;
+                }
+                ItemStack cur = h.getStackInSlot(realSlot);
+                ItemStack extracted = cur.isEmpty() ? ItemStack.EMPTY : h.extractItem(realSlot, cur.getCount(), false);
+                refreshSlot(slot);
+                return extracted;
+            }
             ItemStack current = getItem(slot).copy();
             inv.setStack(slot, ItemStackData.EMPTY);
             refreshSlot(slot);
@@ -841,7 +985,12 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             if (slot < 0 || slot >= liveStacks.length) {
                 return;
             }
-            inv.setStack(slot, NeoForgeTypeConverters.fromItemStack(stack, level.registryAccess()));
+            IItemHandler h = nativeHandler();
+            if (h != null) {
+                applyToNativeSlot(h, inv.mapToNativeSlot(slot), stack);
+            } else {
+                inv.setStack(slot, NeoForgeTypeConverters.fromItemStack(stack, level.registryAccess()));
+            }
             refreshSlot(slot);
             setChanged();
         }

@@ -15,7 +15,8 @@
   ],
   "client": [
     "RevelLivingEntityRendererMixin",
-    "RevelEnderDragonRendererMixin"
+    "RevelEnderDragonRendererMixin",
+    "RevelSlotAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

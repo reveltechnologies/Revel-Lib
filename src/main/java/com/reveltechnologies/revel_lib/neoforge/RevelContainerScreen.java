@@ -43,6 +43,7 @@ import net.minecraft.world.item.ItemStack;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.reveltechnologies.revel_lib.api.ResourceId;
+import com.reveltechnologies.revel_lib.neoforge.mixin.RevelSlotAccessor;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -84,6 +85,7 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
     private String lastRecipeViewerText = null;
     private boolean suppressSearchSync = false;
     private final Map<String, String> textCache = new HashMap<>();
+    private final Map<Integer, Integer> clientGroupedCounts = new HashMap<>();
 
     public RevelContainerScreen(RevelContainerMenu menu, Inventory playerInv, Component title) {
         super(menu, playerInv, title);
@@ -122,6 +124,7 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                 rcs.inventoryLabelY = customInvY - 11;
             }
             rcs.current = rcs.menu.rebuildSettingsFor(merged);
+            rcs.updateClientGrouping();
             if (!rcs.draggingSlider && !(rcs.getFocused() instanceof EditBox)) {
                 rcs.rebuildInteractiveWidgets();
             }
@@ -421,9 +424,81 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         }
     }
 
+    private void updateClientGrouping() {
+        clientGroupedCounts.clear();
+        List<RevelContainerMenu.RevelMenuSlot> machineSlots = menu.machineSlots();
+        boolean group = lastSyncData != null && lastSyncData.getBoolean("revel_client_group_stacks", false);
+        if (!group) {
+            for (RevelContainerMenu.RevelMenuSlot slot : machineSlots) {
+                SlotWidget sw = slot.widget();
+                RevelSlotAccessor acc = (RevelSlotAccessor) (Object) slot;
+                acc.revel$setX(sw.x());
+                acc.revel$setY(sw.y());
+                slot.setActive(sw.active());
+            }
+            return;
+        }
+        List<int[]> baseCoords = new ArrayList<>();
+        for (RevelContainerMenu.RevelMenuSlot slot : machineSlots) {
+            SlotWidget sw = slot.widget();
+            if (sw.active()) {
+                baseCoords.add(new int[]{sw.x(), sw.y()});
+            }
+        }
+        List<RevelContainerMenu.RevelMenuSlot> visibleSlots = new ArrayList<>();
+        List<RevelContainerMenu.RevelMenuSlot> emptySlots = new ArrayList<>();
+        for (RevelContainerMenu.RevelMenuSlot slot : machineSlots) {
+            if (!slot.widget().active()) {
+                slot.setActive(false);
+                continue;
+            }
+            ItemStack stack = slot.getItem();
+            if (stack.isEmpty()) {
+                emptySlots.add(slot);
+                continue;
+            }
+            // Never group unstackable items (tools, armor, enchanted books, etc.)
+            if (stack.getMaxStackSize() <= 1) {
+                visibleSlots.add(slot);
+                continue;
+            }
+            RevelContainerMenu.RevelMenuSlot existing = null;
+            for (RevelContainerMenu.RevelMenuSlot candidate : visibleSlots) {
+                ItemStack candStack = candidate.getItem();
+                if (!candStack.isEmpty() && candStack.getMaxStackSize() > 1
+                        && ItemStack.isSameItemSameComponents(candStack, stack)) {
+                    existing = candidate;
+                    break;
+                }
+            }
+            if (existing != null) {
+                clientGroupedCounts.merge(existing.index, stack.getCount(), Integer::sum);
+                slot.setActive(false);
+            } else {
+                clientGroupedCounts.put(slot.index, stack.getCount());
+                visibleSlots.add(slot);
+            }
+        }
+        visibleSlots.addAll(emptySlots);
+        int coordCount = baseCoords.size();
+        for (int i = 0; i < visibleSlots.size(); i++) {
+            RevelContainerMenu.RevelMenuSlot slot = visibleSlots.get(i);
+            if (i < coordCount) {
+                int[] coord = baseCoords.get(i);
+                RevelSlotAccessor acc = (RevelSlotAccessor) (Object) slot;
+                acc.revel$setX(coord[0]);
+                acc.revel$setY(coord[1]);
+                slot.setActive(true);
+            } else {
+                slot.setActive(false);
+            }
+        }
+    }
+
     @Override
     protected void containerTick() {
         super.containerTick();
+        updateClientGrouping();
         int mode = recipeViewerSyncMode();
         if ((mode == 0 || mode == 1) && primarySearchBox != null && !primarySearchBox.isFocused()) {
             String rv = RecipeViewerCompat.getSearchText();
@@ -954,12 +1029,14 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         }
         if (slot.index < menu.machineSlotCount() && slot.hasItem()) {
             ItemStack stack = slot.getItem();
+            int displayCount = clientGroupedCounts.getOrDefault(slot.index, stack.getCount());
+            boolean hasGroupedOverride = displayCount > stack.getCount();
             boolean bounce = usesSlotBounce();
             String fontTex = countFontTexture();
             boolean hasBitmapFont = !fontTex.isEmpty();
             boolean compactCounts = lastSyncData != null && lastSyncData.getBoolean("revel_compact_slot_counts", false);
-            boolean isOversized = stack.getCount() > 64;
-            if (!bounce && !hasBitmapFont && !compactCounts && !isOversized) {
+            boolean isOversized = displayCount > 64;
+            if (!bounce && !hasBitmapFont && !compactCounts && !isOversized && !hasGroupedOverride) {
                 super.renderSlot(graphics, slot);
                 return;
             }
@@ -990,13 +1067,13 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             }
             graphics.pose().popPose();
             if (hasBitmapFont) {
-                graphics.renderItemDecorations(this.font, stack, slot.x, slot.y, "");
-                if (stack.getCount() > 1) {
-                    drawBitmapItemCount(graphics, fontTex, formatCompactCount(stack.getCount()), slot.x, slot.y);
+                graphics.renderItemDecorations(this.font, stack.copyWithCount(1), slot.x, slot.y, "");
+                if (displayCount > 1) {
+                    drawBitmapItemCount(graphics, fontTex, formatCompactCount(displayCount), slot.x, slot.y);
                 }
             } else if (compactCounts) {
-                if (stack.getCount() > 1) {
-                    String countText = formatCompactCountLower(stack.getCount());
+                if (displayCount > 1) {
+                    String countText = formatCompactCountLower(displayCount);
                     int visibleChars = countText.replace(".", "").length();
                     float textScale = visibleChars >= 4 ? 0.65f : 0.8f;
                     graphics.pose().pushPose();
@@ -1007,9 +1084,9 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                     graphics.drawString(this.font, countText, (int) tx, (int) ty, 0xFFFFFF, true);
                     graphics.pose().popPose();
                 }
-                graphics.renderItemDecorations(this.font, stack, slot.x, slot.y, "");
-            } else if (isOversized) {
-                graphics.renderItemDecorations(this.font, stack, slot.x, slot.y, formatCompactCount(stack.getCount()));
+                graphics.renderItemDecorations(this.font, stack.copyWithCount(1), slot.x, slot.y, "");
+            } else if (isOversized || hasGroupedOverride) {
+                graphics.renderItemDecorations(this.font, stack.copyWithCount(1), slot.x, slot.y, formatCompactCount(displayCount));
             } else {
                 graphics.renderItemDecorations(this.font, stack, slot.x, slot.y);
             }
@@ -1160,6 +1237,7 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        updateClientGrouping();
         hoveredTooltipLines = null;
         super.render(graphics, mouseX, mouseY, partialTick);
 

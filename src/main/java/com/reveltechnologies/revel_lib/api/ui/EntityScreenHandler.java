@@ -38,4 +38,31 @@ public interface EntityScreenHandler {
     default boolean onSlotClick(SlotClickContext ctx) {
         return false;
     }
+
+    /**
+     * Typed, vanilla-by-default screen layout and interaction options.
+     */
+    default ScreenOptions getScreenOptions(PlayerAccess player, EntityAccess entity, DataTag syncData) {
+        return ScreenOptions.vanillaDefaults();
+    }
+
+    default void onOpen(PlayerAccess player, EntityAccess entity) {
+    }
+
+    default void onClose(PlayerAccess player, EntityAccess entity) {
+    }
+
+    /**
+     * Whether the player is allowed to keep this entity screen open. Defaults to
+     * {@code entity.isAlive()} and distance {@code <= 10.0} blocks.
+     */
+    default boolean canInteract(PlayerAccess player, EntityAccess entity) {
+        if (player == null || entity == null || !entity.isAlive()) {
+            return false;
+        }
+        double dx = player.position().x() - entity.position().x();
+        double dy = player.position().y() - entity.position().y();
+        double dz = player.position().z() - entity.position().z();
+        return (dx * dx + dy * dy + dz * dz) <= 100.0;
+    }
 }

@@ -468,14 +468,16 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             this.slotIndex = slotIndex;
             this.button = button;
             this.clickType = clickType;
-            this.slot = slots.get(slotIndex);
+            this.slot = (slotIndex >= 0 && slotIndex < slots.size()) ? slots.get(slotIndex) : null;
         }
 
         private void afterMutation() {
             if (revelContainer != null) {
                 revelContainer.refreshAllSlots();
             }
-            slot.setChanged();
+            if (slot != null) {
+                slot.setChanged();
+            }
             broadcastChanges();
             syncNow();
         }
@@ -517,16 +519,19 @@ public class RevelContainerMenu extends AbstractContainerMenu {
 
         @Override
         public boolean hasSlotItem() {
-            return !slot.getItem().isEmpty();
+            return slot != null && !slot.getItem().isEmpty();
         }
 
         @Override
         public int slotCount() {
-            return slot.getItem().getCount();
+            return slot != null ? slot.getItem().getCount() : 0;
         }
 
         @Override
         public int slotMaxStackSize() {
+            if (slot == null) {
+                return 64;
+            }
             ItemStack s = slot.getItem();
             return s.isEmpty() ? 64 : s.getMaxStackSize();
         }
@@ -543,6 +548,9 @@ public class RevelContainerMenu extends AbstractContainerMenu {
 
         @Override
         public boolean cursorMatchesSlot() {
+            if (slot == null) {
+                return false;
+            }
             ItemStack carried = getCarried();
             ItemStack s = slot.getItem();
             return !carried.isEmpty() && !s.isEmpty() && ItemStack.isSameItemSameComponents(carried, s);
@@ -550,7 +558,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
 
         @Override
         public boolean takeToCursor(int maxAmount) {
-            if (level.isClientSide() || maxAmount <= 0 || !isMachineSlot()) {
+            if (level.isClientSide() || maxAmount <= 0 || slot == null || !isMachineSlot()) {
                 return false;
             }
             ItemStack slotStack = slot.getItem();
@@ -587,7 +595,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
 
         @Override
         public boolean moveSlotToPlayer(int maxAmount) {
-            if (level.isClientSide() || maxAmount <= 0 || !isMachineSlot() || slots.size() <= machineSlotCount) {
+            if (level.isClientSide() || maxAmount <= 0 || slot == null || !isMachineSlot() || slots.size() <= machineSlotCount) {
                 return false;
             }
             ItemStack slotStack = slot.getItem();
@@ -662,7 +670,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
 
         @Override
         public boolean depositPlayerSlot() {
-            if (level.isClientSide() || isMachineSlot() || apiInv == null || machineSlotCount <= 0) {
+            if (level.isClientSide() || slot == null || isMachineSlot() || apiInv == null || machineSlotCount <= 0) {
                 return false;
             }
             ItemStack stackInSlot = slot.getItem();
@@ -703,7 +711,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
 
         @Override
         public boolean dropFromSlot(int maxAmount) {
-            if (level.isClientSide() || maxAmount <= 0 || !isMachineSlot()) {
+            if (level.isClientSide() || maxAmount <= 0 || slot == null || !isMachineSlot()) {
                 return false;
             }
             ItemStack slotStack = slot.getItem();
@@ -723,7 +731,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
 
         @Override
         public boolean swapWithHotbar(int hotbarSlot) {
-            if (level.isClientSide() || !isMachineSlot() || apiInv == null) {
+            if (level.isClientSide() || slot == null || !isMachineSlot() || apiInv == null) {
                 return false;
             }
             int invSlot = (hotbarSlot == 40) ? Inventory.SLOT_OFFHAND : ((hotbarSlot >= 0 && hotbarSlot < 9) ? hotbarSlot : -1);
@@ -769,7 +777,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
 
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        if (slotId >= 0 && slotId < this.slots.size() && (handler != null || entityHandler != null)) {
+        if ((slotId == -1 || (slotId >= 0 && slotId < this.slots.size())) && (handler != null || entityHandler != null)) {
             SlotClickContext ctx = new NeoForgeSlotClickContext(player, slotId, button, toApiClickType(clickType));
             boolean handled = entityScreen
                     ? (entityHandler != null && entityHandler.onSlotClick(ctx))

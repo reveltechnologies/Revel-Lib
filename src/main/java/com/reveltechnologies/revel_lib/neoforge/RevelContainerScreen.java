@@ -905,6 +905,14 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
                 lastShiftDragSlot = s.index;
             }
         }
+        if ((button == 0 || button == 1) && !this.menu.getCarried().isEmpty()
+                && findSlotAt(mouseX, mouseY) == null
+                && this.getChildAt(mouseX, mouseY).isEmpty()
+                && mouseX >= this.leftPos && mouseX < this.leftPos + this.imageWidth
+                && mouseY >= this.topPos && mouseY < this.topPos + this.imageHeight) {
+            this.slotClicked(null, -1, button, ClickType.PICKUP);
+            return true;
+        }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 

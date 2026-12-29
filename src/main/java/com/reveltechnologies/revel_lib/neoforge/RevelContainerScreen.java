@@ -878,7 +878,10 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
             Slot s = findSlotAt(mouseX, mouseY);
             if (s != null) {
                 long now = Util.getMillis();
-                if (s.index == lastShiftClickSlot && (now - lastShiftClickMs) <= 300L) {
+                ItemStack carried = this.menu.getCarried();
+                boolean holdingSameItem = !carried.isEmpty() && s.hasItem()
+                        && ItemStack.isSameItemSameComponents(carried, s.getItem());
+                if (holdingSameItem && s.index == lastShiftClickSlot && (now - lastShiftClickMs) <= 300L) {
                     lastShiftClickSlot = -1;
                     lastShiftClickMs = 0L;
                     if (s.index < menu.machineSlotCount()) {

@@ -54,4 +54,21 @@ public interface ItemInventory {
         }
         return false;
     }
+
+    /**
+     * Optional escape hatch returning the platform-native inventory handler
+     * (e.g. NeoForge {@code IItemHandler}) so containers can operate directly on
+     * native {@code ItemStack} instances with zero conversion or data loss.
+     */
+    default Object getNativeInventory() {
+        return null;
+    }
+
+    /**
+     * Maps a visible container slot index to the backing slot index inside
+     * {@link #getNativeInventory()}. Defaults to identity mapping.
+     */
+    default int mapToNativeSlot(int slot) {
+        return slot;
+    }
 }

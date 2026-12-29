@@ -123,7 +123,8 @@ public class RevelItem extends Item implements Equipable {
 
     @Override
     public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
-        if (!slotChanged && ItemStack.isSameItem(oldStack, newStack)) {
+        if (!slotChanged && (settings.suppressReequipAnimation() || settings.resource() != null)
+                && ItemStack.isSameItem(oldStack, newStack)) {
             return false;
         }
         return super.shouldCauseReequipAnimation(oldStack, newStack, slotChanged);

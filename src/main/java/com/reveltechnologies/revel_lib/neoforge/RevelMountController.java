@@ -278,6 +278,10 @@ public final class RevelMountController {
         if (state.stepUpOverridden) {
             return;
         }
+        float desired = state.mountProfile.stepHeight();
+        if (desired <= 0.0f) {
+            return;
+        }
         var attrType = BuiltInRegistries.ATTRIBUTE.getHolder(STEP_HEIGHT_ATTR).orElse(null);
         if (attrType == null) {
             return;
@@ -285,8 +289,8 @@ public final class RevelMountController {
         AttributeInstance inst = mob.getAttribute(attrType);
         if (inst != null) {
             state.savedStepUp = (float) inst.getBaseValue();
-            if (inst.getBaseValue() < 1.06) {
-                inst.setBaseValue(1.06);
+            if (inst.getBaseValue() < desired) {
+                inst.setBaseValue(desired);
                 state.stepUpOverridden = true;
             }
         }

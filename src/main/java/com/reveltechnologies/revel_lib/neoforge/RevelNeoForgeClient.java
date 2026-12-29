@@ -187,6 +187,9 @@ public final class RevelNeoForgeClient {
     private static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             for (String modId : NeoForgeConfigService.getRegisteredModIds()) {
+                if (!NeoForgeConfigService.isAutoScreenEnabled(modId)) {
+                    continue;
+                }
                 net.neoforged.fml.ModList.get().getModContainerById(modId).ifPresent(container -> {
                     if (container.getCustomExtension(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class).isEmpty()) {
                         container.registerExtensionPoint(

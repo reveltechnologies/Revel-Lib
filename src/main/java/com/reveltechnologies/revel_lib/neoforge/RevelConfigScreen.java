@@ -279,7 +279,17 @@ public class RevelConfigScreen extends Screen {
             }
 
             Object current = val.get();
-            String label = prettyLabel(path);
+            String label = null;
+            for (ConfigSpec spec : visibleSpecs) {
+                String custom = spec.entryLabel(path);
+                if (custom != null && !custom.isBlank()) {
+                    label = custom;
+                    break;
+                }
+            }
+            if (label == null) {
+                label = prettyLabel(path);
+            }
             String cleanedComment = stripConditionPrefix(val.comment());
             Tooltip tooltip = (cleanedComment != null && !cleanedComment.isBlank())
                     ? Tooltip.create(Component.literal(cleanedComment))
@@ -340,8 +350,27 @@ public class RevelConfigScreen extends Screen {
 
         if (showSectionButtons) {
             for (String section : sectionOrder) {
+                String sectionDisplay = null;
+                String sectionComment = null;
+                for (ConfigSpec spec : visibleSpecs) {
+                    if (sectionDisplay == null) {
+                        String customLabel = spec.sectionLabel(section);
+                        if (customLabel != null && !customLabel.isBlank()) {
+                            sectionDisplay = customLabel;
+                        }
+                    }
+                    if (sectionComment == null) {
+                        String customComment = spec.sectionComment(section);
+                        if (customComment != null && !customComment.isBlank()) {
+                            sectionComment = customComment;
+                        }
+                    }
+                }
+                if (sectionDisplay == null) {
+                    sectionDisplay = prettyLabel(section);
+                }
                 Button btn = Button.builder(
-                        Component.literal(prettyLabel(section) + "..."),
+                        Component.literal(sectionDisplay + "..."),
                         b -> {
                             applyTextInputsAndSave();
                             if (this.minecraft != null) {
@@ -349,12 +378,8 @@ public class RevelConfigScreen extends Screen {
                             }
                         }
                 ).bounds(rowLeft, y, rowWidth, 20).build();
-                for (ConfigSpec spec : visibleSpecs) {
-                    String sectionComment = spec.sectionComment(section);
-                    if (sectionComment != null && !sectionComment.isBlank()) {
-                        btn.setTooltip(Tooltip.create(Component.literal(sectionComment)));
-                        break;
-                    }
+                if (sectionComment != null) {
+                    btn.setTooltip(Tooltip.create(Component.literal(sectionComment)));
                 }
                 this.addScrollWidget(btn, y);
                 y += 24;

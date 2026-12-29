@@ -24,6 +24,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class NeoForgeConfigService implements ConfigService {
     private static final ConcurrentHashMap<String, CopyOnWriteArrayList<ConfigSpec>> SPECS = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, CopyOnWriteArrayList<Runnable>> LISTENERS = new ConcurrentHashMap<>();
+    private static final Set<String> DISABLED_CONFIG_SCREENS = ConcurrentHashMap.newKeySet();
 
     @Override
     public void register(String modId, ConfigSpec spec) {
@@ -56,6 +57,25 @@ public class NeoForgeConfigService implements ConfigService {
         }
     }
 
+    @Override
+    public void setAutoConfigScreenEnabled(String modId, boolean enabled) {
+        Objects.requireNonNull(modId, "modId");
+        if (enabled) {
+            DISABLED_CONFIG_SCREENS.remove(modId);
+        } else {
+            DISABLED_CONFIG_SCREENS.add(modId);
+        }
+    }
+
+    @Override
+    public boolean isAutoConfigScreenEnabled(String modId) {
+        return isAutoScreenEnabled(modId);
+    }
+
+    public static boolean isAutoScreenEnabled(String modId) {
+        return !DISABLED_CONFIG_SCREENS.contains(modId);
+    }
+
     public static Set<String> getRegisteredModIds() {
         return Set.copyOf(SPECS.keySet());
     }
@@ -66,7 +86,7 @@ public class NeoForgeConfigService implements ConfigService {
     }
 
     public static void save(String modId, ConfigSpec spec) {
-        Path path = fileFor(modId, spec.side());
+        Path path = fileFor(modId, spec);
         Properties props = new Properties();
         for (ConfigSpec.Entry entry : spec.entries()) {
             ConfigValue<?> value = entry.value();
@@ -87,13 +107,20 @@ public class NeoForgeConfigService implements ConfigService {
         }
     }
 
-    private static Path fileFor(String modId, ConfigSide side) {
-        return FMLPaths.CONFIGDIR.get().resolve(modId + "-" + side.name().toLowerCase(Locale.ROOT) + ".properties");
+    private static Path fileFor(String modId, ConfigSpec spec) {
+        String custom = spec.fileName();
+        if (custom != null && !custom.isBlank()) {
+            String safe = Path.of(custom.trim()).getFileName().toString();
+            if (!safe.isEmpty()) {
+                return FMLPaths.CONFIGDIR.get().resolve(safe);
+            }
+        }
+        return FMLPaths.CONFIGDIR.get().resolve(modId + "-" + spec.side().name().toLowerCase(Locale.ROOT) + ".properties");
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void loadOrCreate(String modId, ConfigSpec spec) {
-        Path path = fileFor(modId, spec.side());
+        Path path = fileFor(modId, spec);
         Properties props = new Properties();
         boolean dirty = !Files.isRegularFile(path);
         if (!dirty) {

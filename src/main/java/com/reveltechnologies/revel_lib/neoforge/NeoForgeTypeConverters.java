@@ -369,7 +369,10 @@ public final class NeoForgeTypeConverters {
             sb.append(']');
             return sb.toString();
         }
-        return tag.getAsString();
+        if (tag instanceof StringTag st) {
+            return StringTag.quoteAndEscape(st.getAsString());
+        }
+        return tag.toString();
     }
 
     public static ItemStackData fromItemStack(ItemStack stack) {

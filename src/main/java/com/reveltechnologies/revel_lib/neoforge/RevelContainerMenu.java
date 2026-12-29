@@ -1494,6 +1494,9 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         }
 
         private void refreshSlot(int slot) {
+            if (level.isClientSide()) {
+                return;
+            }
             IItemHandler h = nativeHandler();
             if (h != null && usesNativeSummary()) {
                 refreshSummarySlice(h);
@@ -1513,6 +1516,9 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         }
 
         private void refreshAllSlots() {
+            if (level.isClientSide()) {
+                return;
+            }
             IItemHandler h = nativeHandler();
             if (h != null && usesNativeSummary()) {
                 refreshSummarySlice(h);
@@ -1570,6 +1576,9 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         }
 
         private void flushDirtySlots() {
+            if (level.isClientSide()) {
+                return;
+            }
             IItemHandler h = nativeHandler();
             boolean summary = h != null && usesNativeSummary();
             for (int i = 0; i < liveStacks.length; i++) {
@@ -1608,6 +1617,9 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             if (slot < 0 || slot >= liveStacks.length) {
                 return ItemStack.EMPTY;
             }
+            if (level.isClientSide()) {
+                return liveStacks[slot];
+            }
             if (!isDirty(slot)) {
                 refreshSlot(slot);
             }
@@ -1618,6 +1630,18 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         public ItemStack removeItem(int slot, int amount) {
             if (slot < 0 || slot >= liveStacks.length || amount <= 0) {
                 return ItemStack.EMPTY;
+            }
+            if (level.isClientSide()) {
+                ItemStack current = liveStacks[slot];
+                if (current.isEmpty()) {
+                    return ItemStack.EMPTY;
+                }
+                ItemStack split = current.split(amount);
+                if (current.isEmpty()) {
+                    liveStacks[slot] = ItemStack.EMPTY;
+                }
+                syncedSnapshots[slot] = liveStacks[slot].copy();
+                return split;
             }
             IItemHandler h = nativeHandler();
             if (h != null && usesNativeSummary()) {
@@ -1663,6 +1687,12 @@ public class RevelContainerMenu extends AbstractContainerMenu {
             if (slot < 0 || slot >= liveStacks.length) {
                 return ItemStack.EMPTY;
             }
+            if (level.isClientSide()) {
+                ItemStack current = liveStacks[slot];
+                liveStacks[slot] = ItemStack.EMPTY;
+                syncedSnapshots[slot] = ItemStack.EMPTY;
+                return current;
+            }
             IItemHandler h = nativeHandler();
             if (h != null && usesNativeSummary()) {
                 ItemStack sample = summarySamples[slot];
@@ -1690,6 +1720,11 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         @Override
         public void setItem(int slot, ItemStack stack) {
             if (slot < 0 || slot >= liveStacks.length) {
+                return;
+            }
+            if (level.isClientSide()) {
+                liveStacks[slot] = stack;
+                syncedSnapshots[slot] = stack.copy();
                 return;
             }
             IItemHandler h = nativeHandler();
@@ -1727,6 +1762,13 @@ public class RevelContainerMenu extends AbstractContainerMenu {
 
         @Override
         public void clearContent() {
+            if (level.isClientSide()) {
+                for (int i = 0; i < liveStacks.length; i++) {
+                    liveStacks[i] = ItemStack.EMPTY;
+                    syncedSnapshots[i] = ItemStack.EMPTY;
+                }
+                return;
+            }
             for (int i = 0; i < inv.getSlotCount(); i++) {
                 inv.setStack(i, ItemStackData.EMPTY);
             }

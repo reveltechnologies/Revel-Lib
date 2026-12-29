@@ -7,8 +7,12 @@ import com.reveltechnologies.revel_lib.api.item.ItemStackData;
 import com.reveltechnologies.revel_lib.api.ui.EntityScreenHandler;
 import com.reveltechnologies.revel_lib.api.ui.ScreenHandler;
 import com.reveltechnologies.revel_lib.api.ui.ScreenSettings;
+import com.reveltechnologies.revel_lib.api.ui.SlotClickContext;
+import com.reveltechnologies.revel_lib.api.ui.SlotClickType;
 import com.reveltechnologies.revel_lib.api.ui.SlotWidget;
 import com.reveltechnologies.revel_lib.api.ui.UiWidget;
+import com.reveltechnologies.revel_lib.api.world.PlayerAccess;
+import com.reveltechnologies.revel_lib.api.world.WorldAccess;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -400,8 +404,340 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                 || (latestSyncData != null && latestSyncData.getBoolean("revel_single_stack_quick_move", false));
     }
 
+    private static SlotClickType toApiClickType(ClickType type) {
+        return switch (type) {
+            case PICKUP -> SlotClickType.PICKUP;
+            case QUICK_MOVE -> SlotClickType.QUICK_MOVE;
+            case SWAP -> SlotClickType.SWAP;
+            case CLONE -> SlotClickType.CLONE;
+            case THROW -> SlotClickType.THROW;
+            case QUICK_CRAFT -> SlotClickType.QUICK_CRAFT;
+            case PICKUP_ALL -> SlotClickType.PICKUP_ALL;
+        };
+    }
+
+    private final class NeoForgeSlotClickContext implements SlotClickContext {
+        private final Player mcPlayer;
+        private final int slotIndex;
+        private final int button;
+        private final SlotClickType clickType;
+        private final Slot slot;
+
+        private NeoForgeSlotClickContext(Player mcPlayer, int slotIndex, int button, SlotClickType clickType) {
+            this.mcPlayer = mcPlayer;
+            this.slotIndex = slotIndex;
+            this.button = button;
+            this.clickType = clickType;
+            this.slot = slots.get(slotIndex);
+        }
+
+        private void afterMutation() {
+            if (revelContainer != null) {
+                revelContainer.refreshAllSlots();
+            }
+            slot.setChanged();
+            broadcastChanges();
+            syncNow();
+        }
+
+        @Override
+        public WorldAccess world() {
+            return new NeoForgeWorldAccess(level);
+        }
+
+        @Override
+        public com.reveltechnologies.revel_lib.api.BlockPos pos() {
+            return NeoForgeTypeConverters.fromBlockPos(pos);
+        }
+
+        @Override
+        public PlayerAccess player() {
+            return new NeoForgePlayerAccess(mcPlayer);
+        }
+
+        @Override
+        public int slotIndex() {
+            return slotIndex;
+        }
+
+        @Override
+        public boolean isMachineSlot() {
+            return slotIndex >= 0 && slotIndex < machineSlotCount;
+        }
+
+        @Override
+        public int button() {
+            return button;
+        }
+
+        @Override
+        public SlotClickType clickType() {
+            return clickType;
+        }
+
+        @Override
+        public boolean hasSlotItem() {
+            return !slot.getItem().isEmpty();
+        }
+
+        @Override
+        public int slotCount() {
+            return slot.getItem().getCount();
+        }
+
+        @Override
+        public int slotMaxStackSize() {
+            ItemStack s = slot.getItem();
+            return s.isEmpty() ? 64 : s.getMaxStackSize();
+        }
+
+        @Override
+        public boolean hasCursorItem() {
+            return !getCarried().isEmpty();
+        }
+
+        @Override
+        public int cursorCount() {
+            return getCarried().getCount();
+        }
+
+        @Override
+        public boolean cursorMatchesSlot() {
+            ItemStack carried = getCarried();
+            ItemStack s = slot.getItem();
+            return !carried.isEmpty() && !s.isEmpty() && ItemStack.isSameItemSameComponents(carried, s);
+        }
+
+        @Override
+        public boolean takeToCursor(int maxAmount) {
+            if (level.isClientSide() || maxAmount <= 0 || !isMachineSlot()) {
+                return false;
+            }
+            ItemStack slotStack = slot.getItem();
+            if (slotStack.isEmpty() || !slot.mayPickup(mcPlayer)) {
+                return false;
+            }
+            int maxStd = Math.max(1, slotStack.getMaxStackSize());
+            ItemStack carried = getCarried();
+            if (carried.isEmpty()) {
+                int take = Math.min(Math.min(maxAmount, maxStd), slotStack.getCount());
+                ItemStack taken = slot.remove(take);
+                if (taken.isEmpty()) {
+                    return false;
+                }
+                setCarried(taken);
+                slot.onTake(mcPlayer, taken);
+                afterMutation();
+                return true;
+            }
+            if (ItemStack.isSameItemSameComponents(carried, slotStack) && carried.getCount() < maxStd) {
+                int space = maxStd - carried.getCount();
+                int take = Math.min(Math.min(maxAmount, space), slotStack.getCount());
+                ItemStack taken = slot.remove(take);
+                if (taken.isEmpty()) {
+                    return false;
+                }
+                carried.grow(taken.getCount());
+                slot.onTake(mcPlayer, taken);
+                afterMutation();
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        public boolean moveSlotToPlayer(int maxAmount) {
+            if (level.isClientSide() || maxAmount <= 0 || !isMachineSlot() || slots.size() <= machineSlotCount) {
+                return false;
+            }
+            ItemStack slotStack = slot.getItem();
+            if (slotStack.isEmpty() || !slot.mayPickup(mcPlayer)) {
+                return false;
+            }
+            int moveAmt = Math.min(Math.min(maxAmount, slotStack.getMaxStackSize()), slotStack.getCount());
+            ItemStack toMove = slotStack.copyWithCount(moveAmt);
+            moveItemStackTo(toMove, machineSlotCount, slots.size(), true);
+            int actuallyMoved = moveAmt - toMove.getCount();
+            if (actuallyMoved <= 0) {
+                return false;
+            }
+            ItemStack removed = slot.remove(actuallyMoved);
+            slot.onTake(mcPlayer, removed);
+            afterMutation();
+            return true;
+        }
+
+        @Override
+        public boolean depositCursor(int maxAmount) {
+            if (level.isClientSide() || maxAmount <= 0 || apiInv == null) {
+                return false;
+            }
+            ItemStack carried = getCarried();
+            if (carried.isEmpty()) {
+                return false;
+            }
+            int toDeposit = Math.min(maxAmount, carried.getCount());
+            ItemStack chunk = carried.copyWithCount(toDeposit);
+            if (apiInv.getNativeInventory() instanceof IItemHandler nativeHandler) {
+                ItemStack rem = ItemHandlerHelper.insertItemStacked(nativeHandler, chunk, false);
+                int inserted = toDeposit - rem.getCount();
+                if (inserted <= 0) {
+                    return false;
+                }
+                carried.shrink(inserted);
+                if (carried.isEmpty()) {
+                    setCarried(ItemStack.EMPTY);
+                }
+                afterMutation();
+                return true;
+            }
+            ItemStackData remData = apiInv.insertDirect(NeoForgeTypeConverters.fromItemStack(chunk, level.registryAccess()), false);
+            if (remData != null) {
+                ItemStack rem = NeoForgeTypeConverters.toItemStack(remData, level.registryAccess());
+                int inserted = toDeposit - rem.getCount();
+                if (inserted <= 0) {
+                    return false;
+                }
+                carried.shrink(inserted);
+                if (carried.isEmpty()) {
+                    setCarried(ItemStack.EMPTY);
+                }
+                afterMutation();
+                return true;
+            }
+            if (!moveItemStackTo(chunk, 0, machineSlotCount, false)) {
+                return false;
+            }
+            int inserted = toDeposit - chunk.getCount();
+            if (inserted <= 0) {
+                return false;
+            }
+            carried.shrink(inserted);
+            if (carried.isEmpty()) {
+                setCarried(ItemStack.EMPTY);
+            }
+            afterMutation();
+            return true;
+        }
+
+        @Override
+        public boolean depositPlayerSlot() {
+            if (level.isClientSide() || isMachineSlot() || apiInv == null || machineSlotCount <= 0) {
+                return false;
+            }
+            ItemStack stackInSlot = slot.getItem();
+            if (stackInSlot.isEmpty()) {
+                return false;
+            }
+            lastQuickMovedStack = stackInSlot.copy();
+            if (apiInv.getNativeInventory() instanceof IItemHandler nativeHandler) {
+                ItemStack rem = ItemHandlerHelper.insertItemStacked(nativeHandler, stackInSlot.copy(), false);
+                if (rem.getCount() == stackInSlot.getCount()) {
+                    return false;
+                }
+                slot.setByPlayer(rem);
+                afterMutation();
+                return true;
+            }
+            ItemStackData remData = apiInv.insertDirect(NeoForgeTypeConverters.fromItemStack(stackInSlot, level.registryAccess()), false);
+            if (remData != null) {
+                ItemStack rem = NeoForgeTypeConverters.toItemStack(remData, level.registryAccess());
+                if (rem.getCount() == stackInSlot.getCount()) {
+                    return false;
+                }
+                slot.setByPlayer(rem);
+                afterMutation();
+                return true;
+            }
+            if (!moveItemStackTo(stackInSlot, 0, machineSlotCount, false)) {
+                return false;
+            }
+            if (stackInSlot.isEmpty()) {
+                slot.setByPlayer(ItemStack.EMPTY);
+            } else {
+                slot.setChanged();
+            }
+            afterMutation();
+            return true;
+        }
+
+        @Override
+        public boolean dropFromSlot(int maxAmount) {
+            if (level.isClientSide() || maxAmount <= 0 || !isMachineSlot()) {
+                return false;
+            }
+            ItemStack slotStack = slot.getItem();
+            if (slotStack.isEmpty() || !slot.mayPickup(mcPlayer)) {
+                return false;
+            }
+            int take = Math.min(Math.min(maxAmount, slotStack.getMaxStackSize()), slotStack.getCount());
+            ItemStack dropped = slot.remove(take);
+            if (dropped.isEmpty()) {
+                return false;
+            }
+            slot.onTake(mcPlayer, dropped);
+            mcPlayer.drop(dropped, true);
+            afterMutation();
+            return true;
+        }
+
+        @Override
+        public boolean swapWithHotbar(int hotbarSlot) {
+            if (level.isClientSide() || !isMachineSlot() || apiInv == null) {
+                return false;
+            }
+            int invSlot = (hotbarSlot == 40) ? Inventory.SLOT_OFFHAND : ((hotbarSlot >= 0 && hotbarSlot < 9) ? hotbarSlot : -1);
+            if (invSlot < 0) {
+                return false;
+            }
+            ItemStack swapStack = mcPlayer.getInventory().getItem(invSlot);
+            if (swapStack.isEmpty()) {
+                ItemStack slotStack = slot.getItem();
+                if (!slotStack.isEmpty() && slot.mayPickup(mcPlayer)) {
+                    int take = Math.min(slotStack.getMaxStackSize(), slotStack.getCount());
+                    ItemStack taken = slot.remove(take);
+                    if (!taken.isEmpty()) {
+                        mcPlayer.getInventory().setItem(invSlot, taken);
+                        slot.onTake(mcPlayer, taken);
+                        afterMutation();
+                        return true;
+                    }
+                }
+                return false;
+            }
+            if (apiInv.getNativeInventory() instanceof IItemHandler nativeHandler) {
+                ItemStack rem = ItemHandlerHelper.insertItemStacked(nativeHandler, swapStack.copy(), false);
+                if (rem.getCount() != swapStack.getCount()) {
+                    mcPlayer.getInventory().setItem(invSlot, rem);
+                    afterMutation();
+                    return true;
+                }
+                return false;
+            }
+            ItemStackData remData = apiInv.insertDirect(NeoForgeTypeConverters.fromItemStack(swapStack, level.registryAccess()), false);
+            if (remData != null) {
+                ItemStack rem = NeoForgeTypeConverters.toItemStack(remData, level.registryAccess());
+                if (rem.getCount() != swapStack.getCount()) {
+                    mcPlayer.getInventory().setItem(invSlot, rem);
+                    afterMutation();
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        if (slotId >= 0 && slotId < this.slots.size() && (handler != null || entityHandler != null)) {
+            SlotClickContext ctx = new NeoForgeSlotClickContext(player, slotId, button, toApiClickType(clickType));
+            boolean handled = entityScreen
+                    ? (entityHandler != null && entityHandler.onSlotClick(ctx))
+                    : (handler != null && handler.onSlotClick(ctx));
+            if (handled) {
+                return;
+            }
+        }
         if (slotId >= 0 && slotId < machineSlotCount) {
             Slot slot = this.slots.get(slotId);
             ItemStack carried = this.getCarried();
@@ -673,7 +1009,7 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         for (int i = machineSlotCount; i < this.slots.size(); i++) {
             Slot s = this.slots.get(i);
             if (s.hasItem() && ItemStack.isSameItemSameComponents(matchRef, s.getItem())) {
-                this.quickMoveStack(player, i);
+                this.clicked(i, 0, ClickType.QUICK_MOVE, player);
             }
         }
         this.broadcastChanges();

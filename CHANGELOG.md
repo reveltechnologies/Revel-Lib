@@ -9,6 +9,11 @@ All notable changes to this project will be documented in this file.
 - **Client-Side-Only Visual Stack Grouping (`1.21.1-neoforge`)**: Added `revel_client_group_stacks` sync flag and client-only `RevelSlotAccessor` mixin so identical stackable items (`ItemStack.isSameItemSameComponents` with `maxStackSize > 1`) can be grouped visually with combined `64+` counts purely on the client while keeping server-side slots strictly 1:1 like a vanilla Chest.
 - **Generic `onSlotClick(SlotClickContext)` Hook (`common-api` & `1.21.1-neoforge`)**: Added `SlotClickType`, `SlotClickContext`, and default `onSlotClick(SlotClickContext)` on `ScreenHandler` and `EntityScreenHandler` (returning `false` by default for standard vanilla behavior), exposing lossless native slot actions (`takeToCursor`, `moveSlotToPlayer`, `depositCursor`, `depositPlayerSlot`, `dropFromSlot`, `swapWithHotbar`).
 - **Typed `ScreenOptions` & Lifecycle Hooks (`common-api` & `1.21.1-neoforge`)**: Added `ScreenOptions` (vanilla-by-default builder replacing undocumented magic keys), `ProgressBarWidget.Style` (`DEFAULT`, `FLAT`, `FURNACE_ARROW`, `FURNACE_FLAME`), and default `getScreenOptions`, `onOpen`, `onClose`, and `canInteract` hooks on `ScreenHandler` and `EntityScreenHandler`. Made Shift+Double-Click (`revel_shift_double_click`) and Shift+Drag (`revel_shift_drag`) strictly opt-in.
+- **Open Per-Mod Config, Item & Mount Customization (`common-api` & `1.21.1-neoforge`)**:
+  - `ConfigService`: added `setAutoConfigScreenEnabled` / `isAutoConfigScreenEnabled` so mods can opt out of automatic `RevelConfigScreen` registration.
+  - `ConfigSpec`: added custom `fileName(...)`, entry `label(...)`, and `sectionLabel(...)` support; `NeoForgeConfigService.save` now fires registered reload listeners immediately.
+  - `ItemSettings`: added opt-in `suppressReequipAnimation(boolean)` (default `false` = vanilla re-equip animation).
+  - `MountControlProfile`: added configurable `stepHeight(float)` (`<= 0` leaves vanilla step height untouched) and `doubleTapWindowMs(int)`.
 
 ## [1.0.1.4] - 2026-12-28
 

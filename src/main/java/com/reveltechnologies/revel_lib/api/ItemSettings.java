@@ -48,6 +48,7 @@ public final class ItemSettings {
     private final List<ParticleSpawnSpec> useParticles;
     private final List<ParticleSpawnSpec> swingParticles;
     private final ItemBehavior behavior;
+    private final boolean suppressReequipAnimation;
 
     public ItemSettings(int maxStackSize, boolean fireResistant) {
         this(builder().maxStackSize(maxStackSize).fireResistant(fireResistant));
@@ -82,6 +83,7 @@ public final class ItemSettings {
         this.useParticles = List.copyOf(builder.useParticles);
         this.swingParticles = List.copyOf(builder.swingParticles);
         this.behavior = builder.behavior;
+        this.suppressReequipAnimation = builder.suppressReequipAnimation;
     }
 
     public static ItemSettings defaults() {
@@ -204,6 +206,14 @@ public final class ItemSettings {
         return behavior;
     }
 
+    /**
+     * When {@code true}, suppresses the vanilla first-person re-equip bobbing
+     * animation when only the item's NBT/components change. Defaults to {@code false}.
+     */
+    public boolean suppressReequipAnimation() {
+        return suppressReequipAnimation;
+    }
+
     public static final class Builder {
         private int maxStackSize = 64;
         private int maxDamage = 0;
@@ -233,6 +243,7 @@ public final class ItemSettings {
         private final List<ParticleSpawnSpec> useParticles = new ArrayList<>();
         private final List<ParticleSpawnSpec> swingParticles = new ArrayList<>();
         private ItemBehavior behavior = ItemBehavior.NONE;
+        private boolean suppressReequipAnimation = false;
 
         public Builder maxStackSize(int maxStackSize) {
             if (maxStackSize < 1 || maxStackSize > 99) {
@@ -450,6 +461,11 @@ public final class ItemSettings {
 
         public Builder behavior(ItemBehavior behavior) {
             this.behavior = Objects.requireNonNull(behavior, "behavior");
+            return this;
+        }
+
+        public Builder suppressReequipAnimation(boolean suppressReequipAnimation) {
+            this.suppressReequipAnimation = suppressReequipAnimation;
             return this;
         }
 

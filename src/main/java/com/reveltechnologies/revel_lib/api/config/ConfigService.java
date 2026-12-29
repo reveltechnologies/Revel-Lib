@@ -25,6 +25,17 @@ public interface ConfigService {
     default void reload(String modId) {
     }
 
+    /**
+     * Allows a mod to opt out of Revel Lib automatically registering its default
+     * Mods-menu config screen ({@code RevelConfigScreen}). Defaults to {@code true}.
+     */
+    default void setAutoConfigScreenEnabled(String modId, boolean enabled) {
+    }
+
+    default boolean isAutoConfigScreenEnabled(String modId) {
+        return true;
+    }
+
     final class InMemoryConfigService implements ConfigService {
         private final ConcurrentHashMap<String, CopyOnWriteArrayList<Runnable>> listeners = new ConcurrentHashMap<>();
 

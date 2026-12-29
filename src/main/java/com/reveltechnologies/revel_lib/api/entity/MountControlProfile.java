@@ -15,7 +15,9 @@ public record MountControlProfile(
         boolean negateFallDamageWhenMounted,
         int passengerSeatLimit,
         double flyAscentSpeed,
-        double flyDescentSpeed
+        double flyDescentSpeed,
+        float stepHeight,
+        int doubleTapWindowMs
 ) {
     public enum MountMode {
         WALK,
@@ -34,6 +36,28 @@ public record MountControlProfile(
         passengerSeatLimit = Math.max(1, passengerSeatLimit);
         flyAscentSpeed = Math.max(0.05, flyAscentSpeed);
         flyDescentSpeed = Math.max(0.05, flyDescentSpeed);
+        doubleTapWindowMs = Math.max(50, doubleTapWindowMs);
+    }
+
+    public MountControlProfile(
+            boolean enabled,
+            MountMode activeMode,
+            boolean allowModeSwitch,
+            boolean allowFlying,
+            boolean allowSwimming,
+            double groundSpeedMultiplier,
+            double flySpeedMultiplier,
+            double swimSpeedMultiplier,
+            float jumpStrength,
+            boolean negateFallDamageWhenMounted,
+            int passengerSeatLimit,
+            double flyAscentSpeed,
+            double flyDescentSpeed
+    ) {
+        this(enabled, activeMode, allowModeSwitch, allowFlying, allowSwimming,
+                groundSpeedMultiplier, flySpeedMultiplier, swimSpeedMultiplier,
+                jumpStrength, negateFallDamageWhenMounted, passengerSeatLimit,
+                flyAscentSpeed, flyDescentSpeed, 1.0f, 320);
     }
 
     public MountControlProfile(
@@ -51,7 +75,7 @@ public record MountControlProfile(
     ) {
         this(enabled, activeMode, allowModeSwitch, allowFlying, allowSwimming,
                 groundSpeedMultiplier, flySpeedMultiplier, swimSpeedMultiplier,
-                jumpStrength, negateFallDamageWhenMounted, passengerSeatLimit, 0.35, 0.35);
+                jumpStrength, negateFallDamageWhenMounted, passengerSeatLimit, 0.35, 0.35, 1.0f, 320);
     }
 
     public static Builder builder() {
@@ -72,6 +96,8 @@ public record MountControlProfile(
         private int passengerSeatLimit = 1;
         private double flyAscentSpeed = 0.35;
         private double flyDescentSpeed = 0.35;
+        private float stepHeight = 1.0f;
+        private int doubleTapWindowMs = 320;
 
         public Builder enabled(boolean enabled) {
             this.enabled = enabled;
@@ -126,6 +152,19 @@ public record MountControlProfile(
             return this;
         }
 
+        /**
+         * Custom step height while mounted. Pass {@code <= 0} to leave vanilla step height untouched.
+         */
+        public Builder stepHeight(float stepHeight) {
+            this.stepHeight = stepHeight;
+            return this;
+        }
+
+        public Builder doubleTapWindowMs(int doubleTapWindowMs) {
+            this.doubleTapWindowMs = doubleTapWindowMs;
+            return this;
+        }
+
         public MountControlProfile build() {
             return new MountControlProfile(
                     enabled,
@@ -140,7 +179,9 @@ public record MountControlProfile(
                     negateFallDamageWhenMounted,
                     passengerSeatLimit,
                     flyAscentSpeed,
-                    flyDescentSpeed
+                    flyDescentSpeed,
+                    stepHeight,
+                    doubleTapWindowMs
             );
         }
     }

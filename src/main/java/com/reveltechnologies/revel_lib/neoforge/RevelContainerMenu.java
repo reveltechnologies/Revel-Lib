@@ -395,6 +395,11 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         return apiInv != null && latestSyncData != null && latestSyncData.getBoolean("revel_direct_deposit", false);
     }
 
+    private boolean usesSingleStackQuickMove() {
+        return (revelContainer != null && revelContainer.usesNativeSummary())
+                || (latestSyncData != null && latestSyncData.getBoolean("revel_single_stack_quick_move", false));
+    }
+
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
         if (slotId >= 0 && slotId < machineSlotCount) {
@@ -760,13 +765,14 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                 ItemStack removed = slot.remove(actuallyMoved);
                 slot.onTake(player, removed);
                 slot.setChanged();
-                if (!level.isClientSide()) {
-                    this.broadcastChanges();
-                    this.syncNow();
+                if (usesSingleStackQuickMove()) {
+                    if (!level.isClientSide()) {
+                        this.broadcastChanges();
+                        this.syncNow();
+                    }
+                    return ItemStack.EMPTY;
                 }
-                // Return EMPTY so vanilla AbstractContainerMenu.doClick does not loop
-                // and drain every remaining stack from a grouped (>64) slot on a single Shift+Click.
-                return ItemStack.EMPTY;
+                return removed;
             } else if (machineSlotCount > 0) {
                 lastQuickMovedStack = result.copy();
                 if (usesDirectDeposit()) {

@@ -760,7 +760,13 @@ public class RevelContainerMenu extends AbstractContainerMenu {
                 ItemStack removed = slot.remove(actuallyMoved);
                 slot.onTake(player, removed);
                 slot.setChanged();
-                return removed;
+                if (!level.isClientSide()) {
+                    this.broadcastChanges();
+                    this.syncNow();
+                }
+                // Return EMPTY so vanilla AbstractContainerMenu.doClick does not loop
+                // and drain every remaining stack from a grouped (>64) slot on a single Shift+Click.
+                return ItemStack.EMPTY;
             } else if (machineSlotCount > 0) {
                 lastQuickMovedStack = result.copy();
                 if (usesDirectDeposit()) {

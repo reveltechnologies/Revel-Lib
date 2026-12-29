@@ -164,6 +164,11 @@ public class RevelContainerMenu extends AbstractContainerMenu {
         this.apiInv = apiInv;
         if (apiInv != null) {
             this.revelContainer = new RevelInventoryContainer(apiInv, level, pos, be, this);
+            if (!level.isClientSide() && this.revelContainer.usesNativeSummary()) {
+                this.revelContainer.refreshAllSlots();
+                this.latestSyncData.putString("revel_summary_counts", this.revelContainer.encodeSummaryCounts());
+                this.lastSentSyncData = this.latestSyncData.copy();
+            }
         } else {
             this.revelContainer = null;
         }

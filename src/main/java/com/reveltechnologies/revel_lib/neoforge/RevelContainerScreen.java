@@ -104,6 +104,7 @@ public class RevelContainerScreen extends AbstractContainerScreen<RevelContainer
         int customInvLabelY = lastSyncData != null ? lastSyncData.getInt("revel_inv_label_y", -1) : -1;
         this.inventoryLabelX = customInvX >= 0 ? customInvX : Math.max(8, (this.imageWidth - 176) / 2 + 8);
         this.inventoryLabelY = customInvLabelY >= 0 ? customInvLabelY : (customInvY >= 0 ? customInvY - 11 : this.imageHeight - 94);
+        updateClientGrouping();
     }
 
     public static void onSyncPacketReceived(int containerId, DataTag data) {

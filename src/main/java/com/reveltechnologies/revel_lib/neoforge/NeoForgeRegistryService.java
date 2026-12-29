@@ -673,16 +673,24 @@ public class NeoForgeRegistryService implements RegistryService {
         DataTag data = new DataTag();
         handler.writeSyncData(new NeoForgeWorldAccess(player.level()), NeoForgeTypeConverters.fromBlockPos(pos), data);
         ScreenSettings settings = handler.buildScreen(new NeoForgeWorldAccess(player.level()), NeoForgeTypeConverters.fromBlockPos(pos), data);
+        final RevelContainerMenu[] createdMenu = new RevelContainerMenu[1];
         player.openMenu(
                 new SimpleMenuProvider(
-                        (containerId, playerInv, p) -> new RevelContainerMenu(containerId, playerInv, screenId, pos),
+                        (containerId, playerInv, p) -> {
+                            RevelContainerMenu menu = new RevelContainerMenu(containerId, playerInv, screenId, pos);
+                            createdMenu[0] = menu;
+                            return menu;
+                        },
                         Component.translatable(settings.titleKey())
                 ),
                 buf -> {
+                    DataTag initial = (createdMenu[0] != null && createdMenu[0].latestSyncData() != null)
+                            ? createdMenu[0].latestSyncData()
+                            : data;
                     buf.writeBoolean(false);
                     buf.writeResourceLocation(NeoForgeTypeConverters.toResourceLocation(screenId));
                     buf.writeBlockPos(pos);
-                    buf.writeNbt(NeoForgeTypeConverters.toCompoundTag(data));
+                    buf.writeNbt(NeoForgeTypeConverters.toCompoundTag(initial));
                 }
         );
     }

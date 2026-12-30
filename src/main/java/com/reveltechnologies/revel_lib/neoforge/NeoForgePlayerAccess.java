@@ -1,5 +1,6 @@
 package com.reveltechnologies.revel_lib.neoforge;
 
+import com.reveltechnologies.revel_lib.api.BlockPos;
 import com.reveltechnologies.revel_lib.api.ResourceId;
 import com.reveltechnologies.revel_lib.api.Vec3;
 import com.reveltechnologies.revel_lib.api.data.DataTag;
@@ -239,6 +240,15 @@ public final class NeoForgePlayerAccess implements PlayerAccess {
     @Override
     public com.reveltechnologies.revel_lib.api.world.EntityAccess asEntity() {
         return new NeoForgeEntityAccess(player);
+    }
+
+    @Override
+    public void openScreen(ResourceId screenId, BlockPos pos) {
+        if (player.level().isClientSide()) {
+            RevelClientBridge.openScreen(screenId, player.level(), NeoForgeTypeConverters.toBlockPos(pos));
+        } else if (player instanceof ServerPlayer sp) {
+            NeoForgeRegistryService.openContainerScreen(sp, screenId, NeoForgeTypeConverters.toBlockPos(pos));
+        }
     }
 
     @Override

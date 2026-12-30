@@ -395,6 +395,15 @@ public final class NeoForgeWorldAccess implements WorldAccess {
     }
 
     @Override
+    public void openScreen(PlayerAccess player, ResourceId screenId, BlockPos pos) {
+        if (player != null) {
+            player.openScreen(screenId, pos);
+        } else {
+            openScreen(screenId, pos);
+        }
+    }
+
+    @Override
     public Optional<EquipmentSlot> getArmorSlot(ResourceId itemId) {
         Item item = BuiltInRegistries.ITEM.get(NeoForgeTypeConverters.toResourceLocation(itemId));
         if (item instanceof ArmorItem armor) {

@@ -1,13 +1,13 @@
 {
   "homepage": "https://github.com/reveltechnologies/Revel-Lib",
-  "version": "1.0.1.5",
+  "version": "1.0.1.6",
   "promos": {
-    "common-api-latest": "1.0.1.5",
-    "common-api-recommended": "1.0.1.5",
-    "1.20.1-latest": "1.0.1.5",
-    "1.20.1-recommended": "1.0.1.5",
-    "1.21.1-latest": "1.0.1.5",
-    "1.21.1-recommended": "1.0.1.5"
+    "common-api-latest": "1.0.1.6",
+    "common-api-recommended": "1.0.1.6",
+    "1.20.1-latest": "1.0.1.6",
+    "1.20.1-recommended": "1.0.1.6",
+    "1.21.1-latest": "1.0.1.6",
+    "1.21.1-recommended": "1.0.1.6"
   },
   "1.20.1": {
     "1.0.0.6": "Added multi-index BlockTintProvider, sided redstone/wire APIs, ItemInventory/SlotWidget, SmeltingRecipeResult, and BlockbenchModelSpec stateTexture variants.",

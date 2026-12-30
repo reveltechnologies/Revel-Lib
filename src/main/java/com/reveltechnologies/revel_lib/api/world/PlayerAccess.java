@@ -1,5 +1,6 @@
 package com.reveltechnologies.revel_lib.api.world;
 
+import com.reveltechnologies.revel_lib.api.BlockPos;
 import com.reveltechnologies.revel_lib.api.ResourceId;
 import com.reveltechnologies.revel_lib.api.Vec3;
 import com.reveltechnologies.revel_lib.api.data.DataTag;
@@ -74,6 +75,9 @@ public interface PlayerAccess {
 
     default EntityAccess asEntity() {
         return null;
+    }
+
+    default void openScreen(ResourceId screenId, BlockPos pos) {
     }
 
     default void openEntityScreen(ResourceId screenId, EntityAccess entity) {

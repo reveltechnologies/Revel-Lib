@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.1.6] - 2026-12-30
+
+### Added
+- **Player-Targeted `openScreen` Overloads (`common-api` & `1.21.1-neoforge`)**: Added `PlayerAccess.openScreen(ResourceId, BlockPos)` and `WorldAccess.openScreen(PlayerAccess, ResourceId, BlockPos)` so mods can open block container screens for the exact interacting player instead of falling back to `getNearestPlayer(...)`.
+
 ## [1.0.1.5] - 2026-12-29
 
 ### Added

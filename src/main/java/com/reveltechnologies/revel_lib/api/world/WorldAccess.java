@@ -132,6 +132,14 @@ public interface WorldAccess {
     default void openScreen(ResourceId screenId, BlockPos pos) {
     }
 
+    default void openScreen(PlayerAccess player, ResourceId screenId, BlockPos pos) {
+        if (player != null) {
+            player.openScreen(screenId, pos);
+        } else {
+            openScreen(screenId, pos);
+        }
+    }
+
     default Optional<EquipmentSlot> getArmorSlot(ResourceId itemId) {
         return Optional.empty();
     }
